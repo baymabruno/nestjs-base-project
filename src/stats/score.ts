@@ -1,9 +1,10 @@
-// Score (0 to 100) and tier of the heroes, like the top heroes of the
-// Dota2ProTracker meta page: 70% the percentile of the adjusted win rate and
-// 30% the percentile of the pick rate, among the heroes compared
+// Score (0 to 100) and tier of the heroes, like the D2PT Rating of the
+// Dota2ProTracker meta page, which combines performance and draft priority:
+// 70% the percentile of the adjusted win rate and 30% the percentile of the
+// contest rate (picked or banned), among the heroes compared
 
 const WIN_RATE_WEIGHT = 0.7;
-const PICK_RATE_WEIGHT = 0.3;
+const DRAFT_WEIGHT = 0.3;
 // lowest score of each tier
 const TIERS = [
   [80, 'S'],
@@ -37,16 +38,16 @@ export const tierOf = (score: number): Tier =>
  * first (ties: more matches first)
  */
 export function scoreHeroes<
-  T extends { winRateLow: number; pickRate: number; matches: number },
+  T extends { winRateLow: number; contestRate: number; matches: number },
 >(heroes: T[]): (T & { score: number; tier: Tier })[] {
   const winRate = percentile(heroes.map((hero) => hero.winRateLow));
-  const pickRate = percentile(heroes.map((hero) => hero.pickRate));
+  const draft = percentile(heroes.map((hero) => hero.contestRate));
   return heroes
     .map((hero) => {
       const score = Math.round(
         100 *
           (WIN_RATE_WEIGHT * winRate(hero.winRateLow) +
-            PICK_RATE_WEIGHT * pickRate(hero.pickRate)),
+            DRAFT_WEIGHT * draft(hero.contestRate)),
       );
       return { ...hero, score, tier: tierOf(score) };
     })

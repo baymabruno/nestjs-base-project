@@ -143,6 +143,11 @@ export const metaHeroesSchema = z
         'Public matches count for the last hours; pro matches, for the whole patch',
       ),
     matches: z.number().describe('Matches in the filters'),
+    draftMatches: z
+      .number()
+      .describe(
+        'Matches with the draft known (details fetched): the base of the ban rates',
+      ),
     heroes: z
       .array(
         heroSchema.extend({
@@ -153,10 +158,14 @@ export const metaHeroesSchema = z
             'Lower bound of the 95% Wilson interval: the win rate the sample supports',
           ),
           pickRate: rate,
+          banRate: rate.describe('Banned in the matches with the draft known'),
+          contestRate: rate.describe(
+            'Picked or banned (pickRate + banRate): the draft priority',
+          ),
           score: z
             .number()
             .describe(
-              '0 to 100: 70% the percentile of winRateLow and 30% the percentile of pickRate among the heroes listed',
+              '0 to 100: 70% the percentile of winRateLow and 30% the percentile of contestRate among the heroes listed',
             ),
           tier: z.enum(['S', 'A', 'B', 'C', 'D']).describe('From the score'),
           durations: z
@@ -326,10 +335,13 @@ export const rolesSchema = z
           pickRate: rate.describe(
             'Share of the matches with the hero in the role',
           ),
+          contestRate: rate.describe(
+            'Draft priority in the role: pickRate plus the ban rate of the hero (collected public matches) times the share of its picks in the role',
+          ),
           score: z
             .number()
             .describe(
-              '0 to 100: 70% the percentile of the adjusted win rate and 30% the percentile of the pick rate, among the heroes of the role',
+              '0 to 100: 70% the percentile of the adjusted win rate and 30% the percentile of contestRate, among the heroes of the role',
             ),
           tier: z.enum(['S', 'A', 'B', 'C', 'D']),
         }),

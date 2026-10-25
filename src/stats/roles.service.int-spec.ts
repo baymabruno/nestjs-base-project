@@ -104,6 +104,43 @@ describe('RolesService', () => {
       ]);
     });
 
+    it('adds the bans of the hero in the share of its picks in the role', async () => {
+      // 2000 carry players (1000 matches); hero 1 plays 3 of its 4 picks as
+      // carry and is banned in 20 of the 100 matches with the draft known
+      await store([
+        { heroId: 1, matches: 300, wins: 150 },
+        { heroId: 2, matches: 300, wins: 150 },
+        // a hero out of the game data: only counts in the total
+        { heroId: 99, matches: 1400, wins: 700 },
+        { heroId: 1, position: 2, matches: 100, wins: 50 },
+      ]);
+      await prisma.heroBanStat.create({
+        data: {
+          patchId: 60,
+          source: 'PUBLIC',
+          rankBracket: 7,
+          heroId: 1,
+          bans: 20,
+        },
+      });
+      await prisma.banSampleStat.create({
+        data: { patchId: 60, source: 'PUBLIC', rankBracket: 7, matches: 100 },
+      });
+
+      const { heroes } = await service.getHeroes(
+        { ...query, position: 1 },
+        now,
+      );
+      const byId = new Map(heroes.map((hero) => [hero.id, hero]));
+
+      // pick rate 300 / 1000; bans 0.2 in 3/4 of the picks: 0.3 + 0.15
+      expect(byId.get(1)).toMatchObject({ pickRate: 0.3, contestRate: 0.45 });
+      // without bans the contest rate is the pick rate
+      expect(byId.get(2)).toMatchObject({ pickRate: 0.3, contestRate: 0.3 });
+      // the bans raise the score of hero 1 above hero 2 (same win rate)
+      expect(heroes.map((hero) => hero.id)).toEqual([1, 2]);
+    });
+
     it('filters by position, rank and minimum sample', async () => {
       await store([
         { heroId: 1, position: 1, rankBracket: 7, matches: 100, wins: 50 },

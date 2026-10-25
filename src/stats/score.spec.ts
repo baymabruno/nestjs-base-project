@@ -21,11 +21,11 @@ describe('score', () => {
     ]);
   });
 
-  it('weights the adjusted win rate (70%) and the pick rate (30%)', () => {
+  it('weights the adjusted win rate (70%) and the contest rate (30%)', () => {
     const heroes = scoreHeroes([
-      { id: 1, winRateLow: 0.45, pickRate: 0.2, matches: 10 },
-      { id: 2, winRateLow: 0.55, pickRate: 0.01, matches: 5 },
-      { id: 3, winRateLow: 0.5, pickRate: 0.1, matches: 8 },
+      { id: 1, winRateLow: 0.45, contestRate: 0.2, matches: 10 },
+      { id: 2, winRateLow: 0.55, contestRate: 0.01, matches: 5 },
+      { id: 3, winRateLow: 0.5, contestRate: 0.1, matches: 8 },
     ]);
 
     expect(heroes.map((hero) => [hero.id, hero.score, hero.tier])).toEqual([
@@ -37,8 +37,8 @@ describe('score', () => {
 
   it('breaks ties by the matches', () => {
     const heroes = scoreHeroes([
-      { id: 1, winRateLow: 0.5, pickRate: 0.1, matches: 5 },
-      { id: 2, winRateLow: 0.5, pickRate: 0.1, matches: 9 },
+      { id: 1, winRateLow: 0.5, contestRate: 0.1, matches: 5 },
+      { id: 2, winRateLow: 0.5, contestRate: 0.1, matches: 9 },
     ]);
 
     expect(heroes.map((hero) => hero.id)).toEqual([2, 1]);

@@ -188,6 +188,10 @@ export class MatchesService {
               : DetailsStatus.FETCHED,
           detailsAttempts: attempts,
           detailsAfter: this.retryAt(attempts),
+          bans: (details.picks_bans ?? [])
+            .filter((draft) => !draft.is_pick)
+            .map((draft) => draft.hero_id),
+          draftKnown: true,
         },
       }),
     ]);

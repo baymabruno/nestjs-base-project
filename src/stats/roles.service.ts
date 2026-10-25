@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '../generated/prisma/client.js';
+import { MatchSource, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { getBanRates } from './ban-rates.js';
 import { wilsonLowerBound } from './confidence.js';
 import { scoreHeroes } from './score.js';
 import {
@@ -61,16 +62,31 @@ export class RolesService {
       ...(position && { position }),
       ...(bracket && { rankBracket: RANK_BRACKETS[bracket] }),
     };
-    const [rows, heroes] = await Promise.all([
+    const [rows, allRoles, heroes, banRates] = await Promise.all([
       this.prisma.heroPositionDailyStat.groupBy({
         by: ['heroId'],
         where,
         _sum: { matches: true, wins: true },
       }),
+      // every role of each hero: the share of its picks in this role
+      this.prisma.heroPositionDailyStat.groupBy({
+        by: ['heroId'],
+        where: { ...where, position: undefined },
+        _sum: { matches: true },
+      }),
       this.prisma.hero.findMany({
         select: { id: true, name: true, localizedName: true },
       }),
+      // bans are not by role: those of the collected public matches (the
+      // statistics keep only the current patch)
+      getBanRates(this.prisma, {
+        source: MatchSource.PUBLIC,
+        rankBracket: bracket && RANK_BRACKETS[bracket],
+      }),
     ]);
+    const picksOf = new Map(
+      allRoles.map((row) => [row.heroId, row._sum.matches ?? 0]),
+    );
 
     // each match has 2 players in a position, or 10 in all of them
     const playersPerMatch = position ? 2 : 10;
@@ -84,6 +100,11 @@ export class RolesService {
       const heroMatches = row._sum.matches ?? 0;
       const wins = row._sum.wins ?? 0;
       if (!hero || heroMatches < minMatches) return [];
+      const pickRate = heroMatches / matches;
+      // draft priority in the role, as Dota2ProTracker estimates it: the bans
+      // of the hero in the role's share of its picks
+      const share = heroMatches / (picksOf.get(row.heroId) || heroMatches);
+      const contestRate = pickRate + banRates.of(row.heroId) * share;
       return [
         {
           ...hero,
@@ -91,7 +112,8 @@ export class RolesService {
           wins,
           winRate: round(wins / heroMatches),
           winRateLow: round(wilsonLowerBound(wins, heroMatches)),
-          pickRate: round(heroMatches / matches),
+          pickRate: round(pickRate),
+          contestRate: round(Math.min(1, contestRate)),
         },
       ];
     });

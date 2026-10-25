@@ -70,6 +70,10 @@ export const matchDetailsSchema = z.object({
   leagueid: id.nullish(),
   // replay parser version: null while the match was not parsed
   version: id.nullish(),
+  // the draft: picks and bans (null in modes without a ban phase)
+  picks_bans: z
+    .array(z.object({ is_pick: z.boolean(), hero_id: id }))
+    .nullish(),
   players: z.array(matchPlayerSchema),
 });
 export type MatchDetails = z.infer<typeof matchDetailsSchema>;

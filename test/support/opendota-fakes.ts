@@ -124,6 +124,12 @@ export const matchDetails = (
   lobby_type: 1,
   leagueid: 15000,
   version: parsed ? 22 : null,
+  // heroes 1 to 10 are picked; 20 and 21 are banned
+  picks_bans: [
+    { is_pick: false, hero_id: 20 },
+    { is_pick: false, hero_id: 21 },
+    { is_pick: true, hero_id: 1 },
+  ],
   players: [0, 1, 2, 3, 4, 128, 129, 130, 131, 132].map((slot, index) => ({
     ...player(slot, index + 1),
     ability_upgrades_arr: [

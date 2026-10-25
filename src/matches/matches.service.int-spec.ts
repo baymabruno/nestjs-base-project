@@ -155,6 +155,17 @@ describe('MatchesService', () => {
   });
 
   describe('saveDetails', () => {
+    it('stores the bans of the draft', async () => {
+      await service.addPublicMatches([publicMatch()]);
+      const [pending] = await service.findPendingDetails(1);
+
+      await service.saveDetails(pending, matchDetails(1001, { parsed: false }));
+
+      expect(
+        await prisma.match.findUniqueOrThrow({ where: { id: 1001n } }),
+      ).toMatchObject({ bans: [20, 21], draftKnown: true });
+    });
+
     it('stores the items and the purchase order of a parsed match', async () => {
       await service.addProMatches([proMatch()]);
       const [pending] = await service.findPendingDetails(1);

@@ -106,6 +106,10 @@ model Match {
   detailsAttempts Int           @default(0) @map("details_attempts") @db.SmallInt
   // when the details can be requested (again)
   detailsAfter    DateTime      @default(now()) @map("details_after") @db.Timestamptz
+  // heroes banned in the draft, from the details; draftKnown tells the
+  // matches whose details already include them (the base of the ban rates)
+  bans            Int[]         @default([]) @db.SmallInt
+  draftKnown      Boolean       @default(false) @map("draft_known")
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
   players         MatchPlayer[]
 
@@ -192,6 +196,30 @@ model HeroDailyStat {
 
   @@id([patchId, day, source, rankBracket, durationBucket, heroId])
   @@map("hero_daily_stats")
+}
+
+// bans of each hero in the matches with details (the draft priority of the
+// meta page), per source and rank bracket (see HeroDailyStat)
+model HeroBanStat {
+  patchId     Int         @map("patch_id") @db.SmallInt
+  source      MatchSource
+  rankBracket Int         @map("rank_bracket") @db.SmallInt
+  heroId      Int         @map("hero_id") @db.SmallInt
+  bans        Int
+
+  @@id([patchId, source, rankBracket, heroId])
+  @@map("hero_ban_stats")
+}
+
+// matches with the draft known (details fetched): the base of the ban rate
+model BanSampleStat {
+  patchId     Int         @map("patch_id") @db.SmallInt
+  source      MatchSource
+  rankBracket Int         @map("rank_bracket") @db.SmallInt
+  matches     Int
+
+  @@id([patchId, source, rankBracket])
+  @@map("ban_sample_stats")
 }
 
 // hero with another hero in the same match: as enemies or allies (all

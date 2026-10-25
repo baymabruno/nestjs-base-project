@@ -49,6 +49,8 @@ export class StatsService {
       this.prisma.heroMatchupStat.deleteMany(),
       this.prisma.heroItemTimingStat.deleteMany(),
       this.prisma.heroSkillBuildStat.deleteMany(),
+      this.prisma.heroBanStat.deleteMany(),
+      this.prisma.banSampleStat.deleteMany(),
       this.prisma.$executeRaw`
         INSERT INTO hero_stats (patch_id, source, hero_id, matches, wins, updated_at)
         SELECT patch_id, source, hero_id, count(*), count(*) FILTER (WHERE win), now()
@@ -118,6 +120,23 @@ export class StatsService {
         FROM match_players
         WHERE patch_id = ${patchId} AND (source = 'PRO' OR start_time >= ${publicSince}) AND cardinality(ability_upgrades) >= 10
         GROUP BY 1, 2, 3, 4`,
+      // bans in the matches with details (the draft is known), and how many
+      // matches those are: the ban rate of each hero
+      this.prisma.$executeRaw`
+        INSERT INTO hero_ban_stats (patch_id, source, rank_bracket, hero_id, bans)
+        SELECT m.patch_id, m.source, ${RANK_BRACKET}, b.hero_id, count(*)
+        FROM matches m
+        CROSS JOIN LATERAL unnest(m.bans) AS b(hero_id)
+        WHERE m.patch_id = ${patchId} AND m.draft_known
+          AND (m.source = 'PRO' OR m.start_time >= ${publicSince})
+        GROUP BY 1, 2, 3, 4`,
+      this.prisma.$executeRaw`
+        INSERT INTO ban_sample_stats (patch_id, source, rank_bracket, matches)
+        SELECT m.patch_id, m.source, ${RANK_BRACKET}, count(*)
+        FROM matches m
+        WHERE m.patch_id = ${patchId} AND m.draft_known
+          AND (m.source = 'PRO' OR m.start_time >= ${publicSince})
+        GROUP BY 1, 2, 3`,
     ]);
   }
 

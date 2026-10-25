@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Env } from '../config/env.validation.js';
 import { MatchSource, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { getBanRates } from './ban-rates.js';
 import { wilsonLowerBound } from './confidence.js';
 import { scoreHeroes } from './score.js';
 import { MetaHeroes, MetaHeroesQuery } from './schemas/stats.schemas.js';
@@ -52,7 +53,7 @@ export class MetaService {
       ...(bracket && { rankBracket: RANK_BRACKETS[bracket] }),
     };
 
-    const [patch, rows, heroes] = await Promise.all([
+    const [patch, rows, heroes, banRates] = await Promise.all([
       latest
         ? this.prisma.patch.findUnique({ where: { id: latest.patchId } })
         : null,
@@ -62,6 +63,11 @@ export class MetaService {
         _sum: { matches: true, wins: true },
       }),
       this.prisma.hero.findMany(),
+      getBanRates(this.prisma, {
+        patchId: latest?.patchId ?? -1,
+        source: source && SOURCES[source],
+        rankBracket: bracket && RANK_BRACKETS[bracket],
+      }),
     ]);
 
     const byHero = new Map<number, { total: Totals; durations: Totals[] }>();
@@ -98,10 +104,13 @@ export class MetaService {
       },
       publicWindowHours: this.publicWindowHours,
       matches: totalMatches,
+      draftMatches: banRates.sample,
       heroes: scoreHeroes(
         [...byHero.entries()].flatMap(([heroId, stats]) => {
           const hero = heroById.get(heroId);
           if (!hero || stats.total.matches < minMatches) return [];
+          const pickRate = stats.total.matches / totalMatches;
+          const banRate = banRates.of(heroId);
           return [
             {
               ...hero,
@@ -110,7 +119,11 @@ export class MetaService {
               winRateLow: round(
                 wilsonLowerBound(stats.total.wins, stats.total.matches),
               ),
-              pickRate: round(stats.total.matches / totalMatches),
+              pickRate: round(pickRate),
+              banRate: round(banRate),
+              // picked or banned: the draft priority (a hero is never both
+              // in the same match)
+              contestRate: round(Math.min(1, pickRate + banRate)),
               durations: {
                 short: durationStats(stats.durations[0]),
                 medium: durationStats(stats.durations[1]),

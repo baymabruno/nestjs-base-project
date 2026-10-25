@@ -64,6 +64,7 @@ describe('MetaService', () => {
       patch: null,
       publicWindowHours: 24,
       matches: 0,
+      draftMatches: 0,
       heroes: [],
     });
   });
@@ -126,6 +127,53 @@ describe('MetaService', () => {
     const [hero] = (await service.getHeroes({ ...query, source: 'pro' }))
       .heroes;
     expect(hero.matches).toBe(1);
+  });
+
+  it('calculates the ban and contest rates from the matches with the draft', async () => {
+    // 60 matches: hero 1 plays the first 30; the draft is known in the first
+    // 50, and hero 1 is banned in 10 of them (41 to 50, where it does not play)
+    const ids = Array.from({ length: 60 }, (_, index) => index + 1);
+    await matches.addPublicMatches(
+      ids.map((id) =>
+        radiantWins(id, id > 30 ? { radiant_team: [3, 4, 5, 6, 8] } : {}),
+      ),
+    );
+    await prisma.match.updateMany({
+      where: { id: { lte: 50n } },
+      data: { draftKnown: true },
+    });
+    await prisma.match.updateMany({
+      where: { id: { gt: 40n, lte: 50n } },
+      data: { bans: [1] },
+    });
+    await refresh();
+
+    const result = await service.getHeroes(query);
+    const byId = new Map(result.heroes.map((hero) => [hero.id, hero]));
+
+    expect(result.draftMatches).toBe(50);
+    // picked in 30 of 60 matches, banned in 10 of the 50 with the draft
+    expect(byId.get(1)).toMatchObject({
+      pickRate: 0.5,
+      banRate: 0.2,
+      contestRate: 0.7,
+    });
+    expect(byId.get(2)).toMatchObject({
+      pickRate: 1,
+      banRate: 0,
+      contestRate: 1,
+    });
+  });
+
+  it('leaves the bans out while few matches have the draft', async () => {
+    await matches.addPublicMatches([radiantWins(1), radiantWins(2)]);
+    await prisma.match.updateMany({ data: { draftKnown: true, bans: [1] } });
+    await refresh();
+
+    const result = await service.getHeroes(query);
+
+    expect(result.draftMatches).toBe(2);
+    expect(result.heroes[0]).toMatchObject({ banRate: 0, contestRate: 1 });
   });
 
   it('separates the win rate by game duration', async () => {
