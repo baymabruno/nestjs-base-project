@@ -1,0 +1,12 @@
+{
+  "hosting": {
+    "public": "web/public",
+    "ignore": ["**/.*"],
+    "rewrites": [
+      {
+        "source": "**",
+        "run": { "serviceId": "dota-metrics-web", "region": "us-east1" }
+      }
+    ]
+  }
+}

@@ -34,6 +34,7 @@ Este documento explica o sistema. A instalação e a operação de cada ambiente
 
 - [Desenvolvimento](docs/DESENVOLVIMENTO.md)
 - [Produção](docs/PRODUCAO.md)
+- [Firebase](docs/FIREBASE.md): produção no Cloud Run com o Firebase Hosting, o Supabase e a coleta pela rota
 - [Configuração](docs/CONFIGURACAO.md): todas as variáveis de ambiente
 
 ## Criando um novo projeto a partir desta base

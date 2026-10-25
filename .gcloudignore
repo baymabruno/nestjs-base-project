@@ -1,0 +1,13 @@
+# Files left out of the upload to Cloud Build (docker/cloud-run-deploy.sh):
+# never the environment files, which hold the production secrets
+.env
+.env.*
+!.env.example
+.git
+node_modules
+web/node_modules
+web/.next
+dist
+coverage
+logs
+src/generated
