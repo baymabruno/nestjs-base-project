@@ -248,7 +248,7 @@ export function getRoles(filters: {
   position?: Position;
   bracket?: Bracket;
 }): Promise<Roles> {
-  return required(`/meta/roles?${query({ ...filters, minMatches: 100 })}`);
+  return required(`/meta/roles?${query({ ...filters, minMatches: 1 })}`);
 }
 
 // ---- abilities and talents ----

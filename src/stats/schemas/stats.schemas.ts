@@ -305,8 +305,10 @@ export const rolesQuerySchema = z
       .int()
       .min(1)
       .max(1000000)
-      .default(100)
-      .describe('Leaves out heroes with fewer matches in the role'),
+      .default(1)
+      .describe(
+        'Leaves out heroes with fewer matches in the role (default: every hero)',
+      ),
   })
   .meta({ id: 'RolesQuery' });
 
@@ -461,13 +463,15 @@ export const heroRolesSchema = z
           rank: z
             .number()
             .nullable()
-            .describe('Place in the role ranking (null below 100 matches)'),
+            .describe(
+              'Place in the role ranking (null without matches in the role)',
+            ),
           rankedHeroes: z.number().describe('Heroes in the role ranking'),
           score: z
             .number()
             .nullable()
             .describe(
-              'Score in the role, as in /meta/roles (null below 100 matches)',
+              'Score in the role, as in /meta/roles (null without matches in the role)',
             ),
           tier: z.enum(['S', 'A', 'B', 'C', 'D']).nullable(),
         }),

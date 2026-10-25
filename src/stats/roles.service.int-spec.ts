@@ -258,15 +258,18 @@ describe('RolesService', () => {
       });
     });
 
-    it('scores only the roles with at least 100 matches', async () => {
+    it('scores every role the hero played, even with few matches', async () => {
       await store([
-        { heroId: 1, position: 1, matches: 99, wins: 50 },
+        { heroId: 1, position: 1, matches: 9, wins: 5 },
         { heroId: 2, position: 1, matches: 500, wins: 250 },
       ]);
 
-      const [carry] = (await service.getHeroRoles(1, {}, now)).positions;
+      const [carry, mid] = (await service.getHeroRoles(1, {}, now)).positions;
 
-      expect(carry).toMatchObject({ matches: 99, score: null, rank: null });
+      expect(carry).toMatchObject({ matches: 9, rank: 2, rankedHeroes: 2 });
+      expect(carry.score).not.toBeNull();
+      // a role without matches has no score
+      expect(mid).toMatchObject({ matches: 0, score: null, rank: null });
     });
 
     it('filters by rank', async () => {

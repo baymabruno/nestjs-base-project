@@ -16,8 +16,6 @@ const RANK_BRACKETS = { divine: 7, immortal: 8 } as const;
 const round = (value: number) => Math.round(value * 10000) / 10000;
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 const POSITIONS = [1, 2, 3, 4, 5] as const;
-// matches a hero needs in a role to be scored (as in the meta page)
-export const MIN_ROLE_MATCHES = 100;
 const totals = (matches: number, wins: number) => ({
   matches,
   wins,
@@ -129,7 +127,7 @@ export class RolesService {
   /**
    * A hero in each role: matches and win rate in every position, the share of
    * the matches of the hero and the score in the role (the same ranking of
-   * getHeroes, among the heroes with MIN_ROLE_MATCHES matches)
+   * getHeroes, among every hero of the role)
    */
   async getHeroRoles(
     heroId: number,
@@ -141,10 +139,7 @@ export class RolesService {
 
     const rankings = await Promise.all(
       POSITIONS.map((position) =>
-        this.getHeroes(
-          { position, bracket, minMatches: MIN_ROLE_MATCHES },
-          now,
-        ),
+        this.getHeroes({ position, bracket, minMatches: 1 }, now),
       ),
     );
     const [{ available, day }] = rankings;

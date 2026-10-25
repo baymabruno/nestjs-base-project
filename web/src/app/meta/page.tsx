@@ -108,14 +108,15 @@ function RoleSection({
           {/* without the table, the rank filter stays, to choose another */}
           <FilterBar path="/meta" filters={filters} />
           <p className="notice">
-            Ainda não há heróis com 100 partidas nesta função.
+            Ainda não há partidas nesta função.
           </p>
         </>
       )}
       <p className="hint">
         Dados do STRATZ: partidas ranqueadas {bracketLabel(filters.bracket)} do
-        último dia completo em que o herói jogou nesta função, só heróis com
-        pelo menos 100 partidas nela; a nota compara os heróis da função. O
+        último dia completo em que o herói jogou nesta função, com todos os
+        heróis; a nota compara os heróis da função, e a win rate ajustada
+        segura os de poucas partidas. O
         STRATZ não informa a duração por função, então as colunas de duração
         mostram o herói em todas as funções (OpenDota, últimas 24 h).
       </p>
