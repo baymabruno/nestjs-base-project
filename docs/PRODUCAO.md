@@ -70,7 +70,7 @@ O `docker-compose.yml` é o de produção. O `.env` decide o que sobe:
 | Cenário | `COMPOSE_PROFILES` | `WORKER_ENABLED` | O que sobe |
 |---|---|---|---|
 | Banco local e worker (padrão do `setup.sh`) | `"local-db"` | `"true"` | PostgreSQL, API com o worker e site |
-| Banco gerenciado (Supabase) e coleta pela rota | `""` | `"false"` | API e site; o agendador chama `POST /api/v1/ingestion/run` com o `INGESTION_TOKEN` |
+| Banco gerenciado (Supabase) e coleta pela rota | `""` | `"false"` | API e site; o agendador chama `GET /api/v1/ingestion/run` com o `INGESTION_TOKEN` |
 
 A API aplica as migrations pendentes ao iniciar (pela `DIRECT_URL`, quando preenchida). Para publicar uma versão nova, rode o mesmo comando depois do `git pull`; para parar, `docker compose down`.
 

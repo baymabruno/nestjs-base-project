@@ -1,10 +1,10 @@
 # Produção no Firebase
 
-Guia para subir o ambiente de produção num projeto do Firebase: o site e a API rodam no Cloud Run (os containers do Google, no mesmo projeto), o Firebase Hosting entrega o site no endereço `https://<projeto>.web.app`, e o banco é externo (o Supabase, veja [Banco gerenciado](PRODUCAO.md#antes-do-deploy)). A coleta é feita pela rota `POST /api/v1/ingestion/run`, chamada por um agendador, já que o Cloud Run não mantém o worker ligado.
+Guia para subir o ambiente de produção num projeto do Firebase: o site e a API rodam no Cloud Run (os containers do Google, no mesmo projeto), o Firebase Hosting entrega o site no endereço `https://<projeto>.web.app`, e o banco é externo (o Supabase, veja [Banco gerenciado](PRODUCAO.md#antes-do-deploy)). A coleta é iniciada pela rota `GET /api/v1/ingestion/run`, chamada por um agendador, que dispara um job do Cloud Run, já que o Cloud Run não mantém o worker ligado.
 
 ```
 navegador ──▶ Firebase Hosting ──▶ site (Cloud Run) ──▶ API (Cloud Run) ──▶ Supabase
-                                   agendador ──POST /ingestion/run──┘
+                                   agendador ──GET /ingestion/run──┘ (dispara o job dota-metrics-ingest)
 ```
 
 | Peça | Onde | Observação |
@@ -12,6 +12,7 @@ navegador ──▶ Firebase Hosting ──▶ site (Cloud Run) ──▶ API (C
 | Site (Next.js) | Cloud Run `dota-metrics-web` | Imagem `docker/DockerfileWeb`; o Hosting encaminha todas as páginas para ele |
 | API (NestJS) | Cloud Run `dota-metrics-api` | Imagem `docker/Dockerfile`, com `node dist/main.js` (sem PM2 e sem o worker) |
 | Migrations | Job do Cloud Run `dota-metrics-migrate` | Executado a cada deploy, antes da API, pela `DIRECT_URL` |
+| Coleta | Job do Cloud Run `dota-metrics-ingest` | Disparado pela rota `GET /api/v1/ingestion/run`; roda uma rodada (`node dist/ingest.js`) e termina |
 | Segredos | Secret Manager | `DATABASE_URL`, `DIRECT_URL`, `JWT_PRIVATE_KEY`, `INGESTION_TOKEN` e `STRATZ_API_TOKEN` |
 | Imagens | Artifact Registry `dota-metrics` | Geradas no Cloud Build (amd64), sem precisar do Docker local |
 
@@ -79,11 +80,11 @@ Para publicar uma versão nova, rode o mesmo comando. A API e o site começam co
 No seu sistema de rotinas, crie uma chamada a cada 15 minutos (o endereço da API aparece no fim do deploy):
 
 ```
-POST https://dota-metrics-api-<...>.us-east1.run.app/api/v1/ingestion/run?minutes=15
+GET https://dota-metrics-api-<...>.us-east1.run.app/api/v1/ingestion/run?minutes=15
 Authorization: Bearer <INGESTION_TOKEN>
 ```
 
-Configure a espera da resposta em pelo menos 300 segundos: cada rodada leva até `INGESTION_MAX_SECONDS` (240). Veja as respostas possíveis em [Coleta e estatísticas](../README.md#coleta-e-estatísticas) no README.
+A rota responde na hora (`202`) e dispara o job do Cloud Run `dota-metrics-ingest`, que faz a rodada num container próprio (de 1 a 4 minutos) e termina. Para acompanhar, use `GET .../api/v1/ingestion/status`, com o mesmo cabeçalho, ou a aba **Jobs** do Cloud Run, com o histórico e os logs de cada execução. Veja as respostas possíveis em [Coleta e estatísticas](../README.md#coleta-e-estatísticas) no README.
 
 Na primeira vez, para não esperar a coleta encher o banco, carregue as partidas passadas (as públicas das últimas 24 horas e as profissionais do patch) a partir da sua máquina, com o Docker e o `.env.production`:
 
