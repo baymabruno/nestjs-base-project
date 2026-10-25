@@ -99,6 +99,9 @@ describe('IngestionRunService', () => {
       errors: {},
     });
     expect(await prisma.heroStat.count()).toBeGreaterThan(0);
+    // the summary is kept for /ingestion/status
+    const state = await jobs.getState('ingestion');
+    expect(state?.lastResult).toMatchObject({ ok: true, details: 2 });
     // the lock is released at the end
     expect(await jobs.tryLock('ingestion', 1000, now)).toBe(true);
   });

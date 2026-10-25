@@ -1,0 +1,102 @@
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Env } from '../config/env.validation.js';
+import { IngestionStart, IngestionRunQuery } from './ingestion-run.schemas.js';
+import { IngestionRunService, LOCK } from './ingestion-run.service.js';
+import { JobStateService } from './job-state.service.js';
+
+// credentials of the service account of the Cloud Run instance
+const METADATA_TOKEN_URL =
+  'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token';
+const CLOUD_RUN_API = 'https://run.googleapis.com/v2';
+
+/**
+ * Starts a collection run and returns at once, so the scheduler does not
+ * wait (GET /api/v1/ingestion/run). On Cloud Run, where the CPU stops after
+ * the response, it starts the Cloud Run job INGESTION_JOB, which runs the
+ * collection in its own container (src/ingest.ts); elsewhere (docker
+ * compose), it runs it in the background of this process.
+ */
+@Injectable()
+export class IngestionTriggerService {
+  private readonly logger = new Logger(IngestionTriggerService.name);
+  private readonly job?: string;
+
+  constructor(
+    private readonly runs: IngestionRunService,
+    private readonly jobs: JobStateService,
+    config: ConfigService<Env, true>,
+  ) {
+    this.job = config.get('INGESTION_JOB', { infer: true });
+  }
+
+  async start(
+    { minutes }: IngestionRunQuery,
+    now = new Date(),
+  ): Promise<IngestionStart> {
+    // the run itself checks the lock too: this answers at once
+    if (await this.jobs.isLocked(LOCK, now)) {
+      throw new ConflictException('A collection run is already in progress');
+    }
+
+    if (this.job) {
+      await this.startJob(this.job, minutes);
+      return { status: 'started', mode: 'job', startedAt: now.toISOString() };
+    }
+
+    void this.runs.run({ minutes }).catch((error: Error) => {
+      // another run took the lock in the meantime, or the run failed
+      this.logger.warn(`Background collection run: ${error.message}`);
+    });
+    return {
+      status: 'started',
+      mode: 'background',
+      startedAt: now.toISOString(),
+    };
+  }
+
+  /** Executes the Cloud Run job, with the minutes as INGESTION_MINUTES */
+  private async startJob(job: string, minutes: number): Promise<void> {
+    try {
+      const credentials = await fetch(METADATA_TOKEN_URL, {
+        headers: { 'Metadata-Flavor': 'Google' },
+      });
+      if (!credentials.ok) {
+        throw new Error(`metadata server answered ${credentials.status}`);
+      }
+      const { access_token: token } = (await credentials.json()) as {
+        access_token: string;
+      };
+
+      const response = await fetch(`${CLOUD_RUN_API}/${job}:run`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          overrides: {
+            containerOverrides: [
+              { env: [{ name: 'INGESTION_MINUTES', value: String(minutes) }] },
+            ],
+          },
+        }),
+      });
+      if (!response.ok) {
+        throw new Error(
+          `Cloud Run answered ${response.status}: ${(await response.text()).slice(0, 300)}`,
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        `Collection job not started: ${(error as Error).message}`,
+      );
+      throw new ServiceUnavailableException('The collection job did not start');
+    }
+  }
+}

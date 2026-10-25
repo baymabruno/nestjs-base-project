@@ -47,4 +47,22 @@ describe('JobStateService', () => {
     expect(await jobs.isDue('stratz', 3_600_000, later(1000))).toBe(false);
     expect(await jobs.isDue('stratz', 3_600_000, later(3_600_000))).toBe(true);
   });
+
+  it('tells whether a run holds the lock', async () => {
+    expect(await jobs.isLocked('ingestion', now)).toBe(false);
+    await jobs.tryLock('ingestion', 60_000, now);
+
+    expect(await jobs.isLocked('ingestion', later(1000))).toBe(true);
+    expect(await jobs.isLocked('ingestion', later(60_000))).toBe(false);
+  });
+
+  it('keeps the summary of the last run', async () => {
+    await jobs.saveResult('ingestion', { ok: true }, now);
+    await jobs.saveResult('ingestion', { ok: false }, later(1000));
+
+    expect(await jobs.getState('ingestion')).toMatchObject({
+      lastResult: { ok: false },
+      lastRunAt: later(1000),
+    });
+  });
 });

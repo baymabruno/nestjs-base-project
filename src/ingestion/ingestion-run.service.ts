@@ -5,7 +5,7 @@ import { IngestionRun, IngestionRunQuery } from './ingestion-run.schemas.js';
 import { HOUR_MS, IngestionService } from './ingestion.service.js';
 import { JobStateService } from './job-state.service.js';
 
-const LOCK = 'ingestion';
+export const LOCK = 'ingestion';
 const GAME_DATA = 'game-data';
 const STRATZ = 'stratz';
 const DAY_MS = 24 * HOUR_MS;
@@ -121,6 +121,8 @@ export class IngestionRunService {
       this.logger.log(
         `Collection run: ${proMatches ?? '-'} pro, ${publicMatches ?? '-'} public, ${details ?? '-'} details in ${result.durationMs}ms`,
       );
+      // GET /api/v1/ingestion/status shows it
+      await this.jobs.saveResult(LOCK, result);
       return result;
     } finally {
       await this.jobs.unlock(LOCK);

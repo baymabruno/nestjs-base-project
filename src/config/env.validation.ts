@@ -139,6 +139,22 @@ const commonEnv = {
   // longest time a run of the route spends (it stops fetching match details
   // then); keep it under the request timeout of the scheduler and the host
   INGESTION_MAX_SECONDS: z.coerce.number().int().min(30).max(3600).default(240),
+  // Cloud Run job that runs the collection started by the route, e.g.
+  // projects/<project>/locations/<region>/jobs/dota-metrics-ingest (set by
+  // docker/cloud-run-deploy.sh); empty: the API runs it in its own process
+  INGESTION_JOB: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined)
+    .pipe(
+      z
+        .string()
+        .regex(
+          /^projects\/[^/]+\/locations\/[^/]+\/jobs\/[^/]+$/,
+          'must be projects/<project>/locations/<region>/jobs/<job>',
+        )
+        .optional(),
+    ),
   THROTTLE_TTL: z.coerce.number().int().positive().default(60000),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
   // observability (@nestjs/observe): enabled only when key and secret are set

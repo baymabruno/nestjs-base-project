@@ -1,0 +1,110 @@
+import { ConflictException, ServiceUnavailableException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  createTestPrisma,
+  resetDatabase,
+} from '../../test/support/database.js';
+import { Env } from '../config/env.validation.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { IngestionRunService } from './ingestion-run.service.js';
+import { IngestionTriggerService } from './ingestion-trigger.service.js';
+import { JobStateService } from './job-state.service.js';
+
+const JOB = 'projects/dota-metrics/locations/us-east1/jobs/dota-metrics-ingest';
+
+describe('IngestionTriggerService', () => {
+  let prisma: PrismaService;
+  let jobs: JobStateService;
+  const run = vi.fn();
+
+  beforeAll(() => {
+    prisma = createTestPrisma();
+    jobs = new JobStateService(prisma);
+  });
+
+  beforeEach(async () => {
+    await resetDatabase(prisma);
+    run.mockReset().mockResolvedValue({ ok: true });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  const createTrigger = (job?: string) =>
+    new IngestionTriggerService(
+      { run } as unknown as IngestionRunService,
+      jobs,
+      new ConfigService({ INGESTION_JOB: job }) as ConfigService<Env, true>,
+    );
+
+  it('runs the collection in the background of the process', async () => {
+    const result = await createTrigger().start({ minutes: 30 });
+
+    expect(result).toMatchObject({ status: 'started', mode: 'background' });
+    expect(run).toHaveBeenCalledWith({ minutes: 30 });
+  });
+
+  it('answers at once, without waiting for the run', async () => {
+    run.mockReturnValue(new Promise(() => {}));
+
+    await expect(createTrigger().start({ minutes: 15 })).resolves.toMatchObject(
+      {
+        mode: 'background',
+      },
+    );
+  });
+
+  it('refuses to start while another run holds the lock', async () => {
+    await jobs.tryLock('ingestion', 60_000);
+
+    await expect(createTrigger().start({ minutes: 15 })).rejects.toThrow(
+      ConflictException,
+    );
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('starts the Cloud Run job, with the minutes', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ access_token: 'cloud-token' }))
+      .mockResolvedValueOnce(Response.json({ name: 'operation' }));
+    vi.stubGlobal('fetch', fetch);
+
+    const result = await createTrigger(JOB).start({ minutes: 20 });
+
+    expect(result).toMatchObject({ status: 'started', mode: 'job' });
+    expect(run).not.toHaveBeenCalled();
+    expect(fetch.mock.calls[0][1]).toMatchObject({
+      headers: { 'Metadata-Flavor': 'Google' },
+    });
+    const [url, init] = fetch.mock.calls[1];
+    expect(url).toBe(`https://run.googleapis.com/v2/${JOB}:run`);
+    expect(init.headers.Authorization).toBe('Bearer cloud-token');
+    expect(JSON.parse(init.body)).toEqual({
+      overrides: {
+        containerOverrides: [
+          { env: [{ name: 'INGESTION_MINUTES', value: '20' }] },
+        ],
+      },
+    });
+  });
+
+  it('reports a job that did not start', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ access_token: 'cloud-token' }))
+        .mockResolvedValueOnce(new Response('denied', { status: 403 })),
+    );
+
+    await expect(createTrigger(JOB).start({ minutes: 15 })).rejects.toThrow(
+      ServiceUnavailableException,
+    );
+  });
+});

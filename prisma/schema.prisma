@@ -345,6 +345,8 @@ model JobState {
   // a run holds the lock until this time; it expires if the run crashes
   lockedUntil DateTime? @map("locked_until") @db.Timestamptz
   lastRunAt   DateTime? @map("last_run_at") @db.Timestamptz
+  // summary of the last run (GET /api/v1/ingestion/status)
+  lastResult  Json?     @map("last_result")
 
   @@map("job_states")
 }

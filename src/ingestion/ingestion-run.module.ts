@@ -6,13 +6,15 @@ import { StatsModule } from '../stats/stats.module.js';
 import { StratzModule } from '../stratz/stratz.module.js';
 import { IngestionRunService } from './ingestion-run.service.js';
 import { IngestionTokenGuard } from './ingestion-token.guard.js';
+import { IngestionTriggerService } from './ingestion-trigger.service.js';
 import { IngestionController } from './ingestion.controller.js';
 import { IngestionService } from './ingestion.service.js';
 import { JobStateService } from './job-state.service.js';
 
 /**
- * The collection inside the API (POST /api/v1/ingestion/run), for hosts
- * without a long-running worker. Without the scheduler of IngestionModule.
+ * The collection started by a scheduler (GET /api/v1/ingestion/run), for
+ * hosts without a long-running worker, and the run of the Cloud Run job
+ * (src/ingest.ts). Without the scheduler of IngestionModule.
  */
 @Module({
   imports: [
@@ -26,6 +28,7 @@ import { JobStateService } from './job-state.service.js';
   providers: [
     IngestionService,
     IngestionRunService,
+    IngestionTriggerService,
     JobStateService,
     IngestionTokenGuard,
   ],

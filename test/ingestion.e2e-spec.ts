@@ -1,30 +1,17 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import { IngestionRunService } from '../src/ingestion/ingestion-run.service.js';
+import { IngestionTriggerService } from '../src/ingestion/ingestion-trigger.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './support/app.js';
 import { resetDatabase } from './support/database.js';
 
 const TOKEN = process.env.INGESTION_TOKEN;
-const ROUTE = '/api/v1/ingestion/run';
+const RUN = '/api/v1/ingestion/run';
+const STATUS = '/api/v1/ingestion/status';
 
-const summary = {
-  ok: true,
-  startedAt: '2026-10-25T12:00:00.000Z',
-  durationMs: 1200,
-  gameData: false,
-  deleted: 3,
-  proMatches: 1,
-  publicMatches: 40,
-  stratz: null,
-  details: 12,
-  stats: true,
-  errors: {},
-};
-
-// the collection run by a scheduler (instead of the worker)
+// the collection started by a scheduler (instead of the worker)
 describe('Ingestion (e2e)', () => {
-  describe('with the real run', () => {
+  describe('with the real services', () => {
     let app: NestExpressApplication;
     let prisma: PrismaService;
 
@@ -42,13 +29,19 @@ describe('Ingestion (e2e)', () => {
     });
 
     it('rejects a request without the token', () => {
-      return request(app.getHttpServer()).post(ROUTE).expect(401);
+      return request(app.getHttpServer()).get(RUN).expect(401);
     });
 
     it('rejects a request with another token', () => {
       return request(app.getHttpServer())
-        .post(ROUTE)
+        .get(RUN)
         .set('Authorization', 'Bearer wrong-token')
+        .expect(401);
+    });
+
+    it('does not accept the token in the query', () => {
+      return request(app.getHttpServer())
+        .get(`${RUN}?token=${TOKEN}`)
         .expect(401);
     });
 
@@ -60,27 +53,52 @@ describe('Ingestion (e2e)', () => {
         },
       });
 
-      return request(app.getHttpServer())
-        .post(ROUTE)
+      await request(app.getHttpServer())
+        .get(RUN)
         .set('Authorization', `Bearer ${TOKEN}`)
         .expect(409);
+      await request(app.getHttpServer())
+        .get(STATUS)
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .expect(200)
+        .expect((res) =>
+          expect(res.body).toEqual({ running: true, lastRun: null }),
+        );
     });
 
     it('validates the minutes', () => {
       return request(app.getHttpServer())
-        .post(`${ROUTE}?minutes=0`)
+        .get(`${RUN}?minutes=0`)
         .set('Authorization', `Bearer ${TOKEN}`)
         .expect(400);
     });
+
+    it('shows the summary of the last run', async () => {
+      const lastRun = { ok: true, details: 12 };
+      await prisma.jobState.create({
+        data: { name: 'ingestion', lastResult: lastRun, lastRunAt: new Date() },
+      });
+
+      return request(app.getHttpServer())
+        .get(STATUS)
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .expect(200)
+        .expect((res) => expect(res.body).toEqual({ running: false, lastRun }));
+    });
   });
 
-  describe('with a run that does not call external APIs', () => {
+  describe('with a trigger that does not call external APIs', () => {
     let app: NestExpressApplication;
-    const run = vi.fn().mockResolvedValue(summary);
+    const started = {
+      status: 'started',
+      mode: 'background',
+      startedAt: '2026-10-25T12:00:00.000Z',
+    };
+    const start = vi.fn().mockResolvedValue(started);
 
     beforeAll(async () => {
       app = await createTestApp((builder) =>
-        builder.overrideProvider(IngestionRunService).useValue({ run }),
+        builder.overrideProvider(IngestionTriggerService).useValue({ start }),
       );
     });
 
@@ -88,14 +106,14 @@ describe('Ingestion (e2e)', () => {
       await app.close();
     });
 
-    it('runs the collection and returns its summary', async () => {
+    it('starts the collection and answers at once (202)', async () => {
       await request(app.getHttpServer())
-        .post(`${ROUTE}?minutes=30`)
+        .get(`${RUN}?minutes=30`)
         .set('Authorization', `Bearer ${TOKEN}`)
-        .expect(200)
-        .expect((res) => expect(res.body).toEqual(summary));
+        .expect(202)
+        .expect((res) => expect(res.body).toEqual(started));
 
-      expect(run).toHaveBeenCalledWith({ minutes: 30 });
+      expect(start).toHaveBeenCalledWith({ minutes: 30 });
     });
   });
 });

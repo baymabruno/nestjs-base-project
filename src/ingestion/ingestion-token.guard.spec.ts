@@ -9,10 +9,10 @@ import { IngestionTokenGuard } from './ingestion-token.guard.js';
 
 const TOKEN = 'a'.repeat(32);
 
-const contextWith = (authorization?: string) =>
+const contextWith = (authorization?: string, query: object = {}) =>
   ({
     switchToHttp: () => ({
-      getRequest: () => ({ headers: { authorization } }),
+      getRequest: () => ({ headers: { authorization }, query }),
     }),
   }) as ExecutionContext;
 
@@ -37,6 +37,12 @@ describe('IngestionTokenGuard', () => {
     expect(() => guardWith(TOKEN).canActivate(contextWith(header))).toThrow(
       UnauthorizedException,
     );
+  });
+
+  it('does not accept the token in the query', () => {
+    expect(() =>
+      guardWith(TOKEN).canActivate(contextWith(undefined, { token: TOKEN })),
+    ).toThrow(UnauthorizedException);
   });
 
   it('hides the route when no token is configured', () => {

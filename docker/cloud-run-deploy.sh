@@ -20,6 +20,8 @@ ENV_FILE="${ENV_FILE:-.env.production}"
 API_SERVICE="dota-metrics-api"
 WEB_SERVICE="dota-metrics-web"
 MIGRATE_JOB="dota-metrics-migrate"
+# the collection, started by GET /api/v1/ingestion/run
+INGEST_JOB="dota-metrics-ingest"
 REPOSITORY="dota-metrics"
 
 # the app reads them from Secret Manager (STRATZ_API_TOKEN is optional)
@@ -132,14 +134,30 @@ gc run jobs deploy "$MIGRATE_JOB" --region "$REGION" --image "$API_IMAGE" \
   --env-vars-file "$env_file" --set-secrets "$SECRET_LIST"
 gc run jobs execute "$MIGRATE_JOB" --region "$REGION" --wait
 
+info "Deploying the collection job ($INGEST_JOB)"
+# a run takes up to INGESTION_MAX_SECONDS; the task timeout leaves a margin
+gc run jobs deploy "$INGEST_JOB" --region "$REGION" --image "$API_IMAGE" \
+  --command node --args dist/ingest.js --max-retries 0 --task-timeout 900 \
+  --cpu 1 --memory 512Mi \
+  --env-vars-file "$env_file" --set-secrets "$SECRET_LIST"
+# the API starts it (with the minutes as an override of the environment)
+gc run jobs add-iam-policy-binding "$INGEST_JOB" --region "$REGION" \
+  --member "serviceAccount:$runtime_account" --role roles/run.developer >/dev/null
+
+# the API answers the route at once and starts the job
+api_env_file="$(mktemp)"
+trap 'rm -f "$env_file" "$api_env_file"' EXIT
+cp "$env_file" "$api_env_file"
+printf 'INGESTION_JOB: "projects/%s/locations/%s/jobs/%s"\n' \
+  "$PROJECT_ID" "$REGION" "$INGEST_JOB" >>"$api_env_file"
+
 info "Deploying the API ($API_SERVICE)"
-# without PM2: Cloud Run restarts the process and keeps the logs. The
-# timeout covers a collection run (INGESTION_MAX_SECONDS)
+# without PM2: Cloud Run restarts the process and keeps the logs
 gc run deploy "$API_SERVICE" --region "$REGION" --image "$API_IMAGE" \
   --command node --args dist/main.js \
-  --allow-unauthenticated --cpu 1 --memory 512Mi --timeout 600 \
+  --allow-unauthenticated --cpu 1 --memory 512Mi --timeout 60 \
   --min-instances 0 --max-instances 2 \
-  --env-vars-file "$env_file" --set-secrets "$SECRET_LIST"
+  --env-vars-file "$api_env_file" --set-secrets "$SECRET_LIST"
 API_URL="$(gc run services describe "$API_SERVICE" --region "$REGION" --format 'value(status.url)')"
 
 info "Deploying the website ($WEB_SERVICE)"
@@ -158,9 +176,10 @@ Production is up:
   Site:  https://$PROJECT_ID.web.app/meta
   API:   $API_URL/health
 
-Collection (the scheduler, every 15 minutes, waiting up to 600 seconds):
+Collection (the scheduler, every 15 minutes; it answers at once):
 
-  POST $API_URL/api/v1/ingestion/run?minutes=15
+  GET $API_URL/api/v1/ingestion/run?minutes=15
+  GET $API_URL/api/v1/ingestion/status
   Authorization: Bearer <INGESTION_TOKEN>
 
 DONE

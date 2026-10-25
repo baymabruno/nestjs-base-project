@@ -41,5 +41,28 @@ export const ingestionRunSchema = z
   })
   .meta({ id: 'IngestionRun' });
 
+export const ingestionStartSchema = z
+  .object({
+    status: z.literal('started'),
+    mode: z
+      .enum(['job', 'background'])
+      .describe(
+        'job: a Cloud Run job (INGESTION_JOB); background: this process',
+      ),
+    startedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'IngestionStart' });
+
+export const ingestionStatusSchema = z
+  .object({
+    running: z.boolean().describe('A run holds the lock now'),
+    lastRun: ingestionRunSchema
+      .nullable()
+      .describe('Summary of the last run that finished (null: none yet)'),
+  })
+  .meta({ id: 'IngestionStatus' });
+
+export type IngestionStart = z.infer<typeof ingestionStartSchema>;
+export type IngestionStatus = z.infer<typeof ingestionStatusSchema>;
 export type IngestionRunQuery = z.infer<typeof ingestionRunQuerySchema>;
 export type IngestionRun = z.infer<typeof ingestionRunSchema>;
