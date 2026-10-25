@@ -163,9 +163,10 @@ function Legend({ draftMatches }: { draftMatches: number }) {
       </dd>
       <dt>Rank</dt>
       <dd>
-        Rank médio da partida pública. O padrão é Immortal, como a aba &quot;Pubs
-        7000+ MMR&quot; do Dota2ProTracker. O OpenDota limita a média a 75 (Divine
-        5), então &quot;Immortal (75+)&quot; reúne as partidas de média Divine 5 e
+        Rank médio da partida pública: todos os ranks a partir de Divine, ou só
+        Divine ou só Immortal. Para comparar com a aba &quot;Pubs 7000+ MMR&quot; do
+        Dota2ProTracker, escolha Immortal. O OpenDota limita a média a 75
+        (Divine 5), então &quot;Immortal (75+)&quot; reúne as partidas de média Divine 5 e
         Immortal, o mais perto do alto MMR que ele informa; nos dados por
         função, do STRATZ, é o Immortal de fato.
       </dd>

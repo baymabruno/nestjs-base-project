@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { filterHref, parseFilters } from "./filters";
 
 describe("parseFilters", () => {
-  it("starts with the public matches of the top rank and every hero", () => {
+  it("starts with the public matches of every rank and every hero", () => {
     expect(parseFilters({})).toEqual({
       source: "public",
-      bracket: "immortal",
+      bracket: undefined,
       minMatches: 1,
       role: undefined,
       allRoles: undefined,
@@ -19,7 +19,7 @@ describe("parseFilters", () => {
     });
   });
 
-  it("reads every rank chosen explicitly", () => {
+  it("reads every rank from the older links (all)", () => {
     expect(parseFilters({ bracket: "all" }).bracket).toBeUndefined();
   });
 
@@ -48,10 +48,11 @@ describe("filterHref", () => {
     expect(filterHref("/meta", defaults, {})).toBe("/meta");
   });
 
-  it("writes every rank as all", () => {
-    expect(filterHref("/meta", defaults, { bracket: undefined })).toBe(
-      "/meta?bracket=all",
+  it("writes the rank chosen", () => {
+    expect(filterHref("/meta", defaults, { bracket: "immortal" })).toBe(
+      "/meta?bracket=immortal",
     );
+    expect(filterHref("/meta", defaults, { bracket: undefined })).toBe("/meta");
   });
 
   it("keeps the rank when the role changes", () => {
