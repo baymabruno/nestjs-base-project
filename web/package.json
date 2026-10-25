@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "i18n:translate": "node scripts/translate.mts",
+    "i18n:check": "node scripts/translate.mts --check"
   },
   "dependencies": {
     "next": "16.3.8",
