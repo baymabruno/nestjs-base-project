@@ -66,12 +66,13 @@ Na raiz do projeto, com o ID do projeto:
 
 O script:
 
-1. ativa as APIs do Cloud Run, Artifact Registry, Cloud Build, Secret Manager e Firebase Hosting (na primeira vez);
-2. cria o repositório de imagens e gera as imagens da API e do site no Cloud Build (alguns minutos);
-3. guarda os segredos no Secret Manager (uma versão nova só quando o valor muda) e dá acesso a eles aos serviços;
-4. aplica as migrations pelo job `dota-metrics-migrate`;
-5. publica a API e o site no Cloud Run e o Hosting no Firebase;
-6. mostra os endereços do site, da API e da coleta.
+1. confere se as traduções do site estão em dia com o português (veja [Traduções](DESENVOLVIMENTO.md#traduções)); se não estiverem, para e indica o comando;
+2. ativa as APIs do Cloud Run, Artifact Registry, Cloud Build, Secret Manager e Firebase Hosting (na primeira vez);
+3. cria o repositório de imagens e gera as imagens da API e do site no Cloud Build (alguns minutos);
+4. guarda os segredos no Secret Manager (uma versão nova só quando o valor muda) e dá acesso a eles aos serviços;
+5. aplica as migrations pelo job `dota-metrics-migrate`;
+6. publica a API e o site no Cloud Run e o Hosting no Firebase;
+7. mostra os endereços do site, da API e da coleta.
 
 Para publicar uma versão nova, rode o mesmo comando. A API e o site começam com zero instâncias (sem custo parado) e sobem no primeiro acesso, o que leva alguns segundos.
 

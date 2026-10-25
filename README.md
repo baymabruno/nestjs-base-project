@@ -176,7 +176,9 @@ O comando não tem parâmetro: carrega as partidas públicas das últimas `PUBLI
 
 O site (`web/`) mostra as estatísticas em páginas. É um projeto Next.js separado, que roda no container `dota-metrics-web` (http://localhost:3002, porta `WEB_PORT`) e lê a API pela rede do Docker Compose. Os endereços de cada serviço no navegador estão em [Endereços](docs/DESENVOLVIMENTO.md#endereços), no guia de desenvolvimento. As respostas da API ficam em cache por 15 minutos, o mesmo intervalo do recálculo das estatísticas.
 
-**Página de meta (`/meta`)**, inspirada na página de meta do [Dota2ProTracker](https://dota2protracker.com/meta). Mostra as partidas públicas das últimas 24 horas e as profissionais do patch atual (veja [Período das estatísticas](#coleta-e-estatísticas)):
+**Idiomas.** O site está em português, inglês e espanhol, com o idioma no início do endereço (`/pt/meta`, `/en/meta`, `/es/meta`). Um endereço sem idioma (`/`, `/meta` ou um link antigo) vai para o último idioma usado (cookie `__session`, o único que o Firebase Hosting repassa) ou, na primeira visita, para o idioma preferido do navegador entre os três; qualquer outro abre em inglês. A bandeira no menu mostra o idioma atual e troca para outro mantendo a página e os filtros. Números e datas seguem o idioma (56,4% e 05/10 em português; 56.4% e 10/05 em inglês), com o horário de Brasília em português e UTC nos demais. Os nomes de heróis, itens e habilidades e os termos do jogo (win rate, pick rate, tier, Carry, Mid...) ficam em inglês, como os jogadores usam. Os textos em português ficam em `web/src/i18n/dictionaries/pt.json`, e os de inglês e espanhol são gerados pela Google Cloud Translation API (veja [Traduções](docs/DESENVOLVIMENTO.md#traduções)).
+
+**Página de meta (`/<idioma>/meta`)**, inspirada na página de meta do [Dota2ProTracker](https://dota2protracker.com/meta). Mostra as partidas públicas das últimas 24 horas e as profissionais do patch atual (veja [Período das estatísticas](#coleta-e-estatísticas)):
 
 | Coluna | Cálculo |
 |---|---|
@@ -196,7 +198,7 @@ A tabela de todos os heróis aceita ordenação por várias colunas: o primeiro 
 
 O site mostra as partidas públicas (as profissionais terão uma página própria), e o único filtro é o de rank, com as medalhas de Divine e Immortal (`web/public/ranks`). O padrão é "Todos" os ranks; para comparar com a aba "Pubs 7000+ MMR" do Dota2ProTracker, escolha Immortal. A tabela mostra 15 heróis por página, com uma busca pelo nome do herói (sem diferenciar maiúsculas e acentos, mantendo a posição no ranking); na página de meta, o filtro de rank fica ao lado da busca. O OpenDota limita o rank médio das partidas a 75 (Divine 5), então, nas partidas coletadas, "Immortal" é a média 75 ou mais (Divine 5 e Immortal), e "Divine" é de 70 a 74; nos dados por função, do STRATZ, Immortal é o Immortal de fato. O rank e a função ficam na URL, com `bracket=all` para todos os ranks. Assim, uma visão pode ser compartilhada por link. A API calcula tudo a partir da tabela `hero_daily_stats` (herói × dia × fonte × rank × duração), recalculada pelo worker.
 
-**Página do herói (`/heroes/<nome>`, por exemplo `/heroes/pudge`)**, aberta pelo nome do herói na página de meta, nos moldes das páginas de herói do Dota2ProTracker e dos matchups do STRATZ. Tem o mesmo filtro de rank da página de meta e mostra as partidas públicas. O rank vale para o resumo e as funções; builds, itens e confrontos juntam todos os ranks, porque essas tabelas não separam o rank:
+**Página do herói (`/<idioma>/heroes/<nome>`, por exemplo `/pt/heroes/pudge`)**, aberta pelo nome do herói na página de meta, nos moldes das páginas de herói do Dota2ProTracker e dos matchups do STRATZ. Tem o mesmo filtro de rank da página de meta e mostra as partidas públicas. O rank vale para o resumo e as funções; builds, itens e confrontos juntam todos os ranks, porque essas tabelas não separam o rank:
 
 | Seção | Cálculo |
 |---|---|

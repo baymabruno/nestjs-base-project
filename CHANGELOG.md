@@ -6,6 +6,7 @@ As mudanças de cada versão do Dota Metrics. O formato segue o [Keep a Changelo
 
 ### Adicionado
 
+- O site em português, inglês e espanhol, com o idioma no endereço (`/pt/meta`, `/en/meta`, `/es/meta`) e uma bandeira no menu para trocar de idioma na mesma página, mantendo os filtros. A primeira visita abre no idioma do navegador (inglês, se não for um dos três), e o idioma escolhido fica guardado no cookie `__session`; os endereços antigos (`/meta`, `/heroes/...`) redirecionam. Números e datas seguem o idioma, e as páginas indicam as versões nos outros idiomas (`hreflang`). As traduções de inglês e espanhol vêm da Google Cloud Translation API (modelo Translation LLM) pelo `npm run i18n:translate`, que traduz só os textos novos ou alterados, mantém os termos do jogo em inglês e confere cada resposta; os testes e o deploy falham com tradução desatualizada.
 - Contestação (escolhido ou banido) na página de meta, como prioridade no draft, e a nota passa a usar a contestação no lugar da pick rate, como a nota do Dota2ProTracker. Os banimentos vêm do draft dos detalhes de cada partida (`picks_bans`), guardados em `matches.bans`, com as tabelas `hero_ban_stats` e `ban_sample_stats`.
 
 ### Alterado
