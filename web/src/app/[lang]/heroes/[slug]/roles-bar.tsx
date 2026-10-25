@@ -1,14 +1,15 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { Locale } from "@/i18n/config";
+import { fill, getDictionary } from "@/i18n/dictionaries";
 import type { HeroRoles, Position, RoleTotals } from "@/lib/api";
 import { filterHref, type Filters } from "@/lib/filters";
 import {
   bracketLabel,
+  getFormat,
   heroImage,
-  integer,
-  percent,
   scoreLabel,
-  shortDay,
+  type Format,
 } from "@/lib/format";
 
 export const ROLE_NAMES = [
@@ -19,7 +20,13 @@ export const ROLE_NAMES = [
   "Hard Support",
 ];
 
-function Totals({ totals }: { totals: RoleTotals }) {
+function Totals({
+  totals,
+  format: { integer, percent },
+}: {
+  totals: RoleTotals;
+  format: Format;
+}) {
   return (
     <div className="role-numbers">
       <span
@@ -40,6 +47,7 @@ function Totals({ totals }: { totals: RoleTotals }) {
  * link that shows the page for that role; the most played one is the default.
  */
 export function RolesBar({
+  lang,
   name,
   localizedName,
   roles,
@@ -47,6 +55,7 @@ export function RolesBar({
   filters,
   selected,
 }: {
+  lang: Locale;
   name: string;
   localizedName: string;
   roles: HeroRoles;
@@ -55,7 +64,10 @@ export function RolesBar({
   /** the role shown (empty: all roles) */
   selected: Position | undefined;
 }) {
-  const bracket = bracketLabel(filters.bracket);
+  const dictionary = getDictionary(lang);
+  const t = dictionary.rolesBar;
+  const format = getFormat(lang);
+  const bracket = bracketLabel(dictionary.format, filters.bracket);
   const column = (role: Position | undefined, popular: boolean) => {
     const current = role === selected;
     return {
@@ -73,15 +85,18 @@ export function RolesBar({
         <div>
           <h1>{localizedName}</h1>
           <p className="muted">
-            {roles.day ? `Dia ${shortDay(roles.day)}` : "Último dia"} ·{" "}
+            {roles.day
+              ? fill(t.day, { day: format.shortDay(roles.day) })
+              : t.lastDay}{" "}
+            ·{" "}
             {bracket}
           </p>
         </div>
       </div>
-      <nav className="roles-bar-roles" aria-label="Função">
+      <nav className="roles-bar-roles" aria-label={t.role}>
         <Link {...column(undefined, false)}>
-          <div className="role-name">Todas</div>
-          <Totals totals={roles.all} />
+          <div className="role-name">{t.all}</div>
+          <Totals totals={roles.all} format={format} />
         </Link>
         {roles.positions.map((role) => {
           const popular = role.position === roles.mostPlayed;
@@ -89,11 +104,11 @@ export function RolesBar({
             <Link
               key={role.position}
               {...column(role.position, popular)}
-              title={`${percent(role.share)} das partidas do herói`}
+              title={fill(t.share, { share: format.percent(role.share) })}
             >
-              {popular && <div className="role-badge">Mais jogada</div>}
+              {popular && <div className="role-badge">{t.mostPlayed}</div>}
               <div className="role-name">{ROLE_NAMES[role.position - 1]}</div>
-              <Totals totals={role} />
+              <Totals totals={role} format={format} />
               {role.score !== null && (
                 <div className="role-score">
                   <span className={`tier tier-${role.tier}`}>{role.tier}</span>

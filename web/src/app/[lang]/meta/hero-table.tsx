@@ -3,13 +3,16 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
+import type { Locale } from "@/i18n/config";
+import type { Dictionary } from "@/i18n/dictionaries";
+import { fill } from "@/i18n/fill";
 import type { DurationStats, Tier } from "@/lib/api";
 import {
+  getFormat,
   heroImage,
   heroSlug,
-  integer,
-  percent,
   scoreLabel,
+  type Format,
 } from "@/lib/format";
 import { sortRows, toggleSort, type SortRule } from "./sorting";
 import { matchesName, pageButtons } from "./table-view";
@@ -47,40 +50,19 @@ type SortKey =
 // heroes per page
 const PAGE_SIZE = 15;
 
-const COLUMNS: { key: SortKey; label: string; title: string }[] = [
-  {
-    key: "hero",
-    label: "Herói",
-    title: "Nota (0 a 99) e tier, a foto e o nome do herói",
-  },
-  { key: "matches", label: "Partidas", title: "Partidas com o herói" },
-  { key: "winRate", label: "Win rate", title: "Vitórias / partidas" },
-  {
-    key: "pickRate",
-    label: "Pick rate",
-    title: "Partidas com o herói / total de partidas",
-  },
-  {
-    key: "contestRate",
-    label: "Contestação",
-    title:
-      "Escolhido ou banido: a prioridade no draft (pick rate + taxa de banimento)",
-  },
-  {
-    key: "short",
-    label: "< 35 min",
-    title: "Win rate em partidas de até 35 minutos",
-  },
-  {
-    key: "medium",
-    label: "35–50 min",
-    title: "Win rate em partidas de 35 a 50 minutos",
-  },
-  {
-    key: "long",
-    label: "50+ min",
-    title: "Win rate em partidas de 50 minutos ou mais",
-  },
+type Texts = Dictionary["table"];
+
+const columns = (
+  t: Texts,
+): { key: SortKey; label: string; title: string }[] => [
+  { key: "hero", label: t.hero, title: t.heroTitle },
+  { key: "matches", label: t.matches, title: t.matchesTitle },
+  { key: "winRate", label: "Win rate", title: t.winRateTitle },
+  { key: "pickRate", label: "Pick rate", title: t.pickRateTitle },
+  { key: "contestRate", label: t.contest, title: t.contestTitle },
+  { key: "short", label: "< 35 min", title: t.shortTitle },
+  { key: "medium", label: "35–50 min", title: t.mediumTitle },
+  { key: "long", label: "50+ min", title: t.longTitle },
 ];
 
 const valueOf = (hero: HeroRow, key: SortKey): number | string | null => {
@@ -100,14 +82,23 @@ const valueOf = (hero: HeroRow, key: SortKey): number | string | null => {
 const rateClass = (rate: number | null) =>
   rate === null ? "muted" : rate >= 0.53 ? "good" : rate <= 0.47 ? "bad" : "";
 
-function DurationCell({ stats }: { stats: DurationStats | undefined }) {
+function DurationCell({
+  stats,
+  format,
+  matchesLabel,
+}: {
+  stats: DurationStats | undefined;
+  format: Format;
+  /** "{count} partidas" */
+  matchesLabel: string;
+}) {
   if (!stats) return <td className="muted">–</td>;
   return (
     <td
       className={rateClass(stats.winRate)}
-      title={`${integer(stats.matches)} partidas`}
+      title={fill(matchesLabel, { count: format.integer(stats.matches) })}
     >
-      {percent(stats.winRate)}
+      {format.percent(stats.winRate)}
     </td>
   );
 }
@@ -117,13 +108,24 @@ function DurationCell({ stats }: { stats: DurationStats | undefined }) {
  * all roles and for a role
  */
 export function HeroTable({
+  lang,
+  t,
+  matchesLabel,
   heroes,
   filters,
 }: {
+  lang: Locale;
+  /** the texts of the table, in the language of the page */
+  t: Texts;
+  /** "{count} partidas", in the language of the page */
+  matchesLabel: string;
   heroes: HeroRow[];
   /** shown next to the name search (e.g. the rank filter) */
   filters?: ReactNode;
 }) {
+  const format = getFormat(lang);
+  const { integer, percent } = format;
+  const COLUMNS = columns(t);
   // empty: the order of the API (score, highest first)
   const [rules, setRules] = useState<SortRule<SortKey>[]>([]);
   const [page, setPage] = useState(0);
@@ -154,8 +156,8 @@ export function HeroTable({
         <input
           className="table-search"
           type="search"
-          placeholder="Buscar herói"
-          aria-label="Buscar herói pelo nome"
+          placeholder={t.search}
+          aria-label={t.searchLabel}
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
@@ -225,7 +227,7 @@ export function HeroTable({
                 <td className="rank">{placeOf.get(hero.id)}</td>
                 <td className="text-left">
                   <Link
-                    href={`/heroes/${heroSlug(hero.name)}`}
+                    href={`/${lang}/heroes/${heroSlug(hero.name)}`}
                     className="hero-cell"
                     title={hero.localizedName}
                   >
@@ -233,7 +235,10 @@ export function HeroTable({
                     <span className="hero-portrait">
                       <span
                         className={`hero-score tier-${hero.tier}`}
-                        title={`Nota ${scoreLabel(hero.score)} (tier ${hero.tier})`}
+                        title={fill(t.scoreTitle, {
+                          score: scoreLabel(hero.score),
+                          tier: hero.tier,
+                        })}
                       >
                         {hero.tier}
                         <strong>{scoreLabel(hero.score)}</strong>
@@ -255,26 +260,31 @@ export function HeroTable({
                 </td>
                 <td>{percent(hero.pickRate)}</td>
                 <td>{percent(hero.contestRate)}</td>
-                <DurationCell stats={hero.durations?.short} />
-                <DurationCell stats={hero.durations?.medium} />
-                <DurationCell stats={hero.durations?.long} />
+                {(["short", "medium", "long"] as const).map((duration) => (
+                  <DurationCell
+                    key={duration}
+                    stats={hero.durations?.[duration]}
+                    format={format}
+                    matchesLabel={matchesLabel}
+                  />
+                ))}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       {found.length === 0 && (
-        <p className="notice">Nenhum herói com &quot;{search}&quot; no nome.</p>
+        <p className="notice">{fill(t.notFound, { search })}</p>
       )}
       {pages > 1 && (
-        <nav className="pagination" aria-label="Páginas da tabela">
+        <nav className="pagination" aria-label={t.pages}>
           <button
             type="button"
             disabled={current === 0}
             onClick={() => setPage(current - 1)}
-            aria-label="Página anterior"
+            aria-label={t.previousPage}
           >
-            ‹<span className="pagination-text"> Anterior</span>
+            ‹<span className="pagination-text"> {t.previous}</span>
           </button>
           {pageButtons(current, pages).map((number, index) =>
             number === "gap" ? (
@@ -296,12 +306,16 @@ export function HeroTable({
             type="button"
             disabled={current === pages - 1}
             onClick={() => setPage(current + 1)}
-            aria-label="Próxima página"
+            aria-label={t.nextPage}
           >
-            <span className="pagination-text">Próxima </span>›
+            <span className="pagination-text">{t.next} </span>›
           </button>
           <span className="pagination-count">
-            {first + 1}–{first + visible.length} de {found.length} heróis
+            {fill(t.count, {
+              from: first + 1,
+              to: first + visible.length,
+              total: found.length,
+            })}
           </span>
         </nav>
       )}

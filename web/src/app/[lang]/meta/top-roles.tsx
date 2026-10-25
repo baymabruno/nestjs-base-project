@@ -1,19 +1,20 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { Locale } from "@/i18n/config";
+import { getDictionary, rich } from "@/i18n/dictionaries";
 import type { Position, Roles } from "@/lib/api";
 import { filterHref, type Filters } from "@/lib/filters";
 import {
   bracketLabel,
+  getFormat,
   heroImage,
   heroSlug,
-  integer,
-  percent,
   scoreLabel,
-  shortDay,
 } from "@/lib/format";
 
-const ROLES: { value?: Position; label: string }[] = [
-  { label: "Todas" },
+// the first tab (all roles) gets its name from the dictionary
+const ROLES: { value?: Position; label?: string }[] = [
+  {},
   { value: 1, label: "Carry" },
   { value: 2, label: "Mid" },
   { value: 3, label: "Offlane" },
@@ -24,34 +25,37 @@ const SHOWN = 6;
 
 /** Top heroes by role (STRATZ data), like the Dota2ProTracker meta page */
 export function TopRoles({
+  lang,
   filters,
   roles,
 }: {
+  lang: Locale;
   filters: Filters;
   roles: Roles | null;
 }) {
+  const dictionary = getDictionary(lang);
+  const t = dictionary.topRoles;
+  const { integer, percent, shortDay } = getFormat(lang);
   return (
     <section className="top-roles">
-      <div className="role-tabs" role="tablist" aria-label="Função">
+      <div className="role-tabs" role="tablist" aria-label={t.role}>
         {ROLES.map((role) => (
           <Link
-            key={role.label}
-            href={filterHref("/meta", filters, { role: role.value })}
+            key={role.value ?? "all"}
+            href={filterHref(`/${lang}/meta`, filters, { role: role.value })}
             role="tab"
             aria-selected={role.value === filters.role}
             scroll={false}
           >
-            {role.label}
+            {role.label ?? t.all}
           </Link>
         ))}
       </div>
-      <h2 className="section-title">Top heróis</h2>
+      <h2 className="section-title">{t.title}</h2>
       {!roles?.available ? (
-        <p className="notice">
-          Os dados por função ainda não estão disponíveis.
-        </p>
+        <p className="notice">{t.unavailable}</p>
       ) : roles.heroes.length === 0 ? (
-        <p className="notice">Ainda não há partidas para esta função.</p>
+        <p className="notice">{t.noMatches}</p>
       ) : (
         <>
           <div className="role-cards">
@@ -62,7 +66,7 @@ export function TopRoles({
               .map((hero) => (
                 <Link
                   key={hero.id}
-                  href={`/heroes/${heroSlug(hero.name)}`}
+                  href={`/${lang}/heroes/${heroSlug(hero.name)}`}
                   className="role-card"
                 >
                   <Image
@@ -91,19 +95,17 @@ export function TopRoles({
               ))}
           </div>
           <p className="hint">
-            {integer(roles.matches)} partidas ranqueadas (All Pick,{" "}
-            {bracketLabel(filters.bracket)}) do dia{" "}
-            {roles.day && shortDay(roles.day)}, o último dia completo, com dados
-            do{" "}
-            <a href="https://stratz.com" target="_blank" rel="noreferrer">
-              STRATZ
-            </a>
-            . Os cartões mostram os {SHOWN} heróis de maior nota da função, do
-            maior para o menor win rate. A nota (0 a 99) soma 70% da posição do
-            herói na win rate ajustada e 30% da posição na contestação na função
-            (a pick rate mais os banimentos do herói, na parcela das escolhas
-            dele nessa função), entre os heróis da função; o tier vem dela: S a
-            partir de 80, A de 65, B de 50, C de 35 e D abaixo.
+            {rich(t.hint, {
+              matches: integer(roles.matches),
+              bracket: bracketLabel(dictionary.format, filters.bracket),
+              day: roles.day ? shortDay(roles.day) : "–",
+              shown: SHOWN,
+              stratz: (
+                <a href="https://stratz.com" target="_blank" rel="noreferrer">
+                  STRATZ
+                </a>
+              ),
+            })}
           </p>
         </>
       )}
