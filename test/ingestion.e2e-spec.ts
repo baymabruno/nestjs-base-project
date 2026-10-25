@@ -107,15 +107,15 @@ describe('Ingestion (e2e)', () => {
       await app.close();
     });
 
-    it('does not start a run for a HEAD request', async () => {
+    it('starts a run for a HEAD request too (some schedulers use it)', async () => {
       start.mockClear();
 
       await request(app.getHttpServer())
-        .head(RUN)
+        .head(`${RUN}?minutes=15`)
         .set('Authorization', `Bearer ${TOKEN}`)
-        .expect(204);
+        .expect(200);
 
-      expect(start).not.toHaveBeenCalled();
+      expect(start).toHaveBeenCalledWith({ minutes: 15 });
     });
 
     it('starts the collection and answers at once (200)', async () => {

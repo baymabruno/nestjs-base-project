@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
 import {
   ApiAcceptedResponse,
   ApiHeader,
@@ -20,7 +20,7 @@ import { LOCK } from './ingestion-run.service.js';
 import { IngestionTokenGuard } from './ingestion-token.guard.js';
 import { IngestionTriggerService } from './ingestion-trigger.service.js';
 import { JobStateService } from './job-state.service.js';
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 
 const TOKEN_HEADER = {
   name: 'Authorization',
@@ -56,15 +56,10 @@ export class IngestionController {
   })
   async run(
     @Query({ schema: ingestionRunQuerySchema }) query: IngestionRunQuery,
-    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<IngestionStart | undefined> {
-    // Express answers HEAD with the GET route: a check of the URL (e.g. by a
-    // scheduler or a monitor) must not start a run
-    if (request.method === 'HEAD') {
-      response.status(204);
-      return undefined;
-    }
+  ): Promise<IngestionStart> {
+    // Express answers HEAD with this route too (without the body): some
+    // schedulers call with HEAD, and it starts the run the same way
     const result = await this.trigger.start(query);
     // 200: started now; 202: the previous run is still in progress
     response.status(result.status === 'started' ? 200 : 202);
