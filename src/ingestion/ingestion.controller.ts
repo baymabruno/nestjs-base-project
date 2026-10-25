@@ -1,4 +1,12 @@
-import { Controller, Get, HttpCode, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiAcceptedResponse,
   ApiConflictResponse,
@@ -21,6 +29,7 @@ import { LOCK } from './ingestion-run.service.js';
 import { IngestionTokenGuard } from './ingestion-token.guard.js';
 import { IngestionTriggerService } from './ingestion-trigger.service.js';
 import { JobStateService } from './job-state.service.js';
+import type { Request, Response } from 'express';
 
 const TOKEN_HEADER = {
   name: 'Authorization',
@@ -52,9 +61,17 @@ export class IngestionController {
   @ApiServiceUnavailableResponse({
     description: 'The Cloud Run job (INGESTION_JOB) did not start',
   })
-  run(
+  async run(
     @Query({ schema: ingestionRunQuerySchema }) query: IngestionRunQuery,
-  ): Promise<IngestionStart> {
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<IngestionStart | undefined> {
+    // Express answers HEAD with the GET route: a check of the URL (e.g. by a
+    // scheduler or a monitor) must not start a run
+    if (request.method === 'HEAD') {
+      response.status(204);
+      return undefined;
+    }
     return this.trigger.start(query);
   }
 

@@ -106,6 +106,17 @@ describe('Ingestion (e2e)', () => {
       await app.close();
     });
 
+    it('does not start a run for a HEAD request', async () => {
+      start.mockClear();
+
+      await request(app.getHttpServer())
+        .head(RUN)
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .expect(204);
+
+      expect(start).not.toHaveBeenCalled();
+    });
+
     it('starts the collection and answers at once (202)', async () => {
       await request(app.getHttpServer())
         .get(`${RUN}?minutes=30`)
