@@ -9,6 +9,7 @@ import {
 import { Request, Response } from 'express';
 import { STATUS_CODES } from 'http';
 import { getRequestId } from '../middleware/requestId.middleware.js';
+import { redactUrl } from '../common/redact-url.js';
 
 export interface ErrorResponse {
   statusCode: number;
@@ -41,7 +42,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     if (statusCode >= 500) {
       this.logger.error(
-        `${req.method} ${req.originalUrl}`,
+        `${req.method} ${redactUrl(req.originalUrl)}`,
         exception instanceof Error ? exception.stack : String(exception),
         { requestId },
       );
@@ -51,7 +52,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       statusCode,
       error: STATUS_CODES[statusCode] ?? 'Error',
       message: this.messageOf(exception),
-      path: req.originalUrl,
+      path: redactUrl(req.originalUrl),
       timestamp: new Date().toISOString(),
       requestId,
     };
