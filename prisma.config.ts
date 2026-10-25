@@ -11,6 +11,10 @@ try {
 export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: { path: 'prisma/migrations' },
-  // only migrate/introspection use it; "prisma generate" runs without it
-  datasource: { url: process.env.DATABASE_URL ?? '' },
+  // only migrate/introspection use it; "prisma generate" runs without it.
+  // DIRECT_URL, when set, is a connection that supports migrations (e.g. the
+  // session pooler of Supabase, while DATABASE_URL uses the transaction one)
+  datasource: {
+    url: process.env.DIRECT_URL || process.env.DATABASE_URL || '',
+  },
 });

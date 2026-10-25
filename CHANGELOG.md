@@ -6,6 +6,7 @@ As mudanças de cada versão do Dota Metrics. O formato segue o [Keep a Changelo
 
 ### Adicionado
 
+- Suporte a um PostgreSQL gerenciado, como o Supabase: `DIRECT_URL` para as migrations (quando a `DATABASE_URL` usa um pooler em modo de transação), `DATABASE_CA_CERT` para conectar por TLS verificando o servidor e transações com tempo maior, para os bancos remotos. Os testes passam a fixar `APP_ENVIRONMENT` e nunca aplicam migrations pela `DIRECT_URL`.
 - Rota `POST /api/v1/ingestion/run`, que faz uma rodada da coleta (o trabalho do worker) para um agendador externo, protegida por `INGESTION_TOKEN` e limitada a `INGESTION_MAX_SECONDS`. Uma trava no banco (tabela `job_states`) garante uma rodada por vez, e as partidas públicas são coletadas desde a última gravada.
 - O `.env` de produção criado pelo `setup.sh` passa a ter `THROTTLE_LIMIT="1000"`, porque todas as páginas do site chegam à API pelo mesmo endereço (o container do site).
 - O worker e o backfill deixam de exigir as chaves JWT, que só a API usa; e, com o banco vazio, as estatísticas do STRATZ esperam o cadastro dos heróis.

@@ -7,6 +7,10 @@
 
 # environment
 .env
+# production values kept locally (see docs/PRODUCAO.md)
+.env.production
+# development values set aside while .env points to another database
+.env.dev
 
 # Logs
 *.log

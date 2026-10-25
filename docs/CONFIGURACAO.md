@@ -124,6 +124,8 @@ Fonte dos heróis por função (posições 1 a 5) da página de meta. Veja [Cole
 | `POSTGRES_PASSWORD` | gerada | Senha do usuário. O `setup.sh` gera uma senha aleatória ao criar o `.env` |
 | `POSTGRES_DB` | `dota_metrics` | Nome do banco da aplicação. Os testes usam bancos próprios, com este nome mais o projeto de testes (por exemplo `dota_metrics_e2e`) |
 | `DATABASE_URL` | gerada | Conexão usada pela aplicação e pelo Prisma: `postgresql://usuario:senha@postgres:5432/banco`, com o mesmo usuário, senha e banco acima (`postgres` é o serviço do Docker Compose). Gerada pelo `setup.sh` |
+| `DIRECT_URL` | vazio | Conexão usada só pelas migrations, quando a `DATABASE_URL` passa por um pooler em modo de transação, que não as suporta. No Supabase, a `DATABASE_URL` é o **Transaction pooler** (porta `6543`, com `?pgbouncer=true`) e a `DIRECT_URL` é o **Session pooler** (porta `5432`, com `?sslmode=require`). Vazia, as migrations usam a `DATABASE_URL` |
+| `DATABASE_CA_CERT` | vazio | Certificado (PEM, em base64 numa única linha) da autoridade que assina o certificado do banco. Preenchido, a aplicação só se conecta por TLS, verificando o servidor com ele. No Supabase, é o certificado raiz em **Database > Settings > SSL Configuration**; converta com `openssl base64 -A -in prod-ca-2021.crt`. Não é um segredo |
 | `POSTGRES_PORT` | `5432` | Desenvolvimento: porta do PostgreSQL na máquina, para clientes de banco como DBeaver ou psql. Em produção, o banco não fica exposto |
 | `POSTGRES_CPU_LIMIT` | `1` | Produção: limite de CPU do container do PostgreSQL |
 | `POSTGRES_MEMORY_LIMIT` | `1g` | Produção: limite de memória do container do PostgreSQL |

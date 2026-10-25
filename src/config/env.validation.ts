@@ -57,6 +57,38 @@ const commonEnv = {
   DATABASE_URL: z
     .string()
     .regex(/^postgres(ql)?:\/\/.+/, 'must be a postgresql:// connection URL'),
+  // optional: certificate (PEM, base64) of the authority that signs the
+  // database certificate; when set, the app connects only over TLS checking
+  // the server with it (e.g. the Supabase root CA)
+  DATABASE_CA_CERT: z
+    .string()
+    .optional()
+    .transform((value) =>
+      value ? Buffer.from(value, 'base64').toString('utf8') : undefined,
+    )
+    .pipe(
+      z
+        .string()
+        .includes('BEGIN CERTIFICATE', {
+          message: 'must be a base64 encoded certificate (PEM)',
+        })
+        .optional(),
+    ),
+  // optional: connection used only by the migrations (prisma.config.ts), when
+  // DATABASE_URL goes through a pooler in transaction mode (e.g. Supabase)
+  DIRECT_URL: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined)
+    .pipe(
+      z
+        .string()
+        .regex(
+          /^postgres(ql)?:\/\/.+/,
+          'must be a postgresql:// connection URL',
+        )
+        .optional(),
+    ),
   // OpenDota API (https://docs.opendota.com)
   OPENDOTA_API_URL: z.url().default('https://api.opendota.com/api'),
   // optional: raises the request limits (paid plan)

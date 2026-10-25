@@ -78,6 +78,36 @@ describe('envSchema', () => {
     expect(result.success).toBe(false);
   });
 
+  it('decodes the certificate of the database authority', () => {
+    const pem = '-----BEGIN CERTIFICATE-----\nabc\n-----END CERTIFICATE-----\n';
+    const env = envSchema.parse({
+      ...base,
+      DATABASE_CA_CERT: Buffer.from(pem).toString('base64'),
+    });
+
+    expect(env.DATABASE_CA_CERT).toBe(pem);
+    expect(envSchema.parse(base).DATABASE_CA_CERT).toBeUndefined();
+    expect(() =>
+      envSchema.parse({
+        ...base,
+        DATABASE_CA_CERT: Buffer.from('not a certificate').toString('base64'),
+      }),
+    ).toThrow(/certificate/);
+  });
+
+  it('accepts an optional DIRECT_URL for the migrations', () => {
+    expect(
+      envSchema.parse({ ...base, DIRECT_URL: '' }).DIRECT_URL,
+    ).toBeUndefined();
+    expect(
+      envSchema.parse({ ...base, DIRECT_URL: 'postgresql://u:p@host:5432/db' })
+        .DIRECT_URL,
+    ).toBe('postgresql://u:p@host:5432/db');
+    expect(() =>
+      envSchema.parse({ ...base, DIRECT_URL: 'mysql://u:p@host/db' }),
+    ).toThrow(/postgresql/);
+  });
+
   it('accepts an empty INGESTION_TOKEN and rejects a short one', () => {
     expect(
       envSchema.parse({ ...base, INGESTION_TOKEN: '' }).INGESTION_TOKEN,
