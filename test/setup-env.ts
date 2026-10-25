@@ -3,6 +3,8 @@ import { generateJwtKeys } from './support/jwt-keys.js';
 
 const keys = generateJwtKeys();
 // fixed values, so the tests do not depend on the developer's .env
+// demo users enabled (they are off in production)
+process.env.APP_ENVIRONMENT = 'test';
 process.env.JWT_ISSUER = 'e2e-issuer';
 process.env.JWT_AUDIENCE = 'e2e-audience';
 process.env.JWT_PRIVATE_KEY ??= keys.JWT_PRIVATE_KEY;

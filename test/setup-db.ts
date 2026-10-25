@@ -45,7 +45,9 @@ export default async function setup(project: TestProject) {
 
   url.pathname = `/${database}`;
   execFileSync('npx', ['prisma', 'migrate', 'deploy'], {
-    env: { ...process.env, DATABASE_URL: url.toString() },
+    // DIRECT_URL too: prisma.config.ts prefers it, and it must not point the
+    // migrations to another database
+    env: { ...process.env, DATABASE_URL: url.toString(), DIRECT_URL: '' },
     stdio: 'ignore',
   });
 
