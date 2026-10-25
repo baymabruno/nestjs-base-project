@@ -57,6 +57,23 @@ As variáveis específicas da produção (`PM2_INSTANCES`, `CPU_LIMIT`, `MEMORY_
 
 Quando o `.env` não existe, o `install` o cria com um par de chaves RSA novo, uma senha nova para o banco, `APP_ENVIRONMENT="production"`, `SWAGGER="false"` e `LOG_LEVEL="log"`. Em seguida, gera a imagem, sobe os containers da aplicação e do PostgreSQL e aguarda o `/health` responder. O container da aplicação aplica as migrations pendentes antes de iniciar o PM2. Ele também avisa se `APP_ENVIRONMENT` não for `production` ou se `CORS_ORIGINS` estiver vazio. Revise o `.env` gerado com a seção [Antes do deploy](#antes-do-deploy).
 
+### Com `docker compose up`
+
+Com o `.env` pronto, o sistema também sobe direto pelo Docker Compose, sem o `setup.sh`:
+
+```bash
+docker compose up -d --build
+```
+
+O `docker-compose.yml` é o de produção. O `.env` decide o que sobe:
+
+| Cenário | `COMPOSE_PROFILES` | `WORKER_ENABLED` | O que sobe |
+|---|---|---|---|
+| Banco local e worker (padrão do `setup.sh`) | `"local-db"` | `"true"` | PostgreSQL, API com o worker e site |
+| Banco gerenciado (Supabase) e coleta pela rota | `""` | `"false"` | API e site; o agendador chama `POST /api/v1/ingestion/run` com o `INGESTION_TOKEN` |
+
+A API aplica as migrations pendentes ao iniciar (pela `DIRECT_URL`, quando preenchida). Para publicar uma versão nova, rode o mesmo comando depois do `git pull`; para parar, `docker compose down`.
+
 Sem bash ou openssl no servidor, execute o setup em um container (a partir da raiz do projeto):
 
 ```bash

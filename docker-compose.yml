@@ -15,8 +15,11 @@ services:
     ports:
       - ${PORT:-3000}:${PORT:-3000}
     depends_on:
+      # only with the local database (COMPOSE_PROFILES="local-db"); with an
+      # external one (e.g. Supabase), DATABASE_URL points to it
       postgres:
         condition: service_healthy
+        required: false
     # resource limits and hardening
     deploy:
       resources:
@@ -68,15 +71,18 @@ services:
     networks:
       - nest_network
 
-  # database (PostgreSQL): reachable only by the application
+  # database (PostgreSQL): reachable only by the application. Started only
+  # with COMPOSE_PROFILES="local-db" in .env (setup.sh sets it); without it,
+  # the app uses the external database of DATABASE_URL
   postgres:
     container_name: dota-metrics-postgres
+    profiles: [local-db]
     image: postgres:18.6-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:-}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_DB: ${POSTGRES_DB:-}
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:

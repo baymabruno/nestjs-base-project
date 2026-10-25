@@ -195,6 +195,8 @@ configure_database() {
   set_env POSTGRES_PASSWORD "$password"
   set_env POSTGRES_DB "$database"
   set_env DATABASE_URL "postgresql://$user:$password@postgres:5432/$database"
+  # starts the postgres service of docker-compose.yml (prod)
+  set_env COMPOSE_PROFILES local-db
 }
 
 prepare_env() {
@@ -232,6 +234,14 @@ prepare_env() {
       fix_ownership .env
       success "Database credentials added to .env"
     fi
+
+    # .env files created before the local database became optional
+    if get_env DATABASE_URL | grep -q '@postgres:' &&
+      ! get_env COMPOSE_PROFILES | grep -q 'local-db'; then
+      set_env COMPOSE_PROFILES local-db
+      fix_ownership .env
+      success "COMPOSE_PROFILES=local-db added to .env (local database)"
+    fi
   fi
 
   if [ "$ENVIRONMENT" = "prod" ]; then
@@ -243,6 +253,10 @@ prepare_env() {
 
     [ -n "$(get_env CORS_ORIGINS)" ] ||
       warn "CORS_ORIGINS is empty, so any origin can call the API"
+
+    if [ "$(get_env WORKER_ENABLED)" = "false" ] && [ -z "$(get_env INGESTION_TOKEN)" ]; then
+      warn "WORKER_ENABLED is false and INGESTION_TOKEN is empty: no matches will be collected"
+    fi
   fi
 }
 

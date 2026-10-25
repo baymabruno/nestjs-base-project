@@ -94,6 +94,7 @@ Sem chave de API, o OpenDota permite 60 requisições por minuto e 3.000 por dia
 |---|---|---|
 | `INGESTION_TOKEN` | vazio | Segredo da rota `POST /api/v1/ingestion/run`, que faz uma rodada da coleta para um agendador externo (veja "Coleta pela API" em [Coleta e estatísticas](../README.md#coleta-e-estatísticas) no README). Com pelo menos 32 caracteres, por exemplo `openssl rand -hex 32`. Vazio, a rota fica desligada e responde 404. É um segredo: fica só no `.env` e no agendador |
 | `INGESTION_MAX_SECONDS` | `240` | Tempo máximo de cada rodada, de `30` a `3600` segundos: ao atingi-lo, a busca de detalhes para e a rodada termina com o recálculo das estatísticas. Mantenha abaixo do tempo limite da requisição no agendador e na hospedagem |
+| `WORKER_ENABLED` | `true` | Só em produção: `"false"` não sobe o processo do worker no PM2, e a coleta fica com a rota `POST /api/v1/ingestion/run`, chamada pelo agendador. Use um ou outro, não os dois |
 
 ## API do STRATZ
 
@@ -120,6 +121,7 @@ Fonte dos heróis por função (posições 1 a 5) da página de meta. Veja [Cole
 
 | Variável | Padrão | Descrição |
 |---|---|---|
+| `COMPOSE_PROFILES` | `local-db` | Só em produção: `"local-db"` sobe o container do PostgreSQL do `docker-compose.yml` (o `setup.sh` preenche ao usar o banco local). Vazio, não há banco local, e a `DATABASE_URL` aponta para um banco externo, como o Supabase. O Docker Compose lê essa variável do `.env` |
 | `POSTGRES_USER` | `dota` | Usuário do container do PostgreSQL, com acesso total ao banco. É usado pela aplicação e pelo Metabase para guardar os próprios dados |
 | `POSTGRES_PASSWORD` | gerada | Senha do usuário. O `setup.sh` gera uma senha aleatória ao criar o `.env` |
 | `POSTGRES_DB` | `dota_metrics` | Nome do banco da aplicação. Os testes usam bancos próprios, com este nome mais o projeto de testes (por exemplo `dota_metrics_e2e`) |

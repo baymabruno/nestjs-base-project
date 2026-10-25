@@ -1,6 +1,9 @@
 const { join } = require('path');
 
 const logFile = join(__dirname, 'logs', 'api.log');
+// WORKER_ENABLED="false" leaves the collection to POST /api/v1/ingestion/run,
+// called by an external scheduler
+const workerEnabled = process.env.WORKER_ENABLED !== 'false';
 
 module.exports = {
   apps: [
@@ -25,7 +28,7 @@ module.exports = {
     },
     // collects the matches: always a single process (fork), so the jobs do
     // not run twice
-    {
+    workerEnabled && {
       name: 'worker',
       script: 'dist/worker.js',
       cwd: __dirname,
@@ -41,5 +44,5 @@ module.exports = {
         TZ: 'America/Sao_Paulo',
       },
     },
-  ],
+  ].filter(Boolean),
 };
