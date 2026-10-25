@@ -10,6 +10,7 @@ As mudanças de cada versão do Dota Metrics. O formato segue o [Keep a Changelo
 
 ### Alterado
 
+- Os heróis por função mostram sempre todos os heróis, sem o mínimo de 100 partidas na função; a nota e a posição na faixa de funções da página do herói passam a comparar todos os heróis da função.
 - A nota vai de 0 a 99: o melhor herói, que teria 100, aparece como 99, e a nota sempre tem 2 dígitos, sem quebrar o layout.
 - Na tabela de heróis, a nota e o tier ficam numa tag colada antes da foto do herói, com a altura da imagem, a cor do tier e a mesma largura para todas as notas, no lugar da coluna Nota.
 - As colunas da tabela de heróis têm largura fixa, no computador e no telefone: ordenar ou trocar de página não muda mais o tamanho delas, e a seta da ordenação fica ao lado do título, sem ocupar largura.
