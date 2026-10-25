@@ -2,10 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import type { DurationStats, Tier } from "@/lib/api";
 import { heroImage, heroSlug, integer, percent } from "@/lib/format";
 import { sortRows, toggleSort, type SortRule } from "./sorting";
+import { matchesName, pageButtons } from "./table-view";
 
 /** A hero of the table: all roles (OpenDota) or a role (STRATZ) */
 export interface HeroRow {
@@ -39,11 +40,11 @@ type SortKey =
   | "long";
 
 // heroes per page
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 15;
 
 const COLUMNS: { key: SortKey; label: string; title: string }[] = [
-  { key: "hero", label: "Herói", title: "Nome do herói" },
   { key: "score", label: "Nota", title: "Nota (0 a 100) e tier" },
+  { key: "hero", label: "Herói", title: "Nome do herói" },
   { key: "matches", label: "Partidas", title: "Partidas com o herói" },
   { key: "winRate", label: "Win rate", title: "Vitórias / partidas" },
   {
@@ -107,25 +108,56 @@ function DurationCell({ stats }: { stats: DurationStats | undefined }) {
  * Heroes of the meta page, with multi-column sorting: the same columns for
  * all roles and for a role
  */
-export function HeroTable({ heroes }: { heroes: HeroRow[] }) {
+export function HeroTable({
+  heroes,
+  filters,
+}: {
+  heroes: HeroRow[];
+  /** shown next to the name search (e.g. the rank filter) */
+  filters?: ReactNode;
+}) {
   // empty: the order of the API (score, highest first)
   const [rules, setRules] = useState<SortRule<SortKey>[]>([]);
   const [page, setPage] = useState(0);
+  const [search, setSearch] = useState("");
 
   const sorted = useMemo(
     () => sortRows(heroes, rules, valueOf),
     [heroes, rules],
   );
-  const pages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  // the place in the ranking: kept while searching
+  const placeOf = useMemo(
+    () => new Map(sorted.map((hero, index) => [hero.id, index + 1])),
+    [sorted],
+  );
+  const found = useMemo(
+    () => sorted.filter((hero) => matchesName(hero.localizedName, search)),
+    [sorted, search],
+  );
+  const pages = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
   // a page beyond the end (fewer heroes than before) shows the last one
   const current = Math.min(page, pages - 1);
   const first = current * PAGE_SIZE;
-  const visible = sorted.slice(first, first + PAGE_SIZE);
+  const visible = found.slice(first, first + PAGE_SIZE);
 
   return (
     <>
+      <div className="table-toolbar">
+        <input
+          className="table-search"
+          type="search"
+          placeholder="Buscar herói"
+          aria-label="Buscar herói pelo nome"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(0);
+          }}
+        />
+        {filters}
+      </div>
       <div className="table-wrap">
-        <table>
+        <table className="hero-table">
           <thead>
             <tr>
               <th className="rank">#</th>
@@ -170,23 +202,9 @@ export function HeroTable({ heroes }: { heroes: HeroRow[] }) {
             </tr>
           </thead>
           <tbody>
-            {visible.map((hero, index) => (
+            {visible.map((hero) => (
               <tr key={hero.id}>
-                <td className="rank">{first + index + 1}</td>
-                <td className="text-left">
-                  <Link
-                    href={`/heroes/${heroSlug(hero.name)}`}
-                    className="hero-cell"
-                  >
-                    <Image
-                      src={heroImage(hero.name)}
-                      alt=""
-                      width={48}
-                      height={27}
-                    />
-                    {hero.localizedName}
-                  </Link>
-                </td>
+                <td className="rank">{placeOf.get(hero.id)}</td>
                 <td>
                   <span className="role-card-score">
                     <span className={`tier tier-${hero.tier}`}>
@@ -194,6 +212,22 @@ export function HeroTable({ heroes }: { heroes: HeroRow[] }) {
                     </span>
                     <strong>{hero.score}</strong>
                   </span>
+                </td>
+                <td className="text-left">
+                  <Link
+                    href={`/heroes/${heroSlug(hero.name)}`}
+                    className="hero-cell"
+                    title={hero.localizedName}
+                  >
+                    <Image
+                      src={heroImage(hero.name)}
+                      alt=""
+                      width={48}
+                      height={27}
+                    />
+                    {/* hidden on a phone (only the image), still read aloud */}
+                    <span className="hero-name">{hero.localizedName}</span>
+                  </Link>
                 </td>
                 <td>{integer(hero.matches)}</td>
                 <td className={rateClass(hero.winRate)}>
@@ -209,34 +243,45 @@ export function HeroTable({ heroes }: { heroes: HeroRow[] }) {
           </tbody>
         </table>
       </div>
+      {found.length === 0 && (
+        <p className="notice">Nenhum herói com &quot;{search}&quot; no nome.</p>
+      )}
       {pages > 1 && (
         <nav className="pagination" aria-label="Páginas da tabela">
           <button
             type="button"
             disabled={current === 0}
             onClick={() => setPage(current - 1)}
+            aria-label="Página anterior"
           >
-            Anterior
+            ‹<span className="pagination-text"> Anterior</span>
           </button>
-          {Array.from({ length: pages }, (_, number) => (
-            <button
-              key={number}
-              type="button"
-              aria-current={number === current ? "page" : undefined}
-              onClick={() => setPage(number)}
-            >
-              {number + 1}
-            </button>
-          ))}
+          {pageButtons(current, pages).map((number, index) =>
+            number === "gap" ? (
+              <span key={`gap-${index}`} className="pagination-gap">
+                …
+              </span>
+            ) : (
+              <button
+                key={number}
+                type="button"
+                aria-current={number === current ? "page" : undefined}
+                onClick={() => setPage(number)}
+              >
+                {number + 1}
+              </button>
+            ),
+          )}
           <button
             type="button"
             disabled={current === pages - 1}
             onClick={() => setPage(current + 1)}
+            aria-label="Próxima página"
           >
-            Próxima
+            <span className="pagination-text">Próxima </span>›
           </button>
           <span className="pagination-count">
-            {first + 1}–{first + visible.length} de {sorted.length} heróis
+            {first + 1}–{first + visible.length} de {found.length} heróis
           </span>
         </nav>
       )}

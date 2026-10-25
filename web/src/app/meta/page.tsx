@@ -98,18 +98,26 @@ function RoleSection({
       </div>
       {heroes.length > 0 ? (
         // a new role or rank starts again at the first page
-        <HeroTable key={`${filters.role}-${filters.bracket}`} heroes={heroes} />
+        <HeroTable
+          key={`${filters.role}-${filters.bracket}`}
+          heroes={heroes}
+          filters={<FilterBar path="/meta" filters={filters} />}
+        />
       ) : (
-        <p className="notice">
-          Ainda não há heróis com 100 partidas nesta função.
-        </p>
+        <>
+          {/* without the table, the rank filter stays, to choose another */}
+          <FilterBar path="/meta" filters={filters} />
+          <p className="notice">
+            Ainda não há heróis com 100 partidas nesta função.
+          </p>
+        </>
       )}
       <p className="hint">
-        Dados do STRATZ: partidas ranqueadas {bracketLabel(filters.bracket)}{" "}
-        do último dia completo em que o herói jogou nesta função, só heróis com
-        pelo menos 100 partidas nela; a nota compara os heróis da função. O STRATZ não
-        informa a duração por função, então as colunas de duração mostram o
-        herói em todas as funções (OpenDota, últimas 24 h).
+        Dados do STRATZ: partidas ranqueadas {bracketLabel(filters.bracket)} do
+        último dia completo em que o herói jogou nesta função, só heróis com
+        pelo menos 100 partidas nela; a nota compara os heróis da função. O
+        STRATZ não informa a duração por função, então as colunas de duração
+        mostram o herói em todas as funções (OpenDota, últimas 24 h).
       </p>
     </>
   );
@@ -122,12 +130,12 @@ function Legend({ draftMatches }: { draftMatches: number }) {
       <dd>
         De 0 a 100, como a nota do Dota2ProTracker, que combina desempenho e
         prioridade no draft: 70% da posição do herói na win rate ajustada e 30%
-        da posição na contestação, entre os heróis da tabela; o tier vem dela
-        (S a partir de 80, A de 65, B de 50, C de 35 e D abaixo). A win rate ajustada
-        é a win rate que a amostra garante, com 95% de confiança (limite
-        inferior do intervalo de Wilson): 6 vitórias em 8 jogos (75%) valem
-        41%, enquanto 550 em 1.000 (55%) valem 52%. Assim, heróis com amostra
-        pequena não chegam ao topo por acaso.
+        da posição na contestação, entre os heróis da tabela; o tier vem dela (S
+        a partir de 80, A de 65, B de 50, C de 35 e D abaixo). A win rate
+        ajustada é a win rate que a amostra garante, com 95% de confiança
+        (limite inferior do intervalo de Wilson): 6 vitórias em 8 jogos (75%)
+        valem 41%, enquanto 550 em 1.000 (55%) valem 52%. Assim, heróis com
+        amostra pequena não chegam ao topo por acaso.
       </dd>
       <dt>Ordenação</dt>
       <dd>
@@ -143,11 +151,10 @@ function Legend({ draftMatches }: { draftMatches: number }) {
       <dd>
         Parcela das partidas em que o herói foi escolhido ou banido: a
         prioridade dele no draft. A taxa de banimento vem das{" "}
-        {integer(draftMatches)} partidas do filtro com os detalhes já
-        buscados, as únicas que trazem o draft; com menos de 50 delas, a
-        amostra é pequena demais, e a contestação usa só a pick rate. Nas abas
-        de função, os banimentos entram na parcela das escolhas do herói
-        naquela função.
+        {integer(draftMatches)} partidas do filtro com os detalhes já buscados,
+        as únicas que trazem o draft; com menos de 50 delas, a amostra é pequena
+        demais, e a contestação usa só a pick rate. Nas abas de função, os
+        banimentos entram na parcela das escolhas do herói naquela função.
       </dd>
       <dt>Win rate por duração</dt>
       <dd>
@@ -164,11 +171,11 @@ function Legend({ draftMatches }: { draftMatches: number }) {
       <dt>Rank</dt>
       <dd>
         Rank médio da partida pública: todos os ranks a partir de Divine, ou só
-        Divine ou só Immortal. Para comparar com a aba &quot;Pubs 7000+ MMR&quot; do
-        Dota2ProTracker, escolha Immortal. O OpenDota limita a média a 75
-        (Divine 5), então &quot;Immortal (75+)&quot; reúne as partidas de média Divine 5 e
-        Immortal, o mais perto do alto MMR que ele informa; nos dados por
-        função, do STRATZ, é o Immortal de fato.
+        Divine ou só Immortal. Para comparar com a aba &quot;Pubs 7000+
+        MMR&quot; do Dota2ProTracker, escolha Immortal. O OpenDota limita a
+        média a 75 (Divine 5), então &quot;Immortal (75+)&quot; reúne as
+        partidas de média Divine 5 e Immortal, o mais perto do alto MMR que ele
+        informa; nos dados por função, do STRATZ, é o Immortal de fato.
       </dd>
     </dl>
   );
@@ -217,7 +224,6 @@ export default async function MetaPage({
         Os heróis mais fortes do patch atual, em partidas públicas de alto rank
         das últimas 24 horas.
       </p>
-      <FilterBar path="/meta" filters={filters} />
       {filters.source !== "pro" && <TopRoles filters={filters} roles={roles} />}
       {filters.role && roles?.available ? (
         <RoleSection filters={filters} roles={roles} allRoles={data} />
@@ -226,11 +232,16 @@ export default async function MetaPage({
           <h2 className="section-title">Todos os heróis</h2>
           <Summary meta={meta} data={data} source={filters.source} />
           {data.heroes.length > 0 ? (
-            <HeroTable key={`all-${filters.bracket}`} heroes={data.heroes} />
+            <HeroTable
+              key={`all-${filters.bracket}`}
+              heroes={data.heroes}
+              filters={<FilterBar path="/meta" filters={filters} />}
+            />
           ) : (
-            <p className="notice">
-              Ainda não há partidas para este rank.
-            </p>
+            <>
+              <FilterBar path="/meta" filters={filters} />
+              <p className="notice">Ainda não há partidas para este rank.</p>
+            </>
           )}
         </>
       )}

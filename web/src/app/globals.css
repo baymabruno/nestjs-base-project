@@ -150,6 +150,53 @@ h1 {
   font-weight: 600;
 }
 
+/* ---- toolbar of the hero table: name search and rank filter ---- */
+
+.table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+  margin-bottom: 10px;
+}
+
+/* the rank filter sits in the toolbar, without its own margin */
+.table-toolbar .filters {
+  margin-bottom: 0;
+}
+
+.table-search {
+  flex: 1 1 140px;
+  /* an input has an intrinsic width: without this, it never shrinks and the
+     rank filter goes to the next line on a phone */
+  min-width: 0;
+  max-width: 320px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.table-search:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* on a phone, the hero table shows only the image of each hero: the name
+   stays for screen readers and as the tooltip of the link */
+@media (max-width: 640px) {
+  .hero-table .hero-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* ---- pagination of the hero table ---- */
 
 .pagination {
@@ -185,6 +232,35 @@ h1 {
 .pagination button:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+/* as wide as a button: the bar keeps its layout on every page */
+.pagination-gap {
+  min-width: 36px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* on a phone, the arrows alone and smaller buttons: the 7 positions fit */
+@media (max-width: 640px) {
+  .pagination {
+    gap: 4px;
+  }
+
+  .pagination button,
+  .pagination-gap {
+    min-width: 32px;
+    padding: 6px 0;
+  }
+
+  .pagination-text {
+    display: none;
+  }
+
+  .pagination-count {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
 }
 
 .pagination-count {
