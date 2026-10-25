@@ -182,12 +182,12 @@ O site (`web/`) mostra as estatísticas em páginas. É um projeto Next.js separ
 |---|---|
 | Partidas, win rate e pick rate | Nos filtros escolhidos |
 | Contestação | Parcela das partidas em que o herói foi escolhido ou banido: a prioridade no draft. A taxa de banimento vem das partidas do filtro com os detalhes já buscados (as únicas com o draft, campo `picks_bans`); com menos de 50 delas, os banimentos ficam de fora e a contestação é a pick rate |
-| Nota e tier (ordem padrão) | A mesma fórmula dos heróis por função (abaixo), entre os heróis da tabela. Usa a win rate ajustada: o limite inferior do intervalo de Wilson (95%) da win rate, ou seja, a win rate que a amostra garante. Com poucas partidas ela fica bem abaixo da win rate, então amostras pequenas não chegam ao topo por acaso |
+| Nota e tier (colados antes da foto do herói; ordem padrão) | A mesma fórmula dos heróis por função (abaixo), entre os heróis da tabela. Usa a win rate ajustada: o limite inferior do intervalo de Wilson (95%) da win rate, ou seja, a win rate que a amostra garante. Com poucas partidas ela fica bem abaixo da win rate, então amostras pequenas não chegam ao topo por acaso |
 | Win rate por duração | Partidas de até 35 minutos, de 35 a 50 e de 50 ou mais |
 
 **Top heróis por função**, no topo da página, inspirado no Dota2ProTracker: abas Todas, Carry, Mid, Offlane, Support e Hard Support, com os 6 melhores heróis em cartões (partidas, win rate, nota e tier). Usa os dados do STRATZ do último dia completo, segue o filtro de rank da página e não aparece com o filtro de partidas profissionais. Ao escolher uma função, a tabela abaixo passa a mostrar os heróis dela, com a nota de cada um. Os cartões mostram os 6 heróis de maior nota, do maior para o menor win rate. A nota tem fórmula aberta:
 
-- nota (0 a 100) = 70% do percentil da win rate ajustada (Wilson) + 30% do percentil da contestação, entre os heróis comparados (na função, os com pelo menos 100 partidas nela). É a ideia da nota do Dota2ProTracker, que combina desempenho e prioridade no draft. Na função, a contestação é a pick rate na função mais a taxa de banimento do herói (partidas públicas coletadas) na parcela das escolhas dele nessa função, como o Dota2ProTracker estima;
+- nota (0 a 99) = 70% do percentil da win rate ajustada (Wilson) + 30% do percentil da contestação, entre os heróis comparados (na função, os com pelo menos 100 partidas nela). É a ideia da nota do Dota2ProTracker, que combina desempenho e prioridade no draft. Na função, a contestação é a pick rate na função mais a taxa de banimento do herói (partidas públicas coletadas) na parcela das escolhas dele nessa função, como o Dota2ProTracker estima;
 - tier: S a partir de 80, A a partir de 65, B a partir de 50, C a partir de 35 e D abaixo disso.
 
 O percentil é a posição do herói entre os da função, de 0 a 1. Diferente de uma escala entre o mínimo e o máximo, ele não é distorcido por poucos heróis extremos. Como é relativa à função, a nota compara heróis da mesma função: um offlaner muito escolhido, com win rate acima da mediana dos offlaners, pode ter nota alta mesmo com win rate abaixo de 50%.
@@ -219,7 +219,7 @@ As rotas da API ficam sob o prefixo `/api/v1`. A página inicial, o health check
 | `POST` | `/api/v1/auth/refresh` | Troca um refresh token por um novo par de tokens |
 | `GET` | `/api/v1/auth/profile` | Dados do usuário logado (requer a role `admin`) |
 | `GET` | `/api/v1/meta` | Patch das estatísticas, quando foram calculadas e quantas partidas incluem |
-| `GET` | `/api/v1/meta/roles` | Heróis por função (dados do STRATZ), com nota de 0 a 100 e tier. Último dia completo. Filtros: `position` (1 a 5), `bracket` e `minMatches` (padrão 100) |
+| `GET` | `/api/v1/meta/roles` | Heróis por função (dados do STRATZ), com nota de 0 a 99 e tier. Último dia completo. Filtros: `position` (1 a 5), `bracket` e `minMatches` (padrão 100) |
 | `GET` | `/api/v1/meta/heroes` | Página de meta: heróis do patch (públicas das últimas `PUBLIC_WINDOW_HOURS` horas e profissionais do patch inteiro), com win rate ajustada, pick rate e win rate por duração. Filtros: `source`, `bracket` (`divine` ou `immortal`) e `minMatches` |
 | `GET` | `/api/v1/heroes` | Taxa de vitória e de escolha de cada herói. Filtros: `source` (`pro` ou `public`) e `minMatches` |
 | `GET` | `/api/v1/heroes/:heroId/matchups` | Página do herói: win rate contra cada inimigo e com cada aliado, com o intervalo de Wilson e a diferença para a win rate geral. Filtros: `source` e `minMatches` |

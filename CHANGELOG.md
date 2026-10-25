@@ -10,6 +10,9 @@ As mudanças de cada versão do Dota Metrics. O formato segue o [Keep a Changelo
 
 ### Alterado
 
+- A nota vai de 0 a 99: o melhor herói, que teria 100, aparece como 99, e a nota sempre tem 2 dígitos, sem quebrar o layout.
+- Na tabela de heróis, a nota e o tier ficam numa tag colada antes da foto do herói, com a altura da imagem, a cor do tier e a mesma largura para todas as notas, no lugar da coluna Nota.
+- As colunas da tabela de heróis têm largura fixa, no computador e no telefone: ordenar ou trocar de página não muda mais o tamanho delas, e a seta da ordenação fica ao lado do título, sem ocupar largura.
 - A rota de coleta também inicia a rodada com o método `HEAD`, usado por alguns agendadores: antes, o `HEAD` respondia 204 sem fazer nada, e a coleta não acontecia.
 - A rota de coleta passa a ser `GET /api/v1/ingestion/run`: ela responde na hora (`200` quando inicia a rodada, `202` quando a anterior ainda está em andamento, sem iniciar outra) e a rodada segue em segundo plano, no próprio processo (Docker Compose) ou no job do Cloud Run `dota-metrics-ingest` (`INGESTION_JOB`, `src/ingest.ts`). A rota `GET /api/v1/ingestion/status` mostra a última rodada (`job_states.last_result`), e um `token=` enviado por engano na URL fica escondido nos logs.
 - O site mostra só as partidas públicas (as profissionais terão uma página própria) e abre com todos os ranks (Immortal é o mais próximo da aba "Pubs 7000+ MMR" do Dota2ProTracker). O único filtro é o de rank, com as medalhas de Divine e Immortal; saem os filtros de partidas e de amostra mínima.
