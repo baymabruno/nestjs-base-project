@@ -13,6 +13,10 @@ import { JobStateService } from './job-state.service.js';
 const METADATA_TOKEN_URL =
   'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token';
 const CLOUD_RUN_API = 'https://run.googleapis.com/v2';
+// a run just started holds this lock while the Cloud Run job boots (it takes
+// the run lock only a few seconds later): a call in between gets "running"
+const START_LOCK = 'ingestion-start';
+const START_LOCK_MS = 2 * 60 * 1000;
 
 /**
  * Starts a collection run and returns at once, so the scheduler does not
@@ -38,9 +42,12 @@ export class IngestionTriggerService {
     { minutes }: IngestionRunQuery,
     now = new Date(),
   ): Promise<IngestionStart> {
-    // a run in progress: the scheduler is answered, and nothing starts (the
-    // run itself checks the lock too, for two calls at the same time)
-    if (await this.jobs.isLocked(LOCK, now)) return { status: 'running' };
+    // a run in progress (or just started): the scheduler is answered, and
+    // nothing starts; the run itself checks the lock too
+    const running =
+      (await this.jobs.isLocked(LOCK, now)) ||
+      !(await this.jobs.tryLock(START_LOCK, START_LOCK_MS, now));
+    if (running) return { status: 'running' };
 
     if (this.job) {
       await this.startJob(this.job, minutes);

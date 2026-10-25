@@ -147,7 +147,7 @@ A coleta roda no processo **worker** (`src/worker.ts`), separado da API. A API p
 5. detalhes das partidas, com a cota do OpenDota proporcional ao intervalo até a próxima chamada (parâmetro `minutes`, padrão 15), até `INGESTION_MAX_SECONDS`;
 6. recálculo das estatísticas.
 
-As rotas exigem o cabeçalho `Authorization: Bearer <INGESTION_TOKEN>` e ficam desligadas (404) enquanto `INGESTION_TOKEN` estiver vazio. Uma trava no banco garante uma rodada por vez, mesmo com várias instâncias da API: sem rodada em andamento, a chamada inicia uma e responde `200`; com uma em andamento, responde `202` (`"status": "running"`) e não inicia outra. Use a rota ou o worker, não os dois ao mesmo tempo.
+As rotas exigem o cabeçalho `Authorization: Bearer <INGESTION_TOKEN>` e ficam desligadas (404) enquanto `INGESTION_TOKEN` estiver vazio. Uma trava no banco garante uma rodada por vez, mesmo com várias instâncias da API: sem rodada em andamento, a chamada inicia uma e responde `200`; com uma em andamento, responde `202` (`"status": "running"`) e não inicia outra. Isso vale também nos 2 minutos seguintes a um início, enquanto o job do Cloud Run sobe e ainda não pegou a trava. Use a rota ou o worker, não os dois ao mesmo tempo.
 
 ```bash
 curl -H "Authorization: Bearer $INGESTION_TOKEN" "https://<api>/api/v1/ingestion/run?minutes=15"

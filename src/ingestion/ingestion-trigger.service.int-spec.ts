@@ -68,6 +68,23 @@ describe('IngestionTriggerService', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it('answers running to a second call while the job boots', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ access_token: 'cloud-token' }))
+        .mockResolvedValueOnce(Response.json({ name: 'operation' })),
+    );
+    const trigger = createTrigger(JOB);
+
+    expect(await trigger.start({ minutes: 15 })).toMatchObject({
+      status: 'started',
+    });
+    // the job has not taken the run lock yet
+    expect(await trigger.start({ minutes: 15 })).toEqual({ status: 'running' });
+  });
+
   it('starts the Cloud Run job, with the minutes', async () => {
     const fetch = vi
       .fn()
