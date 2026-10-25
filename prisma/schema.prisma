@@ -181,7 +181,8 @@ model HeroDailyStat {
   // UTC day of the match start
   day            DateTime    @db.Date
   source         MatchSource
-  // tens of the average rank tier (7 Divine, 8 Immortal); 0 for pro matches
+  // 7 Divine, 8 Immortal (average rank tier 75 or more: OpenDota caps it at
+  // 75, so the top bucket holds Divine 5 and Immortal); 0 for pro matches
   rankBracket    Int         @map("rank_bracket") @db.SmallInt
   // 0: under 35 minutes, 1: 35 to 50, 2: 50 or more
   durationBucket Int         @map("duration_bucket") @db.SmallInt

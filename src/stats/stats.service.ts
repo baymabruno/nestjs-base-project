@@ -11,6 +11,13 @@ import {
 
 const PLAYERS_PER_MATCH = 10;
 
+// rank bracket of a match "m": 8 Immortal for an average rank tier of 75 or
+// more (OpenDota caps the average at 75, Divine 5, so the top bucket holds
+// Divine 5 and Immortal, the closest to the 7000+ MMR of Dota2ProTracker),
+// 7 Divine below it, 0 for pro matches (no rank)
+const RANK_BRACKET = Prisma.sql`CASE WHEN m.avg_rank_tier >= 75 THEN 8
+  ELSE coalesce(m.avg_rank_tier / 10, 0) END`;
+
 const SOURCES = { pro: MatchSource.PRO, public: MatchSource.PUBLIC } as const;
 
 const toPatch = (patch: { id: number; name: string; releasedAt: Date }) => ({
@@ -62,13 +69,13 @@ export class StatsService {
         ) t
         WHERE p.patch_id = ${patchId} AND (p.source = 'PRO' OR p.start_time >= ${publicSince})
         GROUP BY p.patch_id, p.source, p.hero_id, i.item_id`,
-      // per day, rank (tens of the average rank tier; pro matches have none)
-      // and duration: under 35 minutes, 35 to 50, 50 or more
+      // per day, rank (RANK_BRACKET) and duration: under 35 minutes, 35 to
+      // 50, 50 or more
       this.prisma.$executeRaw`
         INSERT INTO hero_daily_stats (patch_id, day, source, rank_bracket,
           duration_bucket, hero_id, matches, wins)
         SELECT p.patch_id, (p.start_time AT TIME ZONE 'UTC')::date, p.source,
-          coalesce(m.avg_rank_tier / 10, 0),
+          ${RANK_BRACKET},
           CASE WHEN m.duration < 2100 THEN 0 WHEN m.duration < 3000 THEN 1 ELSE 2 END,
           p.hero_id, count(*), count(*) FILTER (WHERE p.win)
         FROM match_players p

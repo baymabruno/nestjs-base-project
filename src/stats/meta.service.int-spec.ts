@@ -147,8 +147,9 @@ describe('MetaService', () => {
 
   it('filters by source and rank', async () => {
     await matches.addPublicMatches([
-      radiantWins(1, { avg_rank_tier: 75 }),
-      radiantWins(2, { avg_rank_tier: 81 }),
+      radiantWins(1, { avg_rank_tier: 72 }),
+      // OpenDota caps the average at 75: it counts as Immortal
+      radiantWins(2, { avg_rank_tier: 75 }),
     ]);
     await matches.addProMatches([proMatch({ match_id: 3 })]);
     await prisma.matchPlayer.createMany({
