@@ -45,6 +45,10 @@ firebase --version >/dev/null 2>&1 ||
   fail "Firebase CLI not working: install it with 'brew install firebase-cli' (see docs/FIREBASE.md)"
 grep -q "\"region\": \"$REGION\"" firebase.json ||
   fail "firebase.json must use the region $REGION in the Hosting rewrite"
+# the site in English and Spanish comes from the Translation API: a text
+# changed in pt.json and not translated would go out in an old version
+node --no-warnings web/scripts/translate.mts --check ||
+  fail "Translations out of date: run 'npm --prefix web run i18n:translate' (needs Node 22.18 or later)"
 
 get_env() {
   grep -E "^$1=" "$ENV_FILE" | tail -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true
