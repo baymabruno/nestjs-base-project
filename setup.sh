@@ -208,6 +208,9 @@ prepare_env() {
       set_env APP_ENVIRONMENT production
       set_env SWAGGER false
       set_env LOG_LEVEL log
+      # every page of the website reaches the API from the same address (the
+      # website container), so the per IP limit must cover all of them
+      set_env THROTTLE_LIMIT 1000
     fi
 
     fix_ownership .env

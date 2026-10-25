@@ -34,6 +34,7 @@ Defina estas variáveis no `.env` do servidor:
 - `CORS_ORIGINS`: as origens do front-end que podem chamar a API, por exemplo `"https://app.example.com,https://admin.example.com"`. Se ficar vazia, qualquer origem é permitida.
 - `JWT_EXPIRES_IN`: mantenha o access token curto (padrão de 15 minutos); o front-end renova a sessão com o refresh token.
 - `TRUST_PROXY`: se a aplicação fica atrás de um proxy reverso ou load balancer (nginx, Traefik, ALB etc.), informe quantos proxies existem na frente dela, por exemplo `"1"`. Sem isso, todas as requisições parecem vir do IP do proxy, e o limite de requisições (inclusive o de 5 logins por minuto) passa a valer para todos os clientes juntos. Só ative quando houver de fato um proxy, porque o cabeçalho `X-Forwarded-For` pode ser forjado por quem acessa a aplicação diretamente.
+- `THROTTLE_LIMIT`: todas as páginas do site chegam à API pelo mesmo endereço (o container do site), então o limite por IP precisa cobrir todas elas. O `.env` de produção criado pelo `setup.sh` usa `"1000"`.
 
 Revise também:
 

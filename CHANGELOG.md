@@ -6,6 +6,7 @@ As mudanças de cada versão do Dota Metrics. O formato segue o [Keep a Changelo
 
 ### Adicionado
 
+- O `.env` de produção criado pelo `setup.sh` passa a ter `THROTTLE_LIMIT="1000"`, porque todas as páginas do site chegam à API pelo mesmo endereço (o container do site).
 - O worker e o backfill deixam de exigir as chaves JWT, que só a API usa; e, com o banco vazio, as estatísticas do STRATZ esperam o cadastro dos heróis.
 - Projeto criado a partir do [nestjs-base-project](https://github.com/baymabruno/nestjs-base-project) v1.0.0.
 - PostgreSQL 18 no Docker Compose e no CI, com Prisma 7 e migrations versionadas; o `/health` verifica o banco.
