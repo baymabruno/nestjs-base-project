@@ -39,7 +39,10 @@ fail() {
 [ -n "$PROJECT_ID" ] || fail "Usage: $0 <firebase-project-id>"
 [ -f "$ENV_FILE" ] || fail "$ENV_FILE not found (see docs/FIREBASE.md)"
 command -v gcloud >/dev/null 2>&1 || fail "Google Cloud CLI not installed: https://cloud.google.com/sdk/docs/install"
-command -v firebase >/dev/null 2>&1 || fail "Firebase CLI not installed: https://firebase.google.com/docs/cli"
+# runs it, not only finds it: an Intel build on an Apple Silicon Mac is found
+# but fails with "Bad CPU type in executable"
+firebase --version >/dev/null 2>&1 ||
+  fail "Firebase CLI not working: install it with 'brew install firebase-cli' (see docs/FIREBASE.md)"
 grep -q "\"region\": \"$REGION\"" firebase.json ||
   fail "firebase.json must use the region $REGION in the Hosting rewrite"
 
@@ -135,10 +138,11 @@ gc run jobs deploy "$MIGRATE_JOB" --region "$REGION" --image "$API_IMAGE" \
 gc run jobs execute "$MIGRATE_JOB" --region "$REGION" --wait
 
 info "Deploying the collection job ($INGEST_JOB)"
-# a run takes up to INGESTION_MAX_SECONDS; the task timeout leaves a margin
+# a run takes up to INGESTION_MAX_SECONDS; the task timeout leaves a margin.
+# 1 GiB: the STRATZ sync (tens of thousands of rows) does not fit in 512 MiB
 gc run jobs deploy "$INGEST_JOB" --region "$REGION" --image "$API_IMAGE" \
   --command node --args dist/ingest.js --max-retries 0 --task-timeout 900 \
-  --cpu 1 --memory 512Mi \
+  --cpu 1 --memory 1Gi \
   --env-vars-file "$env_file" --set-secrets "$SECRET_LIST"
 # the API starts it (with the minutes as an override of the environment)
 gc run jobs add-iam-policy-binding "$INGEST_JOB" --region "$REGION" \
