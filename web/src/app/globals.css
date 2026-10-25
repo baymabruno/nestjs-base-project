@@ -130,6 +130,16 @@ h1 {
   border-right: 0;
 }
 
+/* the text and the icon options keep the same height */
+.segmented a {
+  display: flex;
+  align-items: center;
+}
+
+.segmented a.segmented-icon {
+  padding: 2px 10px;
+}
+
 .segmented a:hover {
   color: var(--text);
 }
@@ -138,6 +148,49 @@ h1 {
   background: var(--accent);
   color: #1a1408;
   font-weight: 600;
+}
+
+/* ---- pagination of the hero table ---- */
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 4px;
+}
+
+.pagination button {
+  min-width: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pagination button:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.pagination button[aria-current="page"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #1a1408;
+  font-weight: 600;
+}
+
+.pagination button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pagination-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 /* ---- summary ---- */

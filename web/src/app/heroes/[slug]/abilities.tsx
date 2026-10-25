@@ -112,10 +112,10 @@ export function AbilitiesSection({
       <p className="hint">
         A sequência mais usada nos 10 primeiros níveis, entre as{" "}
         {integer(skillBuild.matches)} partidas com a ordem de habilidades
-        conhecida, de todas as funções. Só as partidas processadas pelo OpenDota
-        têm essa ordem, quase todas profissionais (do patch inteiro), então a
-        sequência não segue o filtro de partidas. Passe o mouse sobre cada
-        nível para ver a habilidade.
+        conhecida, de todas as funções e ranks. Só as partidas processadas pelo
+        OpenDota têm essa ordem, e quase todas são profissionais (do patch
+        inteiro): a sequência inclui essas partidas para ter amostra. Passe o
+        mouse sobre cada nível para ver a habilidade.
       </p>
       {build ? (
         <Build build={build} />

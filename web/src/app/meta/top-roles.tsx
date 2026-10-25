@@ -2,7 +2,14 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Position, Roles } from "@/lib/api";
 import { filterHref, type Filters } from "@/lib/filters";
-import { heroImage, heroSlug, integer, percent, shortDay } from "@/lib/format";
+import {
+  bracketLabel,
+  heroImage,
+  heroSlug,
+  integer,
+  percent,
+  shortDay,
+} from "@/lib/format";
 
 const ROLES: { value?: Position; label: string }[] = [
   { label: "Todas" },
@@ -83,17 +90,19 @@ export function TopRoles({
               ))}
           </div>
           <p className="hint">
-            {integer(roles.matches)} partidas ranqueadas (All Pick, Divine e
-            Immortal) do dia {roles.day && shortDay(roles.day)}, o último dia
-            completo, com dados do{" "}
+            {integer(roles.matches)} partidas ranqueadas (All Pick,{" "}
+            {bracketLabel(filters.bracket)}) do dia{" "}
+            {roles.day && shortDay(roles.day)}, o último dia completo, com dados
+            do{" "}
             <a href="https://stratz.com" target="_blank" rel="noreferrer">
               STRATZ
             </a>
             . Os cartões mostram os {SHOWN} heróis de maior nota da função, do
             maior para o menor win rate. A nota (0 a 100) soma 70% da posição do
-            herói na win rate ajustada e 30% da posição na pick rate, entre os
-            heróis da função; o tier vem dela: S a partir de 80, A de 65, B de
-            50, C de 35 e D abaixo.
+            herói na win rate ajustada e 30% da posição na contestação na
+            função (a pick rate mais os banimentos do herói, na parcela das
+            escolhas dele nessa função), entre os heróis da função; o tier vem
+            dela: S a partir de 80, A de 65, B de 50, C de 35 e D abaixo.
           </p>
         </>
       )}

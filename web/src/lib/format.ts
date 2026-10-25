@@ -56,6 +56,14 @@ export const periodLabel = (
   return `${publicHours} h (públicas) · patch ${pro} (pro)`;
 };
 
+/** Rank brackets of the STRATZ data (by role): empty means both */
+export const bracketLabel = (bracket: "divine" | "immortal" | undefined) =>
+  bracket === "divine"
+    ? "Divine"
+    : bracket === "immortal"
+      ? "Immortal"
+      : "Divine e Immortal";
+
 /** "2026-10-05" -> "05/10" */
 export const shortDay = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 

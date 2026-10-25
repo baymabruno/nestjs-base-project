@@ -2,7 +2,13 @@ import Image from "next/image";
 import Link from "next/link";
 import type { HeroRoles, Position, RoleTotals } from "@/lib/api";
 import { filterHref, type Filters } from "@/lib/filters";
-import { heroImage, integer, percent, shortDay } from "@/lib/format";
+import {
+  bracketLabel,
+  heroImage,
+  integer,
+  percent,
+  shortDay,
+} from "@/lib/format";
 
 export const ROLE_NAMES = ["Carry", "Mid", "Offlane", "Support", "Hard Support"];
 
@@ -42,12 +48,7 @@ export function RolesBar({
   /** the role shown (empty: all roles) */
   selected: Position | undefined;
 }) {
-  const bracket =
-    filters.bracket === "divine"
-      ? "Divine"
-      : filters.bracket === "immortal"
-        ? "Immortal"
-        : "Divine e Immortal";
+  const bracket = bracketLabel(filters.bracket);
   const column = (role: Position | undefined, popular: boolean) => {
     const current = role === selected;
     return {

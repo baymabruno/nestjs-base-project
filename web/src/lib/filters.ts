@@ -2,13 +2,19 @@ import type { Bracket, Position, Source } from "@/lib/api";
 
 // Filters of the meta and hero pages, kept in the URL
 
-export const SAMPLE_OPTIONS = [1, 20, 100, 500] as const;
-// default: every hero ("Todas")
-const DEFAULT_MIN_MATCHES = 1;
+// the site shows the public matches (the pro ones get a page of their own),
+// every hero, and starts at the top rank, like the "Pubs 7000+ MMR" tab of
+// Dota2ProTracker; "all" in the URL chooses every rank
+const SOURCE: Source = "public";
+const MIN_MATCHES = 1;
+export const DEFAULT_BRACKET: Bracket = "immortal";
 
 export interface Filters {
-  source?: Source;
+  /** always the public matches */
+  source: Source;
+  /** empty: every rank */
   bracket?: Bracket;
+  /** always every hero */
   minMatches: number;
   /** selected role (empty: all roles, or the default of the page) */
   role?: Position;
@@ -33,10 +39,14 @@ const oneOf = <T extends string | number>(
 export function parseFilters(params: SearchParams): Filters {
   const roleParam = first(params.role);
   const role = oneOf(roleParam, ["1", "2", "3", "4", "5"] as const);
+  const bracketParam = first(params.bracket);
   return {
-    source: oneOf<Source>(first(params.source), ["pro", "public"]),
-    bracket: oneOf<Bracket>(first(params.bracket), ["divine", "immortal"]),
-    minMatches: oneOf(first(params.min), SAMPLE_OPTIONS) ?? DEFAULT_MIN_MATCHES,
+    source: SOURCE,
+    bracket:
+      bracketParam === "all"
+        ? undefined
+        : (oneOf<Bracket>(bracketParam, ["divine", "immortal"]) ?? DEFAULT_BRACKET),
+    minMatches: MIN_MATCHES,
     role: role ? (Number(role) as Position) : undefined,
     allRoles: roleParam === "all" || undefined,
   };
@@ -46,9 +56,7 @@ export function parseFilters(params: SearchParams): Filters {
 export function filterHref(path: string, filters: Filters, change: Partial<Filters>): string {
   const next = { ...filters, ...change };
   const params = new URLSearchParams();
-  if (next.source) params.set("source", next.source);
-  if (next.bracket) params.set("bracket", next.bracket);
-  if (next.minMatches !== DEFAULT_MIN_MATCHES) params.set("min", String(next.minMatches));
+  if (next.bracket !== DEFAULT_BRACKET) params.set("bracket", next.bracket ?? "all");
   if (next.role) params.set("role", String(next.role));
   else if (next.allRoles) params.set("role", "all");
   const query = params.toString();

@@ -37,6 +37,10 @@ export interface MetaHero {
   winRate: number;
   winRateLow: number;
   pickRate: number;
+  /** banned in the matches with the draft known */
+  banRate: number;
+  /** picked or banned: the draft priority */
+  contestRate: number;
   /** 0 to 100, the same formula of the roles */
   score: number;
   tier: Tier;
@@ -48,6 +52,8 @@ export interface MetaHeroes {
   /** the statistics cover the matches of the last hours */
   publicWindowHours: number;
   matches: number;
+  /** matches with the draft known: the base of the ban rates */
+  draftMatches: number;
   heroes: MetaHero[];
 }
 
@@ -224,6 +230,8 @@ export interface RoleHero {
   winRate: number;
   winRateLow: number;
   pickRate: number;
+  /** pick rate plus the bans of the hero in the role's share of its picks */
+  contestRate: number;
   score: number;
   tier: Tier;
 }

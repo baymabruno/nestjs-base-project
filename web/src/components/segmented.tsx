@@ -1,6 +1,8 @@
+import Image from "next/image";
 import Link from "next/link";
 
-type Option<T> = { value: T; label: string };
+/** An option; with an icon, the label is its text alternative and tooltip */
+type Option<T> = { value: T; label: string; icon?: string };
 
 /** Group of links that work as a filter: the current option is highlighted */
 export function Segmented<T>({
@@ -23,13 +25,18 @@ export function Segmented<T>({
             key={option.label}
             href={href(option.value)}
             aria-current={option.value === current}
+            title={option.icon ? option.label : undefined}
+            className={option.icon ? "segmented-icon" : undefined}
             scroll={false}
           >
-            {option.label}
+            {option.icon ? (
+              <Image src={option.icon} alt={option.label} width={32} height={32} />
+            ) : (
+              option.label
+            )}
           </Link>
         ))}
       </div>
     </div>
   );
 }
-

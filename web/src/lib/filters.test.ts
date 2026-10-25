@@ -2,14 +2,31 @@ import { describe, expect, it } from "vitest";
 import { filterHref, parseFilters } from "./filters";
 
 describe("parseFilters", () => {
-  it("uses the defaults without parameters", () => {
+  it("starts with the public matches of the top rank and every hero", () => {
     expect(parseFilters({})).toEqual({
-      source: undefined,
-      bracket: undefined,
+      source: "public",
+      bracket: "immortal",
       minMatches: 1,
       role: undefined,
       allRoles: undefined,
     });
+  });
+
+  it("reads the rank and the role", () => {
+    expect(parseFilters({ bracket: "divine", role: "3" })).toMatchObject({
+      bracket: "divine",
+      role: 3,
+    });
+  });
+
+  it("reads every rank chosen explicitly", () => {
+    expect(parseFilters({ bracket: "all" }).bracket).toBeUndefined();
+  });
+
+  it("ignores the removed filters and invalid values", () => {
+    expect(
+      parseFilters({ source: "pro", min: "100", bracket: "ancient", role: "6" }),
+    ).toEqual(parseFilters({}));
   });
 
   it("reads all roles chosen explicitly", () => {
@@ -17,18 +34,6 @@ describe("parseFilters", () => {
       role: undefined,
       allRoles: true,
     });
-  });
-
-  it("reads the valid values", () => {
-    expect(
-      parseFilters({ source: "public", bracket: "immortal", min: "100", role: "3" }),
-    ).toMatchObject({ source: "public", bracket: "immortal", minMatches: 100, role: 3 });
-  });
-
-  it("ignores invalid values", () => {
-    expect(
-      parseFilters({ source: "x", bracket: "ancient", min: "7", role: "6" }),
-    ).toEqual(parseFilters({}));
   });
 
   it("uses the first value of a repeated parameter", () => {
@@ -43,10 +48,16 @@ describe("filterHref", () => {
     expect(filterHref("/meta", defaults, {})).toBe("/meta");
   });
 
-  it("keeps the other filters when one changes", () => {
-    const filters = parseFilters({ source: "public", min: "500" });
+  it("writes every rank as all", () => {
+    expect(filterHref("/meta", defaults, { bracket: undefined })).toBe(
+      "/meta?bracket=all",
+    );
+  });
+
+  it("keeps the rank when the role changes", () => {
+    const filters = parseFilters({ bracket: "divine" });
     expect(filterHref("/heroes/axe", filters, { role: 1 })).toBe(
-      "/heroes/axe?source=public&min=500&role=1",
+      "/heroes/axe?bracket=divine&role=1",
     );
   });
 

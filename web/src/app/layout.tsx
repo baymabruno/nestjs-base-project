@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Dota Metrics", template: "%s · Dota Metrics" },
   description:
-    "Meta de Dota 2: taxa de vitória e de escolha dos heróis em partidas profissionais e de alto rank",
+    "Meta de Dota 2: taxa de vitória, contestação e nota dos heróis em partidas públicas de alto rank",
 };
 
 export default function RootLayout({
