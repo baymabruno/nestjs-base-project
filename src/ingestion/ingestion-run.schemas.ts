@@ -42,15 +42,22 @@ export const ingestionRunSchema = z
   .meta({ id: 'IngestionRun' });
 
 export const ingestionStartSchema = z
-  .object({
-    status: z.literal('started'),
-    mode: z
-      .enum(['job', 'background'])
-      .describe(
-        'job: a Cloud Run job (INGESTION_JOB); background: this process',
-      ),
-    startedAt: z.iso.datetime(),
-  })
+  .discriminatedUnion('status', [
+    z.object({
+      status: z.literal('started').describe('A run started (HTTP 200)'),
+      mode: z
+        .enum(['job', 'background'])
+        .describe(
+          'job: a Cloud Run job (INGESTION_JOB); background: this process',
+        ),
+      startedAt: z.iso.datetime(),
+    }),
+    z.object({
+      status: z
+        .literal('running')
+        .describe('A run was already in progress: none started (HTTP 202)'),
+    }),
+  ])
   .meta({ id: 'IngestionStart' });
 
 export const ingestionStatusSchema = z

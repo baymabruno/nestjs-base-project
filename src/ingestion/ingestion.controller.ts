@@ -1,15 +1,6 @@
-import {
-  Controller,
-  Get,
-  HttpCode,
-  Query,
-  Req,
-  Res,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Query, Req, Res, UseGuards } from '@nestjs/common';
 import {
   ApiAcceptedResponse,
-  ApiConflictResponse,
   ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -51,13 +42,15 @@ export class IngestionController {
   ) {}
 
   @Get('/run')
-  @HttpCode(202)
-  @ApiAcceptedResponse({
+  @ApiOkResponse({
     description:
-      'Collection run started in the background (what the worker does): the answer does not wait for it; see /ingestion/status',
+      'Idle: a collection run (what the worker does) started in the background; the answer does not wait for it (see /ingestion/status)',
     standardSchema: ingestionStartSchema,
   })
-  @ApiConflictResponse({ description: 'Another run is in progress' })
+  @ApiAcceptedResponse({
+    description: 'A run is still in progress: none started',
+    standardSchema: ingestionStartSchema,
+  })
   @ApiServiceUnavailableResponse({
     description: 'The Cloud Run job (INGESTION_JOB) did not start',
   })
@@ -72,7 +65,10 @@ export class IngestionController {
       response.status(204);
       return undefined;
     }
-    return this.trigger.start(query);
+    const result = await this.trigger.start(query);
+    // 200: started now; 202: the previous run is still in progress
+    response.status(result.status === 'started' ? 200 : 202);
+    return result;
   }
 
   @Get('/status')

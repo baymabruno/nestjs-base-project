@@ -1,5 +1,4 @@
 import {
-  ConflictException,
   Injectable,
   Logger,
   ServiceUnavailableException,
@@ -39,10 +38,9 @@ export class IngestionTriggerService {
     { minutes }: IngestionRunQuery,
     now = new Date(),
   ): Promise<IngestionStart> {
-    // the run itself checks the lock too: this answers at once
-    if (await this.jobs.isLocked(LOCK, now)) {
-      throw new ConflictException('A collection run is already in progress');
-    }
+    // a run in progress: the scheduler is answered, and nothing starts (the
+    // run itself checks the lock too, for two calls at the same time)
+    if (await this.jobs.isLocked(LOCK, now)) return { status: 'running' };
 
     if (this.job) {
       await this.startJob(this.job, minutes);

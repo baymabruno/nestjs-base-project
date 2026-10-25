@@ -1,4 +1,4 @@
-import { ConflictException, ServiceUnavailableException } from '@nestjs/common';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   createTestPrisma,
@@ -59,12 +59,12 @@ describe('IngestionTriggerService', () => {
     );
   });
 
-  it('refuses to start while another run holds the lock', async () => {
+  it('starts nothing while another run holds the lock', async () => {
     await jobs.tryLock('ingestion', 60_000);
 
-    await expect(createTrigger().start({ minutes: 15 })).rejects.toThrow(
-      ConflictException,
-    );
+    expect(await createTrigger(JOB).start({ minutes: 15 })).toEqual({
+      status: 'running',
+    });
     expect(run).not.toHaveBeenCalled();
   });
 

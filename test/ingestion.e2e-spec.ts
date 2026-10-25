@@ -45,7 +45,7 @@ describe('Ingestion (e2e)', () => {
         .expect(401);
     });
 
-    it('answers 409 while another run holds the lock', async () => {
+    it('answers 202 while another run holds the lock, starting none', async () => {
       await prisma.jobState.create({
         data: {
           name: 'ingestion',
@@ -56,7 +56,8 @@ describe('Ingestion (e2e)', () => {
       await request(app.getHttpServer())
         .get(RUN)
         .set('Authorization', `Bearer ${TOKEN}`)
-        .expect(409);
+        .expect(202)
+        .expect((res) => expect(res.body).toEqual({ status: 'running' }));
       await request(app.getHttpServer())
         .get(STATUS)
         .set('Authorization', `Bearer ${TOKEN}`)
@@ -117,11 +118,11 @@ describe('Ingestion (e2e)', () => {
       expect(start).not.toHaveBeenCalled();
     });
 
-    it('starts the collection and answers at once (202)', async () => {
+    it('starts the collection and answers at once (200)', async () => {
       await request(app.getHttpServer())
         .get(`${RUN}?minutes=30`)
         .set('Authorization', `Bearer ${TOKEN}`)
-        .expect(202)
+        .expect(200)
         .expect((res) => expect(res.body).toEqual(started));
 
       expect(start).toHaveBeenCalledWith({ minutes: 30 });
