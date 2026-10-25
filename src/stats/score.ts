@@ -1,10 +1,12 @@
-// Score (0 to 100) and tier of the heroes, like the D2PT Rating of the
+// Score (0 to 99) and tier of the heroes, like the D2PT Rating of the
 // Dota2ProTracker meta page, which combines performance and draft priority:
 // 70% the percentile of the adjusted win rate and 30% the percentile of the
 // contest rate (picked or banned), among the heroes compared
 
 const WIN_RATE_WEIGHT = 0.7;
 const DRAFT_WEIGHT = 0.3;
+// the best hero would be 100: shown as 99, so the score always has 2 digits
+const MAX_SCORE = 99;
 // lowest score of each tier
 const TIERS = [
   [80, 'S'],
@@ -44,10 +46,13 @@ export function scoreHeroes<
   const draft = percentile(heroes.map((hero) => hero.contestRate));
   return heroes
     .map((hero) => {
-      const score = Math.round(
-        100 *
-          (WIN_RATE_WEIGHT * winRate(hero.winRateLow) +
-            DRAFT_WEIGHT * draft(hero.contestRate)),
+      const score = Math.min(
+        MAX_SCORE,
+        Math.round(
+          100 *
+            (WIN_RATE_WEIGHT * winRate(hero.winRateLow) +
+              DRAFT_WEIGHT * draft(hero.contestRate)),
+        ),
       );
       return { ...hero, score, tier: tierOf(score) };
     })

@@ -165,7 +165,7 @@ export const metaHeroesSchema = z
           score: z
             .number()
             .describe(
-              '0 to 100: 70% the percentile of winRateLow and 30% the percentile of contestRate among the heroes listed',
+              '0 to 99: 70% the percentile of winRateLow and 30% the percentile of contestRate among the heroes listed',
             ),
           tier: z.enum(['S', 'A', 'B', 'C', 'D']).describe('From the score'),
           durations: z
@@ -341,7 +341,7 @@ export const rolesSchema = z
           score: z
             .number()
             .describe(
-              '0 to 100: 70% the percentile of the adjusted win rate and 30% the percentile of contestRate, among the heroes of the role',
+              '0 to 99: 70% the percentile of the adjusted win rate and 30% the percentile of contestRate, among the heroes of the role',
             ),
           tier: z.enum(['S', 'A', 'B', 'C', 'D']),
         }),
