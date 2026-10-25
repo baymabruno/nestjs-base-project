@@ -138,7 +138,7 @@ A coleta roda no processo **worker** (`src/worker.ts`), separado da API. A API p
 
 **Partidas processadas.** A ordem de compra (`purchase_log`) só existe nas partidas que o OpenDota processou a partir do replay. As profissionais costumam ser processadas alguns minutos depois do fim; enquanto isso, a partida é consultada de novo (até 5 vezes, com espera crescente). As públicas raramente são processadas e ficam só com os itens finais.
 
-**Coleta pela API (sem o worker).** Onde não dá para manter um processo ligado o tempo todo, a coleta pode ser disparada por um agendador externo, chamando a rota `GET /api/v1/ingestion/run` de tempos em tempos (por exemplo, a cada 15 minutos). A rota responde na hora (`202`) e a rodada do trabalho do worker segue em segundo plano:
+**Coleta pela API (sem o worker).** Onde não dá para manter um processo ligado o tempo todo, a coleta pode ser disparada por um agendador externo, chamando a rota `GET /api/v1/ingestion/run` de tempos em tempos (por exemplo, a cada 15 minutos). A rota responde na hora e a rodada do trabalho do worker segue em segundo plano:
 
 1. heróis, itens e patches, uma vez por dia;
 2. limpeza das partidas fora do período;
@@ -147,7 +147,7 @@ A coleta roda no processo **worker** (`src/worker.ts`), separado da API. A API p
 5. detalhes das partidas, com a cota do OpenDota proporcional ao intervalo até a próxima chamada (parâmetro `minutes`, padrão 15), até `INGESTION_MAX_SECONDS`;
 6. recálculo das estatísticas.
 
-As rotas exigem o cabeçalho `Authorization: Bearer <INGESTION_TOKEN>` e ficam desligadas (404) enquanto `INGESTION_TOKEN` estiver vazio. Uma trava no banco garante uma rodada por vez, mesmo com várias instâncias da API: uma chamada durante outra rodada recebe `409`. Use a rota ou o worker, não os dois ao mesmo tempo.
+As rotas exigem o cabeçalho `Authorization: Bearer <INGESTION_TOKEN>` e ficam desligadas (404) enquanto `INGESTION_TOKEN` estiver vazio. Uma trava no banco garante uma rodada por vez, mesmo com várias instâncias da API: sem rodada em andamento, a chamada inicia uma e responde `200`; com uma em andamento, responde `202` (`"status": "running"`) e não inicia outra. Use a rota ou o worker, não os dois ao mesmo tempo.
 
 ```bash
 curl -H "Authorization: Bearer $INGESTION_TOKEN" "https://<api>/api/v1/ingestion/run?minutes=15"
@@ -194,7 +194,7 @@ O percentil é a posição do herói entre os da função, de 0 a 1. Diferente d
 
 A tabela de todos os heróis aceita ordenação por várias colunas: o primeiro clique num título ordena do maior para o menor, o segundo do menor para o maior e o terceiro tira a coluna da ordenação. As colunas clicadas desempatam na ordem dos cliques (por exemplo, partidas e depois win rate), e sem nenhuma vale a ordem padrão, pela nota. Ao escolher uma função, a tabela mantém as mesmas colunas, com os dados da função (STRATZ); só as colunas de duração, que o STRATZ não informa por função, mostram o herói em todas as funções.
 
-O site mostra as partidas públicas (as profissionais terão uma página própria), e o único filtro é o de rank, com as medalhas de Divine e Immortal (`web/public/ranks`). O padrão é o da aba "Pubs 7000+ MMR" do Dota2ProTracker: rank Immortal. A tabela mostra 20 heróis por página. O OpenDota limita o rank médio das partidas a 75 (Divine 5), então, nas partidas coletadas, "Immortal" é a média 75 ou mais (Divine 5 e Immortal), e "Divine" é de 70 a 74; nos dados por função, do STRATZ, Immortal é o Immortal de fato. O rank e a função ficam na URL, com `bracket=all` para todos os ranks. Assim, uma visão pode ser compartilhada por link. A API calcula tudo a partir da tabela `hero_daily_stats` (herói × dia × fonte × rank × duração), recalculada pelo worker.
+O site mostra as partidas públicas (as profissionais terão uma página própria), e o único filtro é o de rank, com as medalhas de Divine e Immortal (`web/public/ranks`). O padrão é "Todos" os ranks; para comparar com a aba "Pubs 7000+ MMR" do Dota2ProTracker, escolha Immortal. A tabela mostra 20 heróis por página. O OpenDota limita o rank médio das partidas a 75 (Divine 5), então, nas partidas coletadas, "Immortal" é a média 75 ou mais (Divine 5 e Immortal), e "Divine" é de 70 a 74; nos dados por função, do STRATZ, Immortal é o Immortal de fato. O rank e a função ficam na URL, com `bracket=all` para todos os ranks. Assim, uma visão pode ser compartilhada por link. A API calcula tudo a partir da tabela `hero_daily_stats` (herói × dia × fonte × rank × duração), recalculada pelo worker.
 
 **Página do herói (`/heroes/<nome>`, por exemplo `/heroes/pudge`)**, aberta pelo nome do herói na página de meta, nos moldes das páginas de herói do Dota2ProTracker e dos matchups do STRATZ. Tem o mesmo filtro de rank da página de meta e mostra as partidas públicas. O rank vale para o resumo e as funções; builds, itens e confrontos juntam todos os ranks, porque essas tabelas não separam o rank:
 
@@ -227,7 +227,7 @@ As rotas da API ficam sob o prefixo `/api/v1`. A página inicial, o health check
 | `GET` | `/api/v1/heroes/:heroId/roles` | Página do herói: o herói em cada função (STRATZ), com partidas, win rate, parcela das partidas do herói a posição e a nota na função (só com 100 partidas ou mais na função), no último dia completo. Filtro: `bracket` |
 | `GET` | `/api/v1/heroes/:heroId/abilities` | Página do herói: as sequências de habilidades mais comuns dos 10 primeiros níveis (partidas com detalhes, filtro `source`) e a árvore de talentos com a escolha e a win rate de cada opção (STRATZ), em todas as funções ou numa (`position`) |
 | `GET` | `/api/v1/heroes/:heroId/role-items` | Página do herói com uma função escolhida: itens iniciais e win rate pelo minuto da primeira compra de cada item na função (STRATZ, última semana). Filtros: `position` (obrigatório) e `minItemCost` |
-| `GET` | `/api/v1/ingestion/run` | Inicia uma rodada da coleta (o trabalho do worker) em segundo plano, para um agendador externo, e responde na hora (`202`). Exige `Authorization: Bearer <INGESTION_TOKEN>`; parâmetro `minutes` (1 a 60, padrão 15), o intervalo até a próxima chamada. Responde `409` se outra rodada estiver em andamento |
+| `GET` | `/api/v1/ingestion/run` | Inicia uma rodada da coleta (o trabalho do worker) em segundo plano, para um agendador externo, e responde na hora: `200` quando inicia uma rodada, `202` quando a anterior ainda está em andamento (sem iniciar outra). Exige `Authorization: Bearer <INGESTION_TOKEN>`; parâmetro `minutes` (1 a 60, padrão 15), o intervalo até a próxima chamada. |
 | `GET` | `/api/v1/ingestion/status` | Se há uma rodada em andamento e o resumo da última. Exige `Authorization: Bearer <INGESTION_TOKEN>` |
 | `GET` | `/api/v1/heroes/:heroId` | Estatísticas do herói e os itens do inventário final, com a taxa de vitória e o tempo médio de compra. Filtros: `source`, `minMatches` e `minItemCost` |
 | `GET` | `/.well-known/jwks.json` | Chave pública para validar os tokens (JWKS) |

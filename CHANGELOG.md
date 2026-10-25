@@ -10,8 +10,8 @@ As mudanças de cada versão do Dota Metrics. O formato segue o [Keep a Changelo
 
 ### Alterado
 
-- A rota de coleta passa a ser `GET /api/v1/ingestion/run`: ela responde na hora (`202`) e a rodada segue em segundo plano, no próprio processo (Docker Compose) ou no job do Cloud Run `dota-metrics-ingest` (`INGESTION_JOB`, `src/ingest.ts`). A rota `GET /api/v1/ingestion/status` mostra a última rodada (`job_states.last_result`), e um `token=` enviado por engano na URL fica escondido nos logs.
-- O site mostra só as partidas públicas (as profissionais terão uma página própria) e abre no rank Immortal, como a aba "Pubs 7000+ MMR" do Dota2ProTracker. O único filtro é o de rank, com as medalhas de Divine e Immortal; saem os filtros de partidas e de amostra mínima.
+- A rota de coleta passa a ser `GET /api/v1/ingestion/run`: ela responde na hora (`200` quando inicia a rodada, `202` quando a anterior ainda está em andamento, sem iniciar outra) e a rodada segue em segundo plano, no próprio processo (Docker Compose) ou no job do Cloud Run `dota-metrics-ingest` (`INGESTION_JOB`, `src/ingest.ts`). A rota `GET /api/v1/ingestion/status` mostra a última rodada (`job_states.last_result`), e um `token=` enviado por engano na URL fica escondido nos logs.
+- O site mostra só as partidas públicas (as profissionais terão uma página própria) e abre com todos os ranks (Immortal é o mais próximo da aba "Pubs 7000+ MMR" do Dota2ProTracker). O único filtro é o de rank, com as medalhas de Divine e Immortal; saem os filtros de partidas e de amostra mínima.
 - A tabela de heróis da página de meta tem paginação de 20 em 20 heróis.
 - Nas partidas coletadas, "Immortal" passa a ser o rank médio 75 ou mais: o OpenDota limita a média a 75, e o filtro Immortal não encontrava nenhuma partida pública.
 

@@ -84,7 +84,7 @@ GET https://dota-metrics-api-<...>.us-east1.run.app/api/v1/ingestion/run?minutes
 Authorization: Bearer <INGESTION_TOKEN>
 ```
 
-A rota responde na hora (`202`) e dispara o job do Cloud Run `dota-metrics-ingest`, que faz a rodada num container próprio (de 1 a 4 minutos) e termina. Para acompanhar, use `GET .../api/v1/ingestion/status`, com o mesmo cabeçalho, ou a aba **Jobs** do Cloud Run, com o histórico e os logs de cada execução. Veja as respostas possíveis em [Coleta e estatísticas](../README.md#coleta-e-estatísticas) no README.
+A rota responde na hora: `200` quando dispara o job do Cloud Run `dota-metrics-ingest`, ou `202` quando a rodada anterior ainda está em andamento (sem disparar outra). O job faz a rodada num container próprio (de 1 a 4 minutos) e termina. Para acompanhar, use `GET .../api/v1/ingestion/status`, com o mesmo cabeçalho, ou a aba **Jobs** do Cloud Run, com o histórico e os logs de cada execução. Veja as respostas possíveis em [Coleta e estatísticas](../README.md#coleta-e-estatísticas) no README.
 
 Na primeira vez, para não esperar a coleta encher o banco, carregue as partidas passadas (as públicas das últimas 24 horas e as profissionais do patch) a partir da sua máquina, com o Docker e o `.env.production`:
 
