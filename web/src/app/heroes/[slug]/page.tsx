@@ -35,6 +35,7 @@ import {
   percent,
   periodLabel,
   points,
+  scoreLabel,
   shortDay,
 } from "@/lib/format";
 
@@ -146,7 +147,7 @@ function RoleSummary({ role }: { role: HeroRole }) {
             ) : (
               <span className="role-score">
                 <span className={`tier tier-${role.tier}`}>{role.tier}</span>
-                <strong>{role.score}</strong>
+                <strong>{scoreLabel(role.score)}</strong>
                 <small>/100</small>
               </span>
             ),

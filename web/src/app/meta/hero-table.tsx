@@ -4,7 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import type { DurationStats, Tier } from "@/lib/api";
-import { heroImage, heroSlug, integer, percent } from "@/lib/format";
+import {
+  heroImage,
+  heroSlug,
+  integer,
+  percent,
+  scoreLabel,
+} from "@/lib/format";
 import { sortRows, toggleSort, type SortRule } from "./sorting";
 import { matchesName, pageButtons } from "./table-view";
 
@@ -29,7 +35,6 @@ export interface HeroRow {
 }
 
 type SortKey =
-  | "score"
   | "hero"
   | "matches"
   | "winRate"
@@ -43,8 +48,11 @@ type SortKey =
 const PAGE_SIZE = 15;
 
 const COLUMNS: { key: SortKey; label: string; title: string }[] = [
-  { key: "score", label: "Nota", title: "Nota (0 a 100) e tier" },
-  { key: "hero", label: "Herói", title: "Nome do herói" },
+  {
+    key: "hero",
+    label: "Herói",
+    title: "Nota (0 a 99) e tier, a foto e o nome do herói",
+  },
   { key: "matches", label: "Partidas", title: "Partidas com o herói" },
   { key: "winRate", label: "Win rate", title: "Vitórias / partidas" },
   {
@@ -158,6 +166,16 @@ export function HeroTable({
       </div>
       <div className="table-wrap">
         <table className="hero-table">
+          {/* fixed widths: sorting or paging never resizes the columns */}
+          <colgroup>
+            <col className="col-rank" />
+            {COLUMNS.map((column) => (
+              <col
+                key={column.key}
+                className={column.key === "hero" ? "col-hero" : "col-number"}
+              />
+            ))}
+          </colgroup>
           <thead>
             <tr>
               <th className="rank">#</th>
@@ -205,26 +223,28 @@ export function HeroTable({
             {visible.map((hero) => (
               <tr key={hero.id}>
                 <td className="rank">{placeOf.get(hero.id)}</td>
-                <td>
-                  <span className="role-card-score">
-                    <span className={`tier tier-${hero.tier}`}>
-                      {hero.tier}
-                    </span>
-                    <strong>{hero.score}</strong>
-                  </span>
-                </td>
                 <td className="text-left">
                   <Link
                     href={`/heroes/${heroSlug(hero.name)}`}
                     className="hero-cell"
                     title={hero.localizedName}
                   >
-                    <Image
-                      src={heroImage(hero.name)}
-                      alt=""
-                      width={48}
-                      height={27}
-                    />
+                    {/* the score is joined to the left of the portrait */}
+                    <span className="hero-portrait">
+                      <span
+                        className={`hero-score tier-${hero.tier}`}
+                        title={`Nota ${scoreLabel(hero.score)} (tier ${hero.tier})`}
+                      >
+                        {hero.tier}
+                        <strong>{scoreLabel(hero.score)}</strong>
+                      </span>
+                      <Image
+                        src={heroImage(hero.name)}
+                        alt=""
+                        width={48}
+                        height={27}
+                      />
+                    </span>
                     {/* hidden on a phone (only the image), still read aloud */}
                     <span className="hero-name">{hero.localizedName}</span>
                   </Link>

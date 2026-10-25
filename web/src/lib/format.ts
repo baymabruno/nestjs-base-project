@@ -64,8 +64,15 @@ export const bracketLabel = (bracket: "divine" | "immortal" | undefined) =>
       ? "Immortal"
       : "Divine e Immortal";
 
+/**
+ * Score shown (0 to 99): the API already caps it, and this keeps an older
+ * cached answer (the best hero at 100) from breaking the layout
+ */
+export const scoreLabel = (score: number) => Math.min(99, score);
+
 /** "2026-10-05" -> "05/10" */
-export const shortDay = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
+export const shortDay = (day: string) =>
+  `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 
 /** "11/10 23:11", in Brasília time */
 export const dateTime = (iso: string) =>

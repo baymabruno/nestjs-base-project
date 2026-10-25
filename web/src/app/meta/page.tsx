@@ -128,14 +128,15 @@ function Legend({ draftMatches }: { draftMatches: number }) {
     <dl className="legend">
       <dt>Nota (ordem padrão)</dt>
       <dd>
-        De 0 a 100, como a nota do Dota2ProTracker, que combina desempenho e
-        prioridade no draft: 70% da posição do herói na win rate ajustada e 30%
-        da posição na contestação, entre os heróis da tabela; o tier vem dela (S
-        a partir de 80, A de 65, B de 50, C de 35 e D abaixo). A win rate
-        ajustada é a win rate que a amostra garante, com 95% de confiança
-        (limite inferior do intervalo de Wilson): 6 vitórias em 8 jogos (75%)
-        valem 41%, enquanto 550 em 1.000 (55%) valem 52%. Assim, heróis com
-        amostra pequena não chegam ao topo por acaso.
+        De 0 a 99 (o melhor herói, que teria 100, aparece como 99), como a nota
+        do Dota2ProTracker, que combina desempenho e prioridade no draft: 70% da
+        posição do herói na win rate ajustada e 30% da posição na contestação,
+        entre os heróis da tabela; o tier vem dela (S a partir de 80, A de 65, B
+        de 50, C de 35 e D abaixo). A win rate ajustada é a win rate que a
+        amostra garante, com 95% de confiança (limite inferior do intervalo de
+        Wilson): 6 vitórias em 8 jogos (75%) valem 41%, enquanto 550 em 1.000
+        (55%) valem 52%. Assim, heróis com amostra pequena não chegam ao topo
+        por acaso.
       </dd>
       <dt>Ordenação</dt>
       <dd>

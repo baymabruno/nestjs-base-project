@@ -184,6 +184,99 @@ h1 {
   outline-offset: 1px;
 }
 
+/* hero table: fixed column widths, so sorting or paging (other content,
+   the sort arrow in a header) never resizes them. On a desktop the hero
+   column takes the rest of the width; on a phone every column is fixed and
+   the table scrolls sideways */
+.hero-table {
+  --rank-width: 52px;
+  --hero-width: 240px;
+  --number-width: 112px;
+  table-layout: fixed;
+  min-width: calc(
+    var(--rank-width) + var(--hero-width) + 7 * var(--number-width)
+  );
+}
+
+.hero-table .col-rank {
+  width: var(--rank-width);
+}
+
+.hero-table .col-number {
+  width: var(--number-width);
+}
+
+.hero-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* the sort arrow sits beside the header text, out of its width */
+.hero-table thead th button {
+  position: relative;
+}
+
+.hero-table .sort-indicator {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  padding-right: 2px;
+}
+
+.hero-table th.text-left .sort-indicator {
+  right: auto;
+  left: 100%;
+  padding: 0 0 0 2px;
+}
+
+@media (max-width: 640px) {
+  .hero-table {
+    --rank-width: 44px;
+    /* the score tag and the portrait (the name is hidden) */
+    --hero-width: 118px;
+    --number-width: 100px;
+    width: calc(var(--rank-width) + var(--hero-width) + 7 * var(--number-width));
+    min-width: 0;
+  }
+
+  .hero-table .col-hero {
+    width: var(--hero-width);
+  }
+}
+
+/* hero table: the score and the tier joined to the left of the portrait,
+   as tall as the image */
+.hero-portrait {
+  display: inline-flex;
+  align-items: stretch;
+  flex-shrink: 0;
+}
+
+.hero-portrait img {
+  border-radius: 0 4px 4px 0;
+}
+
+.hero-score {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  /* the same width for every score (D 7 and S 99 alike) */
+  width: 46px;
+  font-variant-numeric: tabular-nums;
+  color: #1a1408;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.hero-portrait .hero-score {
+  border-radius: 4px 0 0 4px;
+}
+
+.hero-score strong {
+  font-size: 12px;
+}
+
 /* on a phone, the hero table shows only the image of each hero: the name
    stays for screen readers and as the tooltip of the link */
 @media (max-width: 640px) {

@@ -7,10 +7,17 @@ import {
   heroImage,
   integer,
   percent,
+  scoreLabel,
   shortDay,
 } from "@/lib/format";
 
-export const ROLE_NAMES = ["Carry", "Mid", "Offlane", "Support", "Hard Support"];
+export const ROLE_NAMES = [
+  "Carry",
+  "Mid",
+  "Offlane",
+  "Support",
+  "Hard Support",
+];
 
 function Totals({ totals }: { totals: RoleTotals }) {
   return (
@@ -90,7 +97,7 @@ export function RolesBar({
               {role.score !== null && (
                 <div className="role-score">
                   <span className={`tier tier-${role.tier}`}>{role.tier}</span>
-                  <strong>{role.score}</strong>
+                  <strong>{scoreLabel(role.score)}</strong>
                   <small>/100</small>
                 </div>
               )}

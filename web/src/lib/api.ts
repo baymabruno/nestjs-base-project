@@ -41,7 +41,7 @@ export interface MetaHero {
   banRate: number;
   /** picked or banned: the draft priority */
   contestRate: number;
-  /** 0 to 100, the same formula of the roles */
+  /** 0 to 99, the same formula of the roles */
   score: number;
   tier: Tier;
   durations: { short: DurationStats; medium: DurationStats; long: DurationStats };

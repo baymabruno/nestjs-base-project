@@ -8,6 +8,7 @@ import {
   heroSlug,
   integer,
   percent,
+  scoreLabel,
   shortDay,
 } from "@/lib/format";
 
@@ -82,7 +83,7 @@ export function TopRoles({
                       <span className={`tier tier-${hero.tier}`}>
                         {hero.tier}
                       </span>
-                      <strong>{hero.score}</strong>
+                      <strong>{scoreLabel(hero.score)}</strong>
                       <small>/100</small>
                     </div>
                   </div>
@@ -98,11 +99,11 @@ export function TopRoles({
               STRATZ
             </a>
             . Os cartões mostram os {SHOWN} heróis de maior nota da função, do
-            maior para o menor win rate. A nota (0 a 100) soma 70% da posição do
-            herói na win rate ajustada e 30% da posição na contestação na
-            função (a pick rate mais os banimentos do herói, na parcela das
-            escolhas dele nessa função), entre os heróis da função; o tier vem
-            dela: S a partir de 80, A de 65, B de 50, C de 35 e D abaixo.
+            maior para o menor win rate. A nota (0 a 99) soma 70% da posição do
+            herói na win rate ajustada e 30% da posição na contestação na função
+            (a pick rate mais os banimentos do herói, na parcela das escolhas
+            dele nessa função), entre os heróis da função; o tier vem dela: S a
+            partir de 80, A de 65, B de 50, C de 35 e D abaixo.
           </p>
         </>
       )}
