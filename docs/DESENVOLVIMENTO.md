@@ -126,7 +126,7 @@ Com o ambiente no ar (`./setup.sh install dev` ou `./setup.sh start dev`), abra 
 | http://localhost:3001 | Metabase, quando iniciado com `./setup.sh metabase` (porta definida em `METABASE_PORT`) |
 | `localhost:5432` | PostgreSQL, para clientes de banco como DBeaver ou psql (porta definida em `POSTGRES_PORT`; usuário, senha e banco no `.env`) |
 
-No site, o rank e a função ficam na URL, então uma visão pode ser salva ou compartilhada, por exemplo http://localhost:3002/meta?bracket=divine ou http://localhost:3002/heroes/pudge?role=4. Clique no título de uma coluna para ordenar a tabela do maior para o menor, de novo para inverter e uma terceira vez para tirar a coluna da ordenação; clicando em várias colunas, elas desempatam na ordem dos cliques. Acesse sempre por `localhost`: em desenvolvimento, por outro endereço (como o IP da máquina na rede), a página abre sem o JavaScript e a tabela não ordena (veja [Site](#site)).
+No site, o rank e a função ficam na URL, então uma visão pode ser salva ou compartilhada, por exemplo http://localhost:3002/meta?bracket=divine ou http://localhost:3002/heroes/pudge?role=4. Clique no título de uma coluna para ordenar a tabela do maior para o menor, de novo para inverter e uma terceira vez para tirar a coluna da ordenação; clicando em várias colunas, elas desempatam na ordem dos cliques. Para testar no telefone, abra pelo IP da máquina na rede local, por exemplo http://192.168.0.10:3002/meta (veja [Site](#site)).
 
 As portas são as do `.env` (`WEB_PORT`, `PORT`, `DEBUG_PORT`, `POSTGRES_PORT` e `METABASE_PORT`). Todas as variáveis estão descritas em [Configuração](CONFIGURACAO.md), inclusive como aplicar uma alteração: em desenvolvimento, `./setup.sh restart dev` para as da aplicação e `./setup.sh start dev` para as do Docker Compose (portas).
 
@@ -331,7 +331,7 @@ Ao adicionar dependências no `web/package.json`, recrie o container com o `-V`,
 docker-compose --file docker-compose.dev.yml up -d --build -V web
 ```
 
-O modo de desenvolvimento do Next.js só aceita acessos de `localhost`: por outro endereço (por exemplo, pelo IP da máquina na rede), a página carrega, mas sem o JavaScript, então a tabela não ordena. A imagem de produção não tem essa restrição.
+O modo de desenvolvimento do Next.js só entrega o próprio JavaScript a `localhost` e aos endereços liberados em `allowedDevOrigins`, no `web/next.config.ts`: os de rede local (`10.*`, `172.16` a `172.31`, `192.168.*` e nomes `.local`), para abrir o site pelo telefone. Por outro endereço, a página carrega sem o JavaScript, e a ordenação, a busca e a paginação da tabela não respondem; nesse caso, acrescente o endereço à lista e reinicie o site (`docker restart dota-metrics-web`). A imagem de produção não tem essa restrição.
 
 Antes de alterar o site, leia o `web/AGENTS.md`: a versão 16 do Next.js mudou APIs e convenções, e a documentação da versão instalada fica em `web/node_modules/next/dist/docs/`.
 
