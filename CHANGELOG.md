@@ -4,6 +4,16 @@ As mudanças de cada versão do Dota Metrics. O formato segue o [Keep a Changelo
 
 ## [Não lançado]
 
+### Adicionado
+
+- Contestação (escolhido ou banido) na página de meta, como prioridade no draft, e a nota passa a usar a contestação no lugar da pick rate, como a nota do Dota2ProTracker. Os banimentos vêm do draft dos detalhes de cada partida (`picks_bans`), guardados em `matches.bans`, com as tabelas `hero_ban_stats` e `ban_sample_stats`.
+
+### Alterado
+
+- O site mostra só as partidas públicas (as profissionais terão uma página própria) e abre no rank Immortal, como a aba "Pubs 7000+ MMR" do Dota2ProTracker. O único filtro é o de rank, com as medalhas de Divine e Immortal; saem os filtros de partidas e de amostra mínima.
+- A tabela de heróis da página de meta tem paginação de 20 em 20 heróis.
+- Nas partidas coletadas, "Immortal" passa a ser o rank médio 75 ou mais: o OpenDota limita a média a 75, e o filtro Immortal não encontrava nenhuma partida pública.
+
 ## [0.1.0] - 2026-10-25
 
 Primeira versão em produção: o site no Firebase Hosting (https://dota-metrics.web.app), a API e o site no Cloud Run, o banco no Supabase e a coleta pela rota `POST /api/v1/ingestion/run`, chamada por um agendador.
