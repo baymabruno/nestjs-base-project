@@ -6,6 +6,7 @@ As mudanças de cada versão do Dota Metrics. O formato segue o [Keep a Changelo
 
 ### Adicionado
 
+- O health check espera até 3 segundos pelo banco, já que um banco remoto (como o Supabase) pode passar de 1 segundo.
 - Produção no Firebase: `docker/cloud-run-deploy.sh` gera as imagens no Cloud Build, guarda os segredos no Secret Manager, aplica as migrations num job e publica a API e o site no Cloud Run, com o Firebase Hosting na frente (`firebase.json`); guia em `docs/FIREBASE.md`. O site ganha um `robots.txt`, que também mantém a pasta `web/public` no repositório (a imagem do site a copia).
 - A produção sobe com `docker compose up -d --build`: o PostgreSQL local passa a ser o perfil `local-db` (`COMPOSE_PROFILES`, que o `setup.sh` preenche e acrescenta aos `.env` antigos com banco local), e o worker pode ser desligado com `WORKER_ENABLED="false"`, quando a coleta fica com a rota.
 - Suporte a um PostgreSQL gerenciado, como o Supabase: `DIRECT_URL` para as migrations (quando a `DATABASE_URL` usa um pooler em modo de transação), `DATABASE_CA_CERT` para conectar por TLS verificando o servidor e transações com tempo maior, para os bancos remotos. Os testes passam a fixar `APP_ENVIRONMENT` e nunca aplicam migrations pela `DIRECT_URL`.

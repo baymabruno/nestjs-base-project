@@ -9,6 +9,9 @@ import {
 import { SkipThrottle } from '@nestjs/throttler';
 import { PrismaService } from '../prisma/prisma.service.js';
 
+// a remote database (e.g. Supabase) may take more than the default 1 second
+const DATABASE_TIMEOUT_MS = 3000;
+
 const HEAP_LIMIT_BYTES = 512 * 1024 * 1024;
 
 @ApiTags('Health')
@@ -28,7 +31,10 @@ export class HealthController {
   check() {
     return this.health.check([
       () => this.memory.checkHeap('memory_heap', HEAP_LIMIT_BYTES),
-      () => this.database.pingCheck('database', this.prisma),
+      () =>
+        this.database.pingCheck('database', this.prisma, {
+          timeout: DATABASE_TIMEOUT_MS,
+        }),
     ]);
   }
 }
