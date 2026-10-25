@@ -120,8 +120,8 @@ const apiEnv = {
 };
 
 /**
- * Worker and backfill: they do not issue tokens, so the JWT keys are not
- * required (in Render they are set only in the API service)
+ * Worker and backfill: they do not issue tokens, so only the API requires
+ * the JWT keys
  */
 export const workerEnvSchema = z.object(commonEnv);
 
