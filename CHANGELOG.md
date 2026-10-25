@@ -4,6 +4,10 @@ As mudanças de cada versão do Dota Metrics. O formato segue o [Keep a Changelo
 
 ## [Não lançado]
 
+## [0.1.0] - 2026-10-25
+
+Primeira versão em produção: o site no Firebase Hosting (https://dota-metrics.web.app), a API e o site no Cloud Run, o banco no Supabase e a coleta pela rota `POST /api/v1/ingestion/run`, chamada por um agendador.
+
 ### Adicionado
 
 - O health check espera até 3 segundos pelo banco, já que um banco remoto (como o Supabase) pode passar de 1 segundo.
