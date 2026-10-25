@@ -137,6 +137,24 @@ A coleta roda no processo **worker** (`src/worker.ts`), separado da API. A API p
 
 **Partidas processadas.** A ordem de compra (`purchase_log`) só existe nas partidas que o OpenDota processou a partir do replay. As profissionais costumam ser processadas alguns minutos depois do fim; enquanto isso, a partida é consultada de novo (até 5 vezes, com espera crescente). As públicas raramente são processadas e ficam só com os itens finais.
 
+**Coleta pela API (sem o worker).** Onde não dá para manter um processo ligado o tempo todo, a coleta pode ser disparada por um agendador externo, chamando a rota `POST /api/v1/ingestion/run` de tempos em tempos (por exemplo, a cada 15 minutos). Cada chamada faz uma rodada do trabalho do worker e termina:
+
+1. heróis, itens e patches, uma vez por dia;
+2. limpeza das partidas fora do período;
+3. partidas profissionais novas, e as públicas desde a última gravada, voltando página por página (até 20 páginas, cerca de 40 minutos de jogo);
+4. dados do STRATZ, a cada `STRATZ_INTERVAL_HOURS`;
+5. detalhes das partidas, com a cota do OpenDota proporcional ao intervalo até a próxima chamada (parâmetro `minutes`, padrão 15), até `INGESTION_MAX_SECONDS`;
+6. recálculo das estatísticas.
+
+A rota exige o cabeçalho `Authorization: Bearer <INGESTION_TOKEN>` e fica desligada (404) enquanto `INGESTION_TOKEN` estiver vazio. Uma trava no banco garante uma rodada por vez, mesmo com várias instâncias da API: uma chamada durante outra rodada recebe `409`. A resposta resume cada etapa; se uma falhar, as outras seguem, e a resposta traz `ok: false` com a mensagem em `errors`. Use a rota ou o worker, não os dois ao mesmo tempo.
+
+```bash
+curl -X POST -H "Authorization: Bearer $INGESTION_TOKEN" \
+  "https://<api>/api/v1/ingestion/run?minutes=15"
+```
+
+O agendador precisa esperar a resposta, que leva de alguns segundos a `INGESTION_MAX_SECONDS`.
+
 **Período das estatísticas.** As partidas públicas contam nas últimas `PUBLIC_WINDOW_HOURS` horas (padrão 24): são milhares por dia, e o meta do momento muda rápido. As profissionais são bem menos numerosas e contam no patch atual inteiro. Ao sair um patch novo, as profissionais do anterior são apagadas na limpeza seguinte e a contagem recomeça.
 
 **Carga de partidas passadas (backfill).** O worker só coleta as partidas novas. Para carregar as que faltam no período das estatísticas, execute com a aplicação no ar:
@@ -207,6 +225,7 @@ As rotas da API ficam sob o prefixo `/api/v1`. A página inicial, o health check
 | `GET` | `/api/v1/heroes/:heroId/roles` | Página do herói: o herói em cada função (STRATZ), com partidas, win rate, parcela das partidas do herói a posição e a nota na função (só com 100 partidas ou mais na função), no último dia completo. Filtro: `bracket` |
 | `GET` | `/api/v1/heroes/:heroId/abilities` | Página do herói: as sequências de habilidades mais comuns dos 10 primeiros níveis (partidas com detalhes, filtro `source`) e a árvore de talentos com a escolha e a win rate de cada opção (STRATZ), em todas as funções ou numa (`position`) |
 | `GET` | `/api/v1/heroes/:heroId/role-items` | Página do herói com uma função escolhida: itens iniciais e win rate pelo minuto da primeira compra de cada item na função (STRATZ, última semana). Filtros: `position` (obrigatório) e `minItemCost` |
+| `POST` | `/api/v1/ingestion/run` | Uma rodada da coleta (o trabalho do worker), para um agendador externo. Exige `Authorization: Bearer <INGESTION_TOKEN>`; parâmetro `minutes` (1 a 60, padrão 15), o intervalo até a próxima chamada. Responde `409` se outra rodada estiver em andamento |
 | `GET` | `/api/v1/heroes/:heroId` | Estatísticas do herói e os itens do inventário final, com a taxa de vitória e o tempo médio de compra. Filtros: `source`, `minMatches` e `minItemCost` |
 | `GET` | `/.well-known/jwks.json` | Chave pública para validar os tokens (JWKS) |
 | `GET` | `/health` | Health check |

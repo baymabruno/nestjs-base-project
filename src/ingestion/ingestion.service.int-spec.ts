@@ -280,7 +280,86 @@ describe('IngestionService', () => {
     expect(await prisma.hero.count()).toBe(2);
   });
 
+  describe('collectPublicMatchesSinceLast', () => {
+    // pages of 2 matches, newest first: 10, 9 | 8, 7 | 6, 5 ...
+    const pages = (
+      ids: number[],
+      startOf: (id: number) => number = () => NOW,
+    ) =>
+      vi.fn(async ({ lessThanMatchId }: { lessThanMatchId?: number }) =>
+        ids
+          .filter((id) => lessThanMatchId === undefined || id < lessThanMatchId)
+          .slice(0, 2)
+          .map((id) => publicMatch({ match_id: id, start_time: startOf(id) })),
+      );
+
+    it('goes back until the newest stored match', async () => {
+      // matches 6 and 5 were stored by the previous run
+      const { service: previous } = createService({
+        getPublicMatches: async () => [
+          publicMatch({ match_id: 6 }),
+          publicMatch({ match_id: 5 }),
+        ],
+      });
+      await previous.collectPublicMatches(now);
+      const getPublicMatches = pages([10, 9, 8, 7, 6, 5]);
+      const { service } = createService({ getPublicMatches });
+
+      expect(await service.collectPublicMatchesSinceLast(now)).toBe(4);
+      // 10-9, 8-7 and 6-5, where it finds the stored ones
+      expect(getPublicMatches).toHaveBeenCalledTimes(3);
+    });
+
+    it('stops at the start of the window and at the page limit', async () => {
+      const old = pages([10, 9, 8, 7], (id) =>
+        id < 9 ? NOW - 25 * 3600 : NOW,
+      );
+      const { service } = createService({ getPublicMatches: old });
+      expect(await service.collectPublicMatchesSinceLast(now)).toBe(2);
+      expect(old).toHaveBeenCalledTimes(2);
+
+      const many = pages([20, 19, 18, 17, 16, 15]);
+      const { service: limited } = createService({ getPublicMatches: many });
+      expect(await limited.collectPublicMatchesSinceLast(now, 2)).toBe(4);
+      expect(many).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('stops fetching details at the deadline', async () => {
+    const getMatch = vi.fn(async (id: number) => matchDetails(id));
+    const { service } = createService({
+      getProMatches: async () => [
+        proMatch({ match_id: 1 }),
+        proMatch({ match_id: 2 }),
+      ],
+      getMatch,
+    });
+    await service.collectProMatches(now);
+
+    expect(
+      await service.fetchDetails(now, { minutes: 15, deadline: Date.now() }),
+    ).toBe(0);
+    expect(getMatch).not.toHaveBeenCalled();
+  });
+
   describe('detailsBudget', () => {
+    it('uses the share of the minutes until the next run', () => {
+      const { service } = createService({
+        remainingDailyRequests: 1200,
+      } as Partial<OpenDotaClient>);
+      // 1100 available over 720 minutes: about 1.5 per minute
+      expect(service.detailsBudget(new Date('2026-10-11T12:00:00Z'), 15)).toBe(
+        23,
+      );
+      // never above DETAILS_PER_MINUTE per minute
+      const { service: full } = createService({
+        remainingDailyRequests: 2000,
+      } as Partial<OpenDotaClient>);
+      expect(full.detailsBudget(new Date('2026-10-11T23:59:30Z'), 15)).toBe(
+        450,
+      );
+    });
+
     const budget = (remaining: number | null, iso: string) =>
       createService({
         remainingDailyRequests: remaining,

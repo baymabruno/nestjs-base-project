@@ -18,6 +18,9 @@ import { TalentStatsService } from '../stratz/talent-stats.service.js';
 const RANKED_LOBBY = 7;
 const ALL_PICK_RANKED = 22;
 export const HOUR_MS = 60 * 60 * 1000;
+// pages of public matches read by a run of the route (about 2 minutes of
+// games each): enough for runs up to about 40 minutes apart
+const MAX_PUBLIC_PAGES = 20;
 
 /** Ranked All Pick public match of the minimum rank, with 5 heroes per team */
 export const isWantedPublicMatch = (match: PublicMatch, minRankTier: number) =>
@@ -93,13 +96,65 @@ export class IngestionService {
   }
 
   /**
+   * Stores the new high rank public matches since the newest one stored,
+   * going back page by page (each page has about 2 minutes of games), for
+   * runs minutes apart (POST /api/v1/ingestion/run). Stops at the newest
+   * stored match, at the start of the window or after maxPages pages.
+   * Returns how many were new.
+   */
+  async collectPublicMatchesSinceLast(
+    now = new Date(),
+    maxPages = MAX_PUBLIC_PAGES,
+  ): Promise<number> {
+    await this.ensureGameData();
+    const newest = await this.matches.newestMatchId(MatchSource.PUBLIC);
+    const since = this.publicWindowStart(now).getTime();
+    let lessThan: number | undefined;
+    let added = 0;
+
+    for (let page = 0; page < maxPages; page++) {
+      const matches = await this.openDota.getPublicMatches({
+        minRank: this.minRankTier,
+        lessThanMatchId: lessThan,
+      });
+      if (matches.length === 0) break;
+      added += await this.matches.addPublicMatches(
+        matches.filter(
+          (match) =>
+            isWantedPublicMatch(match, this.minRankTier) &&
+            match.start_time * 1000 >= since,
+        ),
+      );
+
+      const oldest = matches.reduce((a, b) =>
+        a.match_id < b.match_id ? a : b,
+      );
+      const reachedStored = newest !== null && oldest.match_id <= newest;
+      if (reachedStored || oldest.start_time * 1000 < since) break;
+      lessThan = oldest.match_id;
+    }
+    return added;
+  }
+
+  /**
    * Fetches the details of the pending matches; returns how many were saved.
    * Pro and public matches share the requests in halves, and a side with
    * fewer pending matches leaves the rest to the other, so a long pro
    * backfill does not stop the public matches (nor the other way around).
    */
-  async fetchDetails(now = new Date()): Promise<number> {
-    const budget = this.detailsBudget(now);
+  async fetchDetails(
+    now = new Date(),
+    {
+      minutes = 1,
+      deadline,
+    }: {
+      /** minutes of quota to use: the time until the next run */
+      minutes?: number;
+      /** stops when this time (ms) is reached */
+      deadline?: number;
+    } = {},
+  ): Promise<number> {
+    const budget = this.detailsBudget(now, minutes);
     if (budget === 0) return 0;
 
     await this.ensureGameData();
@@ -116,6 +171,7 @@ export class IngestionService {
 
     let saved = 0;
     for (const match of pending) {
+      if (deadline !== undefined && Date.now() >= deadline) break;
       try {
         await this.matches.saveDetails(
           match,
@@ -189,9 +245,10 @@ export class IngestionService {
   /**
    * Details that can be requested now: the requests left today (minus the
    * reserve for the match lists) spread over the minutes until the quota
-   * resets (midnight UTC), up to DETAILS_PER_MINUTE.
+   * resets (midnight UTC), up to DETAILS_PER_MINUTE; for a run of the route,
+   * the share of the given minutes (the time until the next run).
    */
-  detailsBudget(now: Date): number {
+  detailsBudget(now: Date, minutes = 1): number {
     const remaining = this.openDota.remainingDailyRequests;
     // unknown until the first response
     if (remaining === null) return 1;
@@ -205,7 +262,10 @@ export class IngestionService {
       1,
       Math.ceil((midnight.getTime() - now.getTime()) / 60000),
     );
-    return Math.min(this.detailsPerMinute, Math.ceil(available / minutesLeft));
+    return Math.min(
+      this.detailsPerMinute * minutes,
+      Math.ceil((available / minutesLeft) * minutes),
+    );
   }
 
   private async ensureGameData() {

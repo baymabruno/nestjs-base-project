@@ -209,6 +209,16 @@ export class MatchesService {
     });
   }
 
+  /** Id of the newest stored match of a source (null: none) */
+  async newestMatchId(source: MatchSource): Promise<number | null> {
+    const newest = await this.prisma.match.findFirst({
+      where: { source },
+      orderBy: { id: 'desc' },
+      select: { id: true },
+    });
+    return newest ? Number(newest.id) : null;
+  }
+
   /** Deletes the matches (and their players) that started before the date */
   async deleteStartedBefore({
     publicBefore,

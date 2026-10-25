@@ -97,6 +97,16 @@ const commonEnv = {
   DETAILS_PER_MINUTE: z.coerce.number().int().positive().default(30),
   // daily OpenDota requests kept for the match lists
   OPENDOTA_DAILY_RESERVE: z.coerce.number().int().nonnegative().default(150),
+  // secret of POST /api/v1/ingestion/run, the collection run by a scheduler
+  // instead of the worker; empty: the route is disabled
+  INGESTION_TOKEN: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined)
+    .pipe(z.string().min(32, 'must have at least 32 characters').optional()),
+  // longest time a run of the route spends (it stops fetching match details
+  // then); keep it under the request timeout of the scheduler and the host
+  INGESTION_MAX_SECONDS: z.coerce.number().int().min(30).max(3600).default(240),
   THROTTLE_TTL: z.coerce.number().int().positive().default(60000),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
   // observability (@nestjs/observe): enabled only when key and secret are set

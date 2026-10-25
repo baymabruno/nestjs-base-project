@@ -78,6 +78,15 @@ describe('envSchema', () => {
     expect(result.success).toBe(false);
   });
 
+  it('accepts an empty INGESTION_TOKEN and rejects a short one', () => {
+    expect(
+      envSchema.parse({ ...base, INGESTION_TOKEN: '' }).INGESTION_TOKEN,
+    ).toBeUndefined();
+    expect(() =>
+      envSchema.parse({ ...base, INGESTION_TOKEN: 'short' }),
+    ).toThrow(/32 characters/);
+  });
+
   it('does not require the JWT keys in the worker', () => {
     const { JWT_PRIVATE_KEY, JWT_PUBLIC_KEY, ...worker } = base;
 

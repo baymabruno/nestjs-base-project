@@ -10,6 +10,7 @@ import { AuthModule } from './authorization/authorization.module.js';
 import { Env, envSchema } from './config/env.validation.js';
 import { AllExceptionsFilter } from './filters/all-exceptions.filter.js';
 import { HealthModule } from './health/health.module.js';
+import { IngestionRunModule } from './ingestion/ingestion-run.module.js';
 import { ObserveModule, isObserveEnabled } from './observe.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { StatsModule } from './stats/stats.module.js';
@@ -47,6 +48,7 @@ import { UsersModule } from './users/users.module.js';
     UsersModule,
     HealthModule,
     StatsModule,
+    IngestionRunModule,
   ],
   controllers: [AppController],
   providers: [

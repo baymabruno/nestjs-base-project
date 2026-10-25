@@ -88,6 +88,13 @@ Sem chave de API, o OpenDota permite 60 requisições por minuto e 3.000 por dia
 | `OPENDOTA_REQUEST_INTERVAL_MS` | `1100` | Intervalo mínimo entre duas requisições do mesmo processo, em milissegundos; `1100` fica um pouco abaixo de 60 por minuto. Além disso, o cliente espera um minuto quando a API informa 10 requisições ou menos restantes no minuto, ou recusa uma requisição (429) |
 | `OPENDOTA_DAILY_RESERVE` | `150` | Requisições do dia guardadas para as listas de partidas. A busca de detalhes para quando as requisições restantes chegam a esse valor, e o backfill usa no máximo metade do que sobra acima dele |
 
+## Coleta pela API (sem o worker)
+
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `INGESTION_TOKEN` | vazio | Segredo da rota `POST /api/v1/ingestion/run`, que faz uma rodada da coleta para um agendador externo (veja "Coleta pela API" em [Coleta e estatísticas](../README.md#coleta-e-estatísticas) no README). Com pelo menos 32 caracteres, por exemplo `openssl rand -hex 32`. Vazio, a rota fica desligada e responde 404. É um segredo: fica só no `.env` e no agendador |
+| `INGESTION_MAX_SECONDS` | `240` | Tempo máximo de cada rodada, de `30` a `3600` segundos: ao atingi-lo, a busca de detalhes para e a rodada termina com o recálculo das estatísticas. Mantenha abaixo do tempo limite da requisição no agendador e na hospedagem |
+
 ## API do STRATZ
 
 Fonte dos heróis por função (posições 1 a 5) da página de meta. Veja [Coleta e estatísticas](../README.md#coleta-e-estatísticas) no README.

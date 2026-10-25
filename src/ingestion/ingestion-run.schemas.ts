@@ -1,0 +1,45 @@
+import { z } from 'zod';
+
+export const ingestionRunQuerySchema = z
+  .strictObject({
+    minutes: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(60)
+      .default(15)
+      .describe(
+        'Minutes until the next run: the share of the daily OpenDota quota used for match details',
+      ),
+  })
+  .meta({ id: 'IngestionRunQuery' });
+
+const count = z.number().nullable().describe('Null when the step failed');
+
+export const ingestionRunSchema = z
+  .object({
+    ok: z.boolean().describe('False when a step failed (see errors)'),
+    startedAt: z.iso.datetime(),
+    durationMs: z.number(),
+    gameData: z
+      .boolean()
+      .describe('Heroes, items and patches synced (once a day)'),
+    deleted: count.describe('Expired matches deleted'),
+    proMatches: count.describe('New pro matches'),
+    publicMatches: count.describe('New public matches'),
+    stratz: z
+      .object({ positions: z.number(), talents: z.number(), items: z.number() })
+      .nullable()
+      .describe(
+        'STRATZ rows stored (every STRATZ_INTERVAL_HOURS); null: not due',
+      ),
+    details: count.describe('Match details saved'),
+    stats: z.boolean().describe('Statistics recalculated'),
+    errors: z
+      .record(z.string(), z.string())
+      .describe('Message of each failed step'),
+  })
+  .meta({ id: 'IngestionRun' });
+
+export type IngestionRunQuery = z.infer<typeof ingestionRunQuerySchema>;
+export type IngestionRun = z.infer<typeof ingestionRunSchema>;

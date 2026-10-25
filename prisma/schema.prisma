@@ -306,3 +306,16 @@ model HeroRoleStartingItem {
   @@id([heroId, position, itemId])
   @@map("hero_role_starting_items")
 }
+
+// ---- jobs run by the API (POST /api/v1/ingestion/run) ----
+
+// one row per job: the lock of a run and when it last succeeded
+model JobState {
+  // "ingestion" (the lock), "game-data" and "stratz" (the last sync)
+  name        String    @id
+  // a run holds the lock until this time; it expires if the run crashes
+  lockedUntil DateTime? @map("locked_until") @db.Timestamptz
+  lastRunAt   DateTime? @map("last_run_at") @db.Timestamptz
+
+  @@map("job_states")
+}
