@@ -5,23 +5,18 @@ import type {
   SkillBuild,
   TalentOption,
 } from "@/lib/api";
-import { fill, rich, type Dictionary } from "@/i18n/dictionaries";
-import { abilityImage, type Format } from "@/lib/format";
-
-type Texts = Dictionary["abilities"];
+import { abilityImage, integer, percent } from "@/lib/format";
 
 function AbilityIcon({
-  t,
   ability,
   level,
 }: {
-  t: Texts;
   ability: Ability | null;
   level: number;
 }) {
-  const name = ability?.displayName ?? ability?.name ?? t.unknown;
+  const name = ability?.displayName ?? ability?.name ?? "Desconhecida";
   return (
-    <figure className="ability" title={fill(t.level, { level, name })}>
+    <figure className="ability" title={`Nível ${level}: ${name}`}>
       {ability && !ability.isTalent ? (
         <Image
           src={abilityImage(ability.name)}
@@ -40,32 +35,17 @@ function AbilityIcon({
   );
 }
 
-function Build({
-  t,
-  format: { integer, percent },
-  build,
-}: {
-  t: Texts;
-  format: Format;
-  build: SkillBuild;
-}) {
+function Build({ build }: { build: SkillBuild }) {
   return (
     <div className="build">
       <div className="build-stats">
-        {fill(t.buildStats, {
-          matches: integer(build.matches),
-          winRate: percent(build.winRate),
-          pickRate: percent(build.pickRate),
-        })}
+        {integer(build.matches)} partidas ·{" "}
+        <strong>{percent(build.winRate)}</strong> win rate ·{" "}
+        {percent(build.pickRate)} das partidas
       </div>
       <div className="build-abilities">
         {build.abilities.map((ability, index) => (
-          <AbilityIcon
-            key={index}
-            t={t}
-            ability={ability}
-            level={index + 1}
-          />
+          <AbilityIcon key={index} ability={ability} level={index + 1} />
         ))}
       </div>
     </div>
@@ -73,14 +53,10 @@ function Build({
 }
 
 function TalentCell({
-  t,
-  percent,
   option,
   tag,
   chosen,
 }: {
-  t: Texts;
-  percent: Format["percent"];
   option?: TalentOption;
   tag?: string;
   chosen: boolean;
@@ -90,49 +66,39 @@ function TalentCell({
     <div className={`talent${chosen ? " talent-chosen" : ""}`}>
       <div className="talent-name">{option.displayName ?? option.name}</div>
       <div className="talent-stats">
-        {rich(t.talentStats, {
-          pickRate: percent(option.pickRate),
-          winRate: (
-            <span
-              className={
-                option.winRate !== null && option.winRate >= 0.5 ? "good" : ""
-              }
-            >
-              {percent(option.winRate)}
-            </span>
-          ),
-        })}
+        Escolha {percent(option.pickRate)} · Win{" "}
+        <span
+          className={
+            option.winRate !== null && option.winRate >= 0.5 ? "good" : ""
+          }
+        >
+          {percent(option.winRate)}
+        </span>
       </div>
       {tag && <div className="talent-tag">{tag}</div>}
     </div>
   );
 }
 
-type Tag = "main" | "mostPicked" | "bestWinRate";
-
 /** Tags of the two options: one may be both the most picked and the best */
-function tagsOf([left, right]: TalentOption[]): [Tag?, Tag?] {
+function tagsOf([left, right]: TalentOption[]): [string?, string?] {
   if (!left || !right || left.matches + right.matches === 0) return [];
   const picked = left.matches >= right.matches ? 0 : 1;
   const rates = [left.winRate ?? 0, right.winRate ?? 0];
   const best = rates[0] >= rates[1] ? 0 : 1;
-  const tags: [Tag?, Tag?] = [];
-  if (picked === best) tags[picked] = "main";
+  const tags: [string?, string?] = [];
+  if (picked === best) tags[picked] = "Escolha principal";
   else {
-    tags[picked] = "mostPicked";
-    tags[best] = "bestWinRate";
+    tags[picked] = "Mais escolhido";
+    tags[best] = "Maior win rate";
   }
   return tags;
 }
 
 export function AbilitiesSection({
-  t,
-  format,
   data,
   roleName,
 }: {
-  t: Texts;
-  format: Format;
   data: HeroAbilities;
   /** the talents are of this role (empty: every role) */
   roleName?: string;
@@ -142,49 +108,53 @@ export function AbilitiesSection({
   const [build] = skillBuild.builds;
   return (
     <div className="card">
-      <h2>{t.title}</h2>
+      <h2>Habilidades e talentos</h2>
       <p className="hint">
-        {fill(t.hint, { matches: format.integer(skillBuild.matches) })}
+        A sequência mais usada nos 10 primeiros níveis, entre as{" "}
+        {integer(skillBuild.matches)} partidas com a ordem de habilidades
+        conhecida, de todas as funções e ranks. Só as partidas processadas pelo
+        OpenDota têm essa ordem, e quase todas são profissionais (do patch
+        inteiro): a sequência inclui essas partidas para ter amostra. Passe o
+        mouse sobre cada nível para ver a habilidade.
       </p>
       {build ? (
-        <Build t={t} format={format} build={build} />
+        <Build build={build} />
       ) : (
-        <p className="muted">{t.noBuild}</p>
+        <p className="muted">
+          Ainda não há partidas com a ordem de habilidades deste herói.
+        </p>
       )}
 
-      <h2>{t.talentTree}</h2>
+      <h2>Árvore de talentos</h2>
       {!talents.available ? (
-        <p className="muted">{t.noTalents}</p>
+        <p className="muted">
+          Os dados de talentos ainda não estão disponíveis.
+        </p>
       ) : (
         <>
           <p className="hint">
-            {roleName
-              ? fill(t.roleTalentsHint, { role: roleName })
-              : t.talentsHint}
+            Talentos escolhidos em partidas ranqueadas Divine e Immortal da
+            última semana{roleName ? ` jogando de ${roleName}` : ""}, com dados
+            do STRATZ. A escolha é a parcela de cada lado no nível.
           </p>
           <div className="talent-tree">
             {talents.tiers.map((tier) => {
               const [left, right] = tier.options;
               const tags = tagsOf(tier.options);
-              const label = { main: t.mainPick, mostPicked: t.mostPicked, bestWinRate: t.bestWinRate };
               return (
                 <div key={tier.level} className="talent-row">
                   <TalentCell
-                    t={t}
-                    percent={format.percent}
                     option={left}
-                    tag={tags[0] && label[tags[0]]}
-                    chosen={tags[0] === "main"}
+                    tag={tags[0]}
+                    chosen={tags[0] === "Escolha principal"}
                   />
                   <div className="talent-level">
                     <span>{tier.level}</span>
                   </div>
                   <TalentCell
-                    t={t}
-                    percent={format.percent}
                     option={right}
-                    tag={tags[1] && label[tags[1]]}
-                    chosen={tags[1] === "main"}
+                    tag={tags[1]}
+                    chosen={tags[1] === "Escolha principal"}
                   />
                 </div>
               );

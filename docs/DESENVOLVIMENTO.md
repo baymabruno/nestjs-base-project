@@ -333,27 +333,6 @@ docker-compose --file docker-compose.dev.yml up -d --build -V web
 
 O modo de desenvolvimento do Next.js só entrega o próprio JavaScript a `localhost` e aos endereços liberados em `allowedDevOrigins`, no `web/next.config.ts`: os de rede local (`10.*`, `172.16` a `172.31`, `192.168.*` e nomes `.local`), para abrir o site pelo telefone. Por outro endereço, a página carrega sem o JavaScript, e a ordenação, a busca e a paginação da tabela não respondem; nesse caso, acrescente o endereço à lista e reinicie o site (`docker restart dota-metrics-web`). A imagem de produção não tem essa restrição.
 
-### Traduções
-
-O site tem português, inglês e espanhol (`web/src/i18n`). O português é a fonte: todo texto novo ou alterado vai em `web/src/i18n/dictionaries/pt.json`, e o `en.json` e o `es.json` são gerados pela Google Cloud Translation API, com o modelo Translation LLM, que traduz a frase inteira com o contexto. Depois de alterar o `pt.json`, rode, na máquina (Node 22.18 ou mais novo e o `gcloud` com login, `gcloud auth login`):
-
-```bash
-npm --prefix web run i18n:translate          # traduz só o que mudou
-npm --prefix web run i18n:translate -- --all # traduz tudo de novo
-npm --prefix web run i18n:check              # falha se faltar tradução
-```
-
-A API é cobrada no projeto `dota-metrics` (outro com `GOOGLE_CLOUD_PROJECT`), com a Cloud Translation API ativada (`gcloud services enable translate.googleapis.com`). O site todo tem cerca de 20 mil caracteres, então uma tradução completa custa centavos.
-
-Como o script cuida dos textos:
-
-- os placeholders (`{count}`) e os termos que ficam em inglês (win rate, pick rate, tier, Carry, Divine, STRATZ...) vão marcados para não serem traduzidos (`KEEP`, em `web/src/i18n/translation.ts`), e os termos do próprio site (nota, contestação) vão já traduzidos, sempre da mesma forma (`GLOSSARY`);
-- cada resposta é conferida: se a API perder um placeholder ou um termo marcado, ou deixar um parêntese aberto, o texto é pedido de novo; se continuar errado, a tradução anterior é mantida, o comando termina com erro e o texto fica pendente;
-- o `sources.json` guarda o português de que cada tradução veio, para traduzir de novo só o que mudou;
-- o `overrides.json` tem as traduções escritas à mão, que sempre valem e não passam pela API: rótulos curtos, que sozinhos a API traduz mal (por exemplo, "Função" virava "Function"), e textos que ela não conseguiu traduzir inteiros. Ao mudar em `pt.json` um texto que tem override, atualize o override também.
-
-Os testes do site (`npm test`) e o `docker/cloud-run-deploy.sh` falham se alguma tradução estiver desatualizada.
-
 Antes de alterar o site, leia o `web/AGENTS.md`: a versão 16 do Next.js mudou APIs e convenções, e a documentação da versão instalada fica em `web/node_modules/next/dist/docs/`.
 
 ## Carga de partidas passadas
