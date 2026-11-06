@@ -46,6 +46,3 @@ storage/db-*
 
 # TypeScript
 *.tsbuildinfo
-
-# Firebase CLI cache of the last deploy
-.firebase/
