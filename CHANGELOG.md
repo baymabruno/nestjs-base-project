@@ -6,11 +6,11 @@ As mudanças de cada versão do Dota Metrics. O formato segue o [Keep a Changelo
 
 ### Adicionado
 
-- O site em português, inglês e espanhol, com o idioma no endereço (`/pt/meta`, `/en/meta`, `/es/meta`) e uma bandeira no menu para trocar de idioma na mesma página, mantendo os filtros. A primeira visita abre no idioma do navegador (inglês, se não for um dos três), e o idioma escolhido fica guardado no cookie `__session`; os endereços antigos (`/meta`, `/heroes/...`) redirecionam. Números e datas seguem o idioma, e as páginas indicam as versões nos outros idiomas (`hreflang`). As traduções de inglês e espanhol vêm da Google Cloud Translation API (modelo Translation LLM) pelo `npm run i18n:translate`, que traduz só os textos novos ou alterados, mantém os termos do jogo em inglês e confere cada resposta; os testes e o deploy falham com tradução desatualizada.
 - Contestação (escolhido ou banido) na página de meta, como prioridade no draft, e a nota passa a usar a contestação no lugar da pick rate, como a nota do Dota2ProTracker. Os banimentos vêm do draft dos detalhes de cada partida (`picks_bans`), guardados em `matches.bans`, com as tabelas `hero_ban_stats` e `ban_sample_stats`.
 
 ### Alterado
 
+- A produção fica só no Google Cloud: sai o Firebase Hosting (`firebase.json` e `.firebaserc`), e o site passa a ser aberto direto pelo endereço do Cloud Run. Sai também o `docker/cloud-run-deploy.sh`: o guia `docs/CLOUD-RUN.md`, mais curto, traz os comandos do `gcloud` para cada passo, e os segredos passam a ter o nome da variável (por exemplo, `DATABASE_URL`). A chave pública do JWT e o certificado do banco, que não são secretos, saem do Secret Manager e viram variáveis comuns: ficam 5 segredos, dentro da cota grátis.
 - Os heróis por função mostram sempre todos os heróis, sem o mínimo de 100 partidas na função; a nota e a posição na faixa de funções da página do herói passam a comparar todos os heróis da função.
 - A nota vai de 0 a 99: o melhor herói, que teria 100, aparece como 99, e a nota sempre tem 2 dígitos, sem quebrar o layout.
 - Na tabela de heróis, a nota e o tier ficam numa tag colada antes da foto do herói, com a altura da imagem, a cor do tier e a mesma largura para todas as notas, no lugar da coluna Nota.
