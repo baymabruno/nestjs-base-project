@@ -140,8 +140,8 @@ const commonEnv = {
   // then); keep it under the request timeout of the scheduler and the host
   INGESTION_MAX_SECONDS: z.coerce.number().int().min(30).max(3600).default(240),
   // Cloud Run job that runs the collection started by the route, e.g.
-  // projects/<project>/locations/<region>/jobs/dota-metrics-ingest (set by
-  // docker/cloud-run-deploy.sh); empty: the API runs it in its own process
+  // projects/<project>/locations/<region>/jobs/dota-metrics-ingest (see
+  // docs/CLOUD-RUN.md); empty: the API runs it in its own process
   INGESTION_JOB: z
     .string()
     .optional()

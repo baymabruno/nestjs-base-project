@@ -1,4 +1,4 @@
-# Files left out of the upload to Cloud Build (docker/cloud-run-deploy.sh):
+# Files left out of the upload to Cloud Build (gcloud builds submit):
 # never the environment files, which hold the production secrets
 .env
 .env.*

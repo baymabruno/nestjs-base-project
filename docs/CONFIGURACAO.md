@@ -94,7 +94,7 @@ Sem chave de API, o OpenDota permite 60 requisições por minuto e 3.000 por dia
 |---|---|---|
 | `INGESTION_TOKEN` | vazio | Segredo das rotas `GET /api/v1/ingestion/run` e `/status`, que iniciam uma rodada da coleta para um agendador externo e mostram a última (veja "Coleta pela API" em [Coleta e estatísticas](../README.md#coleta-e-estatísticas) no README). Com pelo menos 32 caracteres, por exemplo `openssl rand -hex 32`. Vazio, a rota fica desligada e responde 404. É um segredo: fica só no `.env` e no agendador |
 | `INGESTION_MAX_SECONDS` | `240` | Tempo máximo de cada rodada, de `30` a `3600` segundos: ao atingi-lo, a busca de detalhes para e a rodada termina com o recálculo das estatísticas. Mantenha abaixo do tempo limite da requisição no agendador e na hospedagem |
-| `INGESTION_JOB` | vazio | Job do Cloud Run que roda a rodada iniciada pela rota, no formato `projects/<projeto>/locations/<região>/jobs/<job>`. O `docker/cloud-run-deploy.sh` preenche na API. Vazio, a API roda a rodada no próprio processo, em segundo plano (Docker Compose) |
+| `INGESTION_JOB` | vazio | Job do Cloud Run que roda a rodada iniciada pela rota, no formato `projects/<projeto>/locations/<região>/jobs/<job>`. No Cloud Run, vai na API (veja [Produção no Google Cloud](CLOUD-RUN.md)). Vazio, a API roda a rodada no próprio processo, em segundo plano (Docker Compose) |
 | `WORKER_ENABLED` | `true` | Só em produção: `"false"` não sobe o processo do worker no PM2, e a coleta fica com a rota `GET /api/v1/ingestion/run`, chamada pelo agendador. Use um ou outro, não os dois |
 
 ## API do STRATZ

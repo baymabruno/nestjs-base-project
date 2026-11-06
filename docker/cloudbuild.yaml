@@ -1,6 +1,6 @@
 # Builds the API and website images in Google Cloud Build (amd64, the
-# architecture of Cloud Run) and pushes them to Artifact Registry. Used by
-# docker/cloud-run-deploy.sh, which sets the substitutions.
+# architecture of Cloud Run) and pushes them to Artifact Registry. The
+# substitutions are in docs/CLOUD-RUN.md.
 steps:
   - id: api
     name: gcr.io/cloud-builders/docker
