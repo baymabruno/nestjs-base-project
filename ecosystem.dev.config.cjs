@@ -1,6 +1,8 @@
 const { join } = require('path');
 
 const logFile = join(__dirname, 'logs', 'api.log');
+// WORKER_ENABLED="false" runs only the API (docker-compose.dev.yml passes it)
+const workerEnabled = process.env.WORKER_ENABLED !== 'false';
 
 module.exports = {
   apps: [
@@ -17,7 +19,7 @@ module.exports = {
     },
     // runs the build of the app above (dist), restarting when it changes; it
     // fails while the first build is not ready and PM2 starts it again
-    {
+    workerEnabled && {
       name: 'worker',
       script: 'dist/worker.js',
       cwd: __dirname,
@@ -30,5 +32,5 @@ module.exports = {
         TZ: 'America/Sao_Paulo',
       },
     },
-  ],
+  ].filter(Boolean),
 };

@@ -8,6 +8,9 @@ services:
     build:
       context: ./
       dockerfile: ./docker/DockerfileDev
+    environment:
+      # "false" leaves the worker off (e.g. pointing at the production database)
+      WORKER_ENABLED: ${WORKER_ENABLED:-true}
     volumes:
       - ./:/var/www/html/
       - /var/www/html/node_modules
