@@ -1,6 +1,7 @@
 import {
   Injectable,
   Logger,
+  NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -23,18 +24,22 @@ const START_LOCK_MS = 2 * 60 * 1000;
  * CPU stops after the response, it starts the Cloud Run job INGESTION_JOB,
  * which runs the collection of the game (INGESTION_GAME) in its own container
  * (src/ingest.ts); elsewhere (docker compose), it runs it in the background
- * of this process.
+ * of this process. With INGESTION_RUN_ENABLED false it starts nothing (404).
  */
 @Injectable()
 export class IngestionTriggerService {
   private readonly logger = new Logger(IngestionTriggerService.name);
   private readonly job?: string;
+  private readonly enabled: boolean;
 
   constructor(
     private readonly jobs: JobStateService,
     config: ConfigService<Env, true>,
   ) {
     this.job = config.get('INGESTION_JOB', { infer: true });
+    // on unless set to false
+    this.enabled =
+      config.get('INGESTION_RUN_ENABLED', { infer: true }) !== false;
   }
 
   async start(
@@ -42,6 +47,12 @@ export class IngestionTriggerService {
     { minutes }: IngestionRunQuery,
     now = new Date(),
   ): Promise<IngestionStart> {
+    // the collection runs elsewhere: a call here by mistake starts nothing
+    if (!this.enabled) {
+      throw new NotFoundException(
+        'The collection does not run in this deployment (INGESTION_RUN_ENABLED=false)',
+      );
+    }
     // a run in progress (or just started): the scheduler is answered, and
     // nothing starts; the run itself checks the lock too
     const running =

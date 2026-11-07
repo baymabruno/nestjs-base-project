@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   createTestPrisma,
@@ -131,6 +131,26 @@ describe('IngestionTriggerService', () => {
       status: 'started',
     });
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts nothing where the collection is disabled', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const trigger = new IngestionTriggerService(
+      jobs,
+      new ConfigService({
+        INGESTION_JOB: JOB,
+        INGESTION_RUN_ENABLED: false,
+      }) as ConfigService<Env, true>,
+    );
+
+    await expect(trigger.start(runner, { minutes: 15 })).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(run).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    // no lock taken: the collection elsewhere is not blocked
+    expect(await prisma.jobState.count()).toBe(0);
   });
 
   it('reports a job that did not start', async () => {

@@ -23,6 +23,17 @@ describe('envSchema', () => {
     expect(env.JWT_PRIVATE_KEY).toContain('-----BEGIN PRIVATE KEY-----');
   });
 
+  it('starts the collection by the routes unless turned off', () => {
+    expect(envSchema.parse(base).INGESTION_RUN_ENABLED).toBe(true);
+    expect(
+      envSchema.parse({ ...base, INGESTION_RUN_ENABLED: 'false' })
+        .INGESTION_RUN_ENABLED,
+    ).toBe(false);
+    expect(() =>
+      envSchema.parse({ ...base, INGESTION_RUN_ENABLED: 'no' }),
+    ).toThrow();
+  });
+
   it('parses the CORS origin list', () => {
     const env = envSchema.parse({
       ...base,

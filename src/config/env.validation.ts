@@ -193,6 +193,14 @@ const commonEnv = {
   // longest time a run of the route spends (it stops fetching match details
   // then); keep it under the request timeout of the scheduler and the host
   INGESTION_MAX_SECONDS: z.coerce.number().int().min(30).max(3600).default(240),
+  // "false": the routes that start a collection (GET /api/v1/<game>/
+  // ingestion/run) answer 404 and start nothing, so a call by mistake never
+  // runs one here (e.g. the API on Cloud Run, while the collection runs on
+  // another server). The other ingestion routes keep working
+  INGESTION_RUN_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
   // Cloud Run job that runs the collection started by the route, e.g.
   // projects/<project>/locations/<region>/jobs/dota-metrics-ingest (see
   // docs/CLOUD-RUN.md); empty: the API runs it in its own process

@@ -1,6 +1,9 @@
+import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
+import { Env } from '../src/config/env.validation.js';
 import { IngestionTriggerService } from '../src/ingestion/ingestion-trigger.service.js';
+import { JobStateService } from '../src/ingestion/job-state.service.js';
 import { SiteCacheService } from '../src/ingestion/site-cache.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './support/app.js';
@@ -179,6 +182,66 @@ describe('Ingestion (e2e)', () => {
         expect.objectContaining({ game: 'dota2' }),
         { minutes: 30 },
       );
+    });
+  });
+
+  // the API on Cloud Run: the collection runs on another server
+  describe('with the collection turned off (INGESTION_RUN_ENABLED=false)', () => {
+    let app: NestExpressApplication;
+    let prisma: PrismaService;
+
+    beforeAll(async () => {
+      // the settings are read once per process: the trigger gets its own
+      app = await createTestApp((builder) =>
+        builder.overrideProvider(IngestionTriggerService).useFactory({
+          factory: (jobs: JobStateService) =>
+            new IngestionTriggerService(
+              jobs,
+              new ConfigService({
+                INGESTION_RUN_ENABLED: false,
+              }) as ConfigService<Env, true>,
+            ),
+          inject: [JobStateService],
+        }),
+      );
+      prisma = app.get(PrismaService);
+      await resetDatabase(prisma);
+    });
+
+    afterAll(async () => {
+      await app.close();
+    });
+
+    it.each([RUN, '/api/v1/battlefield-6/ingestion/run'])(
+      '%s answers 404 and starts nothing',
+      async (route) => {
+        await request(app.getHttpServer())
+          .get(route)
+          .set('Authorization', `Bearer ${TOKEN}`)
+          .expect(404);
+
+        // no lock: the collection on the other server is not blocked
+        expect(await prisma.jobState.count()).toBe(0);
+      },
+    );
+
+    it('keeps the cache clearing, the status and the seed list working', async () => {
+      // the website is not called in the tests (SITE_URL is empty)
+      await request(app.getHttpServer())
+        .get(CLEAR_CACHE)
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .expect(404)
+        .expect((res) => expect(res.body.message).toBe('SITE_URL is not set'));
+      await request(app.getHttpServer())
+        .get(STATUS)
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .expect(200);
+      await request(app.getHttpServer())
+        .post('/api/v1/battlefield-6/ingestion/players')
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .send({ ids: [{ id: '247598934' }] })
+        .expect(200)
+        .expect((res) => expect(res.body).toMatchObject({ players: 1 }));
     });
   });
 });
