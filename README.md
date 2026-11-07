@@ -5,11 +5,12 @@ Estatísticas do meta de Dota 2: win rate, pick rate, contestação e nota de ca
 - [Desenvolvimento](docs/DESENVOLVIMENTO.md): rodar na sua máquina
 - [Produção](docs/CLOUD-RUN.md): publicar no Google Cloud
 - [Configuração](docs/CONFIGURACAO.md): as variáveis do `.env`
+- [Ranking](docs/RANKING.md): como a nota e a ordem dos heróis são calculadas
 
 ## Como funciona
 
 1. A **coleta** busca partidas no [OpenDota](https://docs.opendota.com) (públicas de alto rank e profissionais) e dados por função no [STRATZ](https://stratz.com/api).
-2. As partidas ficam no **PostgreSQL**: as públicas das últimas 24 horas e as profissionais do patch atual.
+2. As partidas ficam no **PostgreSQL**: as públicas Immortal das últimas 24 horas (como os 7000+ MMR do Dota2ProTracker) e as profissionais do patch atual.
 3. As **estatísticas** são recalculadas a cada 15 minutos.
 4. A **API** (NestJS) entrega as estatísticas, e o **site** (Next.js, em `web/`) as mostra.
 
@@ -17,10 +18,10 @@ Em desenvolvimento, a coleta roda sozinha num processo próprio (o worker). Em p
 
 ## Site
 
-- **`/meta`**: os heróis do momento, com filtro de rank (Divine e Immortal), busca pelo nome e abas por função (Carry, Mid, Offlane, Support e Hard Support).
+- **`/meta`**: os heróis do momento, com busca pelo nome e abas por função (Carry, Mid, Offlane, Support e Hard Support).
 - **`/heroes/<nome>`** (por exemplo, `/heroes/pudge`): o herói em cada função, habilidades, talentos, itens e confrontos.
 
-A **nota** vai de 0 a 99: 70% vem da posição do herói na win rate ajustada e 30% da posição na contestação (escolhido ou banido). A win rate ajustada desconta as amostras pequenas, para um herói com poucas partidas não chegar ao topo por sorte. O **tier** vem da nota: S a partir de 80, A de 65, B de 50, C de 35 e D abaixo.
+A **nota** vai de 0 a 99 e segue a escala do Dota2ProTracker: ela combina a win rate e a contestação (escolhido ou banido) do herói. O **tier** vem da nota: S a partir de 80, A de 61, B de 50, C de 35 e D abaixo. O cálculo completo, com um exemplo, está em [Ranking](docs/RANKING.md).
 
 ## API
 

@@ -18,6 +18,7 @@ Depois de mudar o `.env`, rode `./setup.sh restart dev`. Se mudou uma porta, rod
 | `APP_ENVIRONMENT` | `production` em produção: logs em JSON e sem usuários de demonstração |
 | `THROTTLE_LIMIT` | Requisições por minuto de cada IP. Em produção, use `1000`, porque todas as páginas do site chegam à API pelo mesmo endereço |
 | `PUBLIC_WINDOW_HOURS` | Horas de partidas públicas nas estatísticas (padrão 24) |
+| `PUBLIC_MIN_RANK_TIER` | Rank médio mínimo das partidas públicas. O padrão, 75, guarda só as Immortal |
 
 As portas (`PORT`, `WEB_PORT`, `POSTGRES_PORT`, `METABASE_PORT`) só valem em desenvolvimento.
 
