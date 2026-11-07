@@ -37,6 +37,12 @@ export const isWantedPublicMatch = (match: PublicMatch, minRankTier: number) =>
  * Public matches count for PUBLIC_WINDOW_HOURS; pro matches, much fewer, for
  * the whole current patch.
  */
+/** [a1, a2, a3] and [b1] -> [a1, b1, a2, a3] */
+const alternate = <T>(first: T[], second: T[]): T[] =>
+  Array.from({ length: Math.max(first.length, second.length) }, (_, index) =>
+    [first[index], second[index]].filter((item) => item !== undefined),
+  ).flat();
+
 @Injectable()
 export class IngestionService {
   private readonly logger = new Logger(IngestionService.name);
@@ -170,7 +176,10 @@ export class IngestionService {
       budget - Math.min(publicMatches.length, Math.floor(budget / 2)),
       { source: MatchSource.PRO, since: this.proWindowStart(now) },
     );
-    const pending = [...pro, ...publicMatches.slice(0, budget - pro.length)];
+    // one of each in turn: when the time runs out (deadline), both sides got
+    // their share, and a long list of pro matches does not leave the public
+    // ones (the draft of the bans) without details
+    const pending = alternate(pro, publicMatches.slice(0, budget - pro.length));
 
     let saved = 0;
     for (const match of pending) {

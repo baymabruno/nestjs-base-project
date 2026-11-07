@@ -238,6 +238,37 @@ describe('IngestionService', () => {
     expect(requested.filter((id) => id > 10)).toHaveLength(2);
   });
 
+  it('alternates pro and public matches, so a deadline cuts both', async () => {
+    const requested: number[] = [];
+    // the time runs out after the second request
+    let deadline = Infinity;
+    const getMatch = vi.fn(async (id: number) => {
+      requested.push(id);
+      if (requested.length === 2) deadline = 0;
+      return matchDetails(id);
+    });
+    const { service } = createService({
+      remainingDailyRequests: 2000,
+      getProMatches: async () =>
+        [1, 2, 3, 4].map((id) => proMatch({ match_id: id })),
+      getPublicMatches: async () =>
+        [11, 12, 13, 14].map((id) => publicMatch({ match_id: id })),
+      getMatch,
+    } as Partial<OpenDotaClient>);
+    await service.collectProMatches(now);
+    await service.collectPublicMatches(now);
+    vi.spyOn(service, 'detailsBudget').mockReturnValue(4);
+    vi.spyOn(Date, 'now').mockImplementation(() =>
+      deadline === Infinity ? 0 : 1,
+    );
+
+    await service.fetchDetails(now, { deadline: 1 });
+
+    // one pro and one public, not the two pro ones first
+    expect(requested.filter((id) => id < 10)).toHaveLength(1);
+    expect(requested.filter((id) => id > 10)).toHaveLength(1);
+  });
+
   it('gives the unused pro half to the public matches', async () => {
     const getMatch = vi.fn(async (id: number) => matchDetails(id));
     const { service } = createService({
