@@ -32,6 +32,7 @@ As rotas ficam em `/api/v1`. As principais:
 | `GET /meta/roles?position=1` | Heróis de uma função (1 a 5) |
 | `GET /heroes/:id` | Um herói e os itens dele |
 | `GET /ingestion/run` | Inicia a coleta (exige o token, veja [Produção](docs/CLOUD-RUN.md#coleta)) |
+| `GET /ingestion/clear-cache` | Limpa o cache do site (exige o token) |
 | `GET /health` | Se a API e o banco estão no ar (fora de `/api/v1`) |
 
 A lista completa fica no Swagger: http://localhost:3000/doc, em desenvolvimento.

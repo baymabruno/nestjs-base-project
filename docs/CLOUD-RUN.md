@@ -48,6 +48,15 @@ Responde `200` quando a coleta começa e `202` quando a anterior ainda está rod
 
 No fim, a coleta limpa o cache do site, que passa a mostrar as estatísticas novas na próxima visita. Por isso o site roda numa instância só: o cache fica dentro dela.
 
+Depois de atualizar o banco de produção pela sua máquina (`./setup.sh backfill`), limpe o cache do site de produção:
+
+```bash
+curl -H "Authorization: Bearer $(grep '^INGESTION_TOKEN=' .env.production | cut -d= -f2- | tr -d '"')" \
+  https://dota-metrics-api-56065436086.us-east1.run.app/api/v1/ingestion/clear-cache
+```
+
+Responde `200` quando o site limpou o cache.
+
 ## Trocar um segredo
 
 Mude o valor no `.env.production`, rode o comando abaixo (aqui, para a `DATABASE_URL`) e publique de novo:

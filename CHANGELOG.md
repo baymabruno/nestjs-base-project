@@ -7,7 +7,7 @@ As mudanças de cada versão do Dota Metrics. O formato segue o [Keep a Changelo
 ### Adicionado
 
 - Contestação (escolhido ou banido) na página de meta, como prioridade no draft, e a nota passa a usar a contestação no lugar da pick rate, como a nota do Dota2ProTracker. Os banimentos vêm do draft dos detalhes de cada partida (`picks_bans`), guardados em `matches.bans`, com as tabelas `hero_ban_stats` e `ban_sample_stats`.
-- Ao fim de cada coleta (worker, rota, job do Cloud Run e `./setup.sh backfill`), depois de recalcular as estatísticas, a API limpa o cache do site (`POST <SITE_URL>/api/revalidate`, com o `INGESTION_TOKEN`), e a próxima visita já mostra os dados novos. No Cloud Run, o site não conseguia renovar o cache sozinho, porque a renovação em segundo plano é cortada depois da resposta. Nova variável `SITE_URL`; o site roda numa instância só, onde fica o cache.
+- Ao fim de cada coleta (worker, rota, job do Cloud Run e `./setup.sh backfill`), depois de recalcular as estatísticas, a API limpa o cache do site (`POST <SITE_URL>/api/revalidate`, com o `INGESTION_TOKEN`), e a próxima visita já mostra os dados novos. No Cloud Run, o site não conseguia renovar o cache sozinho, porque a renovação em segundo plano é cortada depois da resposta. Nova variável `SITE_URL`; o site roda numa instância só, onde fica o cache. A rota `GET /api/v1/ingestion/clear-cache`, com o mesmo token, limpa o cache do site sem rodar uma coleta, por exemplo depois de atualizar o banco de produção pela sua máquina.
 
 ### Alterado
 
