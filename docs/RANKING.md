@@ -81,28 +81,26 @@ Ao clicar no título de uma coluna, a tabela passa a ser ordenada por ela: o pri
 
 ## 6. As abas de função
 
-Em Carry, Mid, Offlane, Support e Hard Support, os números vêm do STRATZ e são só da função escolhida.
+Em Carry, Mid, Offlane, Support e Hard Support, os números vêm do STRATZ e são só da função escolhida. Só entram os heróis com **mais de 100 partidas** na função: os outros não aparecem nas tabelas e nos top heróis, e na página do herói a função fica sem nota.
 
 - **Contestação na função:** pick rate na função + taxa de banimento do herói × parcela das partidas dele nessa função. O banimento acontece antes de se saber a função, então ele é dividido pela frequência com que o herói joga em cada uma.
 - **Nota da função:** a mesma fórmula, depois esticada entre os heróis da função: o melhor fica com 99 e o pior com 0. O Dota2ProTracker faz o mesmo; na Carry dele, o primeiro aparece com 100.
 
-Por isso, a nota de uma função compara os heróis **dentro** dela, e não se compara com a nota da tabela de todos os heróis.
+Por isso, a nota de uma função compara os heróis **dentro** dela, e não se compara com a de outra função.
+
+A página de meta abre em Carry e sempre mostra uma função. A tabela de todos os heróis, com a nota sem esticar, só aparece se os dados por função do STRATZ estiverem indisponíveis.
 
 ## 7. Os top heróis
 
-| Aba | Cartões | Nota mostrada |
-|---|---|---|
-| Todas | O melhor herói de cada função, mais o próximo melhor de qualquer função (sem repetir herói) | A nota do herói na função do cartão |
-| Uma função | Os 6 melhores da função | A nota da função |
-
-Como a nota da função é esticada, o melhor herói de cada função aparece com 99 na aba "Todas".
+Os cartões mostram os 6 heróis de maior nota da função escolhida, com a win rate e a nota na função.
 
 ## 8. Quando os números mudam
 
-A coleta roda pela rota de coleta ou pelo `./setup.sh backfill` (veja [Produção](CLOUD-RUN.md#coleta)). A cada rodada, ela:
+Nada roda sozinho em produção: a coleta só acontece quando a sua cron chama a rota de coleta, ou quando você roda o `./setup.sh backfill` (veja [Produção](CLOUD-RUN.md#coleta)). A frequência é a da sua cron. A cada chamada, a coleta:
 
-1. apaga as partidas com mais de 24 horas;
-2. busca as partidas novas e os detalhes (com o draft);
-3. a cada 6 horas, atualiza os dados por função do STRATZ;
-4. recalcula as notas;
-5. limpa o cache do site, que passa a mostrar os números novos.
+1. atualiza heróis, itens e patches;
+2. apaga as partidas com mais de 24 horas;
+3. busca as partidas novas e os detalhes (com o draft);
+4. atualiza os dados por função e da fase de rotas do STRATZ;
+5. recalcula as notas;
+6. limpa o cache do site, que passa a mostrar os números novos.
