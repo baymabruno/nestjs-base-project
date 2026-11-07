@@ -43,6 +43,8 @@ As mudanças de cada versão do Dota Metrics. O formato segue o [Keep a Changelo
 
 ### Corrigido
 
+- A coleta do STRATZ por função busca só as partidas Immortal: antes, buscava também as Divine, que o site não usava, e a rota `GET /api/v1/meta/roles` sem o parâmetro `bracket` somava as duas. Os talentos, os itens e a fase de rotas continuam com Divine e Immortal juntos, porque o STRATZ só tem esses dados nesse grupo de rank (`DIVINE_IMMORTAL`); as etiquetas dessas seções passam a dizer isso.
+
 - Talentos novos no patch (por exemplo, os do Phantom Lancer): o STRATZ ainda não tem partidas nem o valor deles, e o outro lado do nível aparecia com 100% de escolha. Nesses níveis, a página deixa de mostrar a divisão das escolhas e o melhor lado, mantém a win rate do lado que tem dados e avisa embaixo da árvore; o nome aparece sem o valor ("Illusory Armaments Duration" no lugar de "+?s Illusory Armaments Duration"). Na rota `GET /api/v1/heroes/:heroId/abilities`, o `pickRate` desses níveis vem `null`.
 
 ## [0.1.0] - 2026-10-25
