@@ -358,16 +358,275 @@ model HeroRoleStartingItem {
   @@map("hero_role_starting_items")
 }
 
-// ---- jobs run by the API (POST /api/v1/ingestion/run) ----
+// ---- Battlefield 6: the weapon meta (docs/BATTLEFIELD-6.md) ----
+// usage and kills from the profiles of a sample of players (GameTools), as
+// the changes between two checks of each player, and the base attributes of
+// the weapons (Sym.gg); the tables start with bf6_
+
+enum Bf6Platform {
+  PC
+  PSN
+  XBOX
+
+  @@map("bf6_platform")
+}
+
+// how a player entered the sample
+enum Bf6PlayerSource {
+  // imported by the collection route (a list of names or ids)
+  SEED
+  // found by the prefix scan of the EA name directory
+  DICTIONARY
+  // owner of a Portal server (GameTools server list)
+  SERVER_OWNER
+  // searched on the website
+  SEARCH
+
+  @@map("bf6_player_source")
+}
+
+// how often a player is checked: the refresh queue serves them in this order
+enum Bf6PriorityTier {
+  // never checked: first, to take the baseline
+  NEW
+  // kills changed in the last check: every day
+  DAILY
+  // no change for less than 30 days: every week
+  WEEKLY
+  // no change for 30 days or more: every month
+  MONTHLY
+  // not found 5 times in a row: never again
+  GONE
+
+  @@map("bf6_priority_tier")
+}
+
+model Bf6Player {
+  // EA persona id (GameTools "playerid")
+  id                 BigInt                    @id
+  // EA account id (GameTools "nucleus_id"): with the persona id, the stats
+  // skip the name lookup
+  nucleusId          BigInt?                   @map("nucleus_id")
+  platform           Bf6Platform
+  // unknown until a search or a lookup by the name brings it
+  name               String?
+  source             Bf6PlayerSource
+  priorityTier       Bf6PriorityTier           @default(NEW) @map("priority_tier")
+  // the refresh queue: due from this time on
+  nextCheckAt        DateTime                  @default(now()) @map("next_check_at") @db.Timestamptz
+  lastCheckedAt      DateTime?                 @map("last_checked_at") @db.Timestamptz
+  // last check whose kills had changed: the activity of the player
+  lastActiveAt       DateTime?                 @map("last_active_at") @db.Timestamptz
+  // kills of the whole profile in the last check: a change means activity
+  totalKillsSnapshot BigInt?                   @map("total_kills_snapshot")
+  // totals of each weapon in the last check (the base of the next deltas):
+  // {"wp_ar_m433": [kills, headshotKills, shotsFired, shotsHit, seconds, damage]}
+  weaponTotals       Json?                     @map("weapon_totals")
+  // failed checks in a row (player not found, API error)
+  failures           Int                       @default(0) @db.SmallInt
+  createdAt          DateTime                  @default(now()) @map("created_at") @db.Timestamptz
+  snapshots          Bf6PlayerWeaponSnapshot[]
+
+  @@index([priorityTier, nextCheckAt])
+  @@map("bf6_players")
+}
+
+// a weapon of a player whose totals changed between two checks: the totals
+// at the check (taken_at) and the change since the previous check
+// (period_start). The rows of the meta windows (8 days) are kept.
+model Bf6PlayerWeaponSnapshot {
+  playerId      BigInt    @map("player_id")
+  weaponId      String    @map("weapon_id")
+  takenAt       DateTime  @map("taken_at") @db.Timestamptz
+  // the previous check of the player: the change happened in between
+  periodStart   DateTime  @map("period_start") @db.Timestamptz
+  // totals of the profile (since the player started)
+  kills         Int
+  headshotKills Int       @map("headshot_kills")
+  shotsFired    BigInt    @map("shots_fired")
+  shotsHit      BigInt    @map("shots_hit")
+  // time with the weapon equipped
+  seconds       Int
+  damage        BigInt
+  // change since the previous check
+  dKills        Int       @map("d_kills")
+  dHeadshots    Int       @map("d_headshot_kills")
+  dShotsFired   Int       @map("d_shots_fired")
+  dShotsHit     Int       @map("d_shots_hit")
+  dSeconds      Int       @map("d_seconds")
+  dDamage       BigInt    @map("d_damage")
+  player        Bf6Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@id([playerId, weaponId, takenAt])
+  @@index([takenAt])
+  @@map("bf6_player_weapon_snapshots")
+}
+
+// windows of the meta: the changes of the last day and of the last week,
+// never before the start of the current season
+enum Bf6MetaWindow {
+  DAY  @map("24h")
+  WEEK @map("7d")
+
+  @@map("bf6_meta_window")
+}
+
+// the meta of each weapon in a window, rebuilt at the end of each collection
+// (the aggregation query of docs/BATTLEFIELD-6.md)
+model Bf6WeaponMetaSummary {
+  window        Bf6MetaWindow
+  weaponId      String        @map("weapon_id")
+  windowStart   DateTime      @map("window_start") @db.Timestamptz
+  windowEnd     DateTime      @map("window_end") @db.Timestamptz
+  // players that used the weapon for the minimum minutes in the window
+  players       Int
+  // players with any change in the window: the base of the pick rate
+  samplePlayers Int           @map("sample_players")
+  minutes       Float
+  kills         Int
+  headshotKills Int           @map("headshot_kills")
+  shotsFired    BigInt        @map("shots_fired")
+  shotsHit      BigInt        @map("shots_hit")
+  damage        BigInt
+  pickRate      Float         @map("pick_rate")
+  // share of the time equipped of all the weapons
+  usageRate     Float         @map("usage_rate")
+  kpm           Float
+  // kills per minute pulled toward the average in small samples
+  adjustedKpm   Float         @map("adjusted_kpm")
+  accuracy      Float?
+  headshotRate  Float?        @map("headshot_rate")
+  // enough players and minutes to be ranked
+  significant   Boolean
+  // 0 to 99 among the significant weapons of the window; null: not ranked
+  score         Int?          @db.SmallInt
+  tier          String?
+  computedAt    DateTime      @map("computed_at") @db.Timestamptz
+
+  @@id([window, weaponId])
+  @@map("bf6_weapon_meta_summary")
+}
+
+enum Bf6DiscoveryKind {
+  // a prefix searched in the EA name directory; full pages open the longer
+  // prefixes
+  PREFIX
+  // an exact name looked up (the seed list)
+  NAME
+
+  @@map("bf6_discovery_kind")
+}
+
+enum Bf6TaskStatus {
+  PENDING
+  DONE
+  FAILED
+
+  @@map("bf6_task_status")
+}
+
+// the discovery queue: lookups that find new players for the sample, apart
+// from the refresh queue (bf6_players.next_check_at)
+model Bf6DiscoveryTask {
+  id            BigInt           @id @default(autoincrement())
+  kind          Bf6DiscoveryKind
+  term          String
+  platform      Bf6Platform
+  source        Bf6PlayerSource
+  status        Bf6TaskStatus    @default(PENDING)
+  attempts      Int              @default(0) @db.SmallInt
+  // due from this time on (later after a failure)
+  nextAttemptAt DateTime         @default(now()) @map("next_attempt_at") @db.Timestamptz
+  // players found by it
+  found         Int              @default(0)
+  lastError     String?          @map("last_error")
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  doneAt        DateTime?        @map("done_at") @db.Timestamptz
+
+  @@unique([kind, platform, term])
+  @@index([status, nextAttemptAt])
+  @@map("bf6_discovery_tasks")
+}
+
+// the request slots of an API, shared by every process (the API, the
+// collection job): one request per interval in the whole system
+model Bf6RateLimit {
+  // e.g. "gametools"
+  name       String   @id
+  // the next request may start at this time
+  nextSlotAt DateTime @map("next_slot_at") @db.Timestamptz
+
+  @@map("bf6_rate_limits")
+}
+
+// seasons of the game (GameTools): the ended ones and the current one; the
+// current one starts the meta windows
+model Bf6Season {
+  // as in the profiles, e.g. "Season5"
+  name      String    @id
+  number    Int       @db.SmallInt
+  startedAt DateTime  @map("started_at") @db.Timestamptz
+  // null: the current season
+  endedAt   DateTime? @map("ended_at") @db.Timestamptz
+
+  @@map("bf6_seasons")
+}
+
+// weapons seen in the profiles (GameTools)
+model Bf6Weapon {
+  // GameTools id, e.g. wp_ar_m433
+  id     String  @id
+  name   String
+  // GameTools type, e.g. "Assault Rifles"
+  type   String
+  image  String?
+  // Sym.gg codename of the same weapon (matched by the name); null: unknown
+  specId String? @map("spec_id")
+
+  @@map("bf6_weapons")
+}
+
+// base attributes of each weapon (Sym.gg data, synced by the collection)
+model Bf6WeaponSpec {
+  // Sym.gg codename, e.g. hk433
+  id                 String   @id
+  name               String
+  // assaultrifle, carbine, smg, mg, dmr, boltaction, shotgun or secondary
+  class              String
+  // rounds per minute (automatic fire, or the only mode)
+  rpm                Float
+  // damage of a bullet (of each pellet in a shotgun) along the distance:
+  // points (distances[i] meters, damages[i]); two points at the same distance
+  // are a drop
+  damages            Float[]
+  distances          Float[]
+  pellets            Int      @db.SmallInt
+  magSize            Int      @map("mag_size") @db.SmallInt
+  // bullet speed (m/s)
+  velocity           Float
+  reloadSeconds      Float?   @map("reload_seconds")
+  reloadEmptySeconds Float?   @map("reload_empty_seconds")
+  deploySeconds      Float?   @map("deploy_seconds")
+  ammo               String?
+  // version of the Sym.gg data
+  version            String
+  updatedAt          DateTime @map("updated_at") @db.Timestamptz
+
+  @@map("bf6_weapon_specs")
+}
+
+// ---- jobs run by the API (GET /api/v1/<game>/ingestion/run) ----
 
 // one row per job: the lock of a run and when it last succeeded
 model JobState {
-  // "ingestion" (the lock), "game-data" and "stratz" (the last sync)
+  // "ingestion" (the lock of Dota 2), "game-data" and "stratz" (the last
+  // sync), "battlefield-6" (the lock of Battlefield 6); "<lock>-start" while
+  // a Cloud Run job boots
   name        String    @id
   // a run holds the lock until this time; it expires if the run crashes
   lockedUntil DateTime? @map("locked_until") @db.Timestamptz
   lastRunAt   DateTime? @map("last_run_at") @db.Timestamptz
-  // summary of the last run (GET /api/v1/ingestion/status)
+  // summary of the last run (GET /api/v1/<game>/ingestion/status)
   lastResult  Json?     @map("last_result")
 
   @@map("job_states")

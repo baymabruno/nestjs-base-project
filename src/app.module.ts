@@ -9,6 +9,7 @@ import { RequestIdPropagation } from './common/request-id-propagation.js';
 import { AuthModule } from './authorization/authorization.module.js';
 import { Env, envSchema } from './config/env.validation.js';
 import { AllExceptionsFilter } from './filters/all-exceptions.filter.js';
+import { Battlefield6Module } from './battlefield6/battlefield6.module.js';
 import { Dota2Module } from './dota2/dota2.module.js';
 import { HealthModule } from './health/health.module.js';
 import { IngestionModule } from './ingestion/ingestion.module.js';
@@ -48,8 +49,9 @@ import { UsersModule } from './users/users.module.js';
     UsersModule,
     HealthModule,
     IngestionModule,
-    // each game under its own prefix: /api/v1/dota2/...
+    // each game under its own prefix: /api/v1/dota2/..., /api/v1/battlefield-6/...
     Dota2Module,
+    Battlefield6Module,
   ],
   controllers: [AppController],
   providers: [
