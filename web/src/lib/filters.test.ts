@@ -2,25 +2,22 @@ import { describe, expect, it } from "vitest";
 import { filterHref, parseFilters } from "./filters";
 
 describe("parseFilters", () => {
-  it("starts with the public matches of every rank and every hero", () => {
+  it("starts with the public Immortal matches of every hero", () => {
     expect(parseFilters({})).toEqual({
       source: "public",
-      bracket: undefined,
+      bracket: "immortal",
       minMatches: 1,
       role: undefined,
       allRoles: undefined,
     });
   });
 
-  it("reads the rank and the role", () => {
+  it("reads the role, and keeps Immortal whatever the older links say", () => {
     expect(parseFilters({ bracket: "divine", role: "3" })).toMatchObject({
-      bracket: "divine",
+      bracket: "immortal",
       role: 3,
     });
-  });
-
-  it("reads every rank from the older links (all)", () => {
-    expect(parseFilters({ bracket: "all" }).bracket).toBeUndefined();
+    expect(parseFilters({ bracket: "all" }).bracket).toBe("immortal");
   });
 
   it("ignores the removed filters and invalid values", () => {
@@ -48,17 +45,9 @@ describe("filterHref", () => {
     expect(filterHref("/meta", defaults, {})).toBe("/meta");
   });
 
-  it("writes the rank chosen", () => {
-    expect(filterHref("/meta", defaults, { bracket: "immortal" })).toBe(
-      "/meta?bracket=immortal",
-    );
-    expect(filterHref("/meta", defaults, { bracket: undefined })).toBe("/meta");
-  });
-
-  it("keeps the rank when the role changes", () => {
-    const filters = parseFilters({ bracket: "divine" });
-    expect(filterHref("/heroes/axe", filters, { role: 1 })).toBe(
-      "/heroes/axe?bracket=divine&role=1",
+  it("leaves the rank out of the URL (always Immortal)", () => {
+    expect(filterHref("/heroes/axe", defaults, { role: 1 })).toBe(
+      "/heroes/axe?role=1",
     );
   });
 

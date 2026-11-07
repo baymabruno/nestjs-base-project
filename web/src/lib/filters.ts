@@ -2,16 +2,17 @@ import type { Bracket, Position, Source } from "@/lib/api";
 
 // Filters of the meta and hero pages, kept in the URL
 
-// the site shows the public matches (the pro ones get a page of their own)
-// of every hero and, by default, of every rank
+// the site shows the public Immortal matches (the database keeps only them;
+// the pro ones get a page of their own) of every hero
 const SOURCE: Source = "public";
+const BRACKET: Bracket = "immortal";
 const MIN_MATCHES = 1;
 
 export interface Filters {
   /** always the public matches */
   source: Source;
-  /** empty: every rank */
-  bracket?: Bracket;
+  /** always Immortal */
+  bracket: Bracket;
   /** always every hero */
   minMatches: number;
   /** selected role (empty: all roles, or the default of the page) */
@@ -37,11 +38,10 @@ const oneOf = <T extends string | number>(
 export function parseFilters(params: SearchParams): Filters {
   const roleParam = first(params.role);
   const role = oneOf(roleParam, ["1", "2", "3", "4", "5"] as const);
-  const bracketParam = first(params.bracket);
   return {
     source: SOURCE,
     // "all", from older links, is every rank too
-    bracket: oneOf<Bracket>(bracketParam, ["divine", "immortal"]),
+    bracket: BRACKET,
     minMatches: MIN_MATCHES,
     role: role ? (Number(role) as Position) : undefined,
     allRoles: roleParam === "all" || undefined,
@@ -52,7 +52,6 @@ export function parseFilters(params: SearchParams): Filters {
 export function filterHref(path: string, filters: Filters, change: Partial<Filters>): string {
   const next = { ...filters, ...change };
   const params = new URLSearchParams();
-  if (next.bracket) params.set("bracket", next.bracket);
   if (next.role) params.set("role", String(next.role));
   else if (next.allRoles) params.set("role", "all");
   const query = params.toString();

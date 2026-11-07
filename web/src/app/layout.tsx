@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LinkPending } from "@/components/link-pending";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -17,9 +18,13 @@ export default function RootLayout({
         <header className="site-header">
           <Link href="/meta" className="brand">
             Dota Metrics
+            <LinkPending />
           </Link>
           <nav>
-            <Link href="/meta">Meta</Link>
+            <Link href="/meta">
+              Meta
+              <LinkPending />
+            </Link>
           </nav>
         </header>
         <main>{children}</main>

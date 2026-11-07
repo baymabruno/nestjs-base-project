@@ -7,6 +7,10 @@ export const heroSlug = (name: string) => name.replace("npc_dota_hero_", "");
 export const heroImage = (name: string) =>
   `${STEAM_CDN}/apps/dota2/images/dota_react/heroes/${heroSlug(name)}.png`;
 
+/** Full body render of the hero (1440 x 1440), on the Steam CDN */
+export const heroRender = (name: string) =>
+  `${STEAM_CDN}/apps/dota2/videos/dota_react/heroes/renders/${heroSlug(name)}.png`;
+
 /** Item icon on the Steam CDN; every recipe uses the same image */
 export const itemImage = (name: string) =>
   `${STEAM_CDN}/apps/dota2/images/dota_react/items/${name.startsWith("recipe_") ? "recipe" : name}.png`;

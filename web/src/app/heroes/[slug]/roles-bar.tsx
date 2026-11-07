@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { LinkPending } from "@/components/link-pending";
 import type { HeroRoles, Position, RoleTotals } from "@/lib/api";
 import { filterHref, type Filters } from "@/lib/filters";
 import {
@@ -8,7 +9,6 @@ import {
   integer,
   percent,
   scoreLabel,
-  shortDay,
 } from "@/lib/format";
 
 export const ROLE_NAMES = [
@@ -69,19 +69,24 @@ export function RolesBar({
   return (
     <div className="roles-bar">
       <div className="roles-bar-hero">
-        <Image src={heroImage(name)} alt="" width={128} height={72} priority />
+        <Image
+          unoptimized
+          src={heroImage(name)}
+          alt=""
+          width={128}
+          height={72}
+          priority
+        />
         <div>
           <h1>{localizedName}</h1>
-          <p className="muted">
-            {roles.day ? `Dia ${shortDay(roles.day)}` : "Último dia"} ·{" "}
-            {bracket}
-          </p>
+          <p className="muted">Últimas 24 h · {bracket}</p>
         </div>
       </div>
       <nav className="roles-bar-roles" aria-label="Função">
         <Link {...column(undefined, false)}>
           <div className="role-name">Todas</div>
           <Totals totals={roles.all} />
+          <LinkPending />
         </Link>
         {roles.positions.map((role) => {
           const popular = role.position === roles.mostPlayed;
@@ -91,6 +96,7 @@ export function RolesBar({
               {...column(role.position, popular)}
               title={`${percent(role.share)} das partidas do herói`}
             >
+              <LinkPending />
               {popular && <div className="role-badge">Mais jogada</div>}
               <div className="role-name">{ROLE_NAMES[role.position - 1]}</div>
               <Totals totals={role} />

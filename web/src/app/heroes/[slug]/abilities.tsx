@@ -19,6 +19,7 @@ function AbilityIcon({
     <figure className="ability" title={`Nível ${level}: ${name}`}>
       {ability && !ability.isTalent ? (
         <Image
+          unoptimized
           src={abilityImage(ability.name)}
           alt={name}
           width={44}

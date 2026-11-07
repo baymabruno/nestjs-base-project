@@ -9,14 +9,12 @@ import {
   type Roles,
   type Source,
 } from "@/lib/api";
-import { FilterBar } from "@/components/filters";
 import { parseFilters, type Filters } from "@/lib/filters";
 import {
   bracketLabel,
   dateTime,
   integer,
   periodLabel,
-  shortDay,
 } from "@/lib/format";
 import { HeroTable } from "./hero-table";
 import { TopRoles } from "./top-roles";
@@ -81,7 +79,7 @@ function RoleSection({
     .map((hero) => ({ ...hero, durations: durations.get(hero.id) ?? null }));
   const stats = [
     { label: "Função", value: ROLE_NAMES[(filters.role ?? 1) - 1] },
-    { label: "Dia (STRATZ)", value: roles.day ? shortDay(roles.day) : "–" },
+    { label: "Período (STRATZ)", value: "Últimas 24 h" },
     { label: "Partidas na função", value: integer(roles.matches) },
     { label: "Heróis exibidos", value: integer(heroes.length) },
   ];
@@ -101,22 +99,19 @@ function RoleSection({
         <HeroTable
           key={`${filters.role}-${filters.bracket}`}
           heroes={heroes}
-          filters={<FilterBar path="/meta" filters={filters} />}
         />
       ) : (
         <>
-          {/* without the table, the rank filter stays, to choose another */}
-          <FilterBar path="/meta" filters={filters} />
           <p className="notice">
             Ainda não há partidas nesta função.
           </p>
         </>
       )}
       <p className="hint">
-        Dados do STRATZ: partidas ranqueadas {bracketLabel(filters.bracket)} do
-        último dia completo em que o herói jogou nesta função, com todos os
-        heróis; a nota compara os heróis da função, e a win rate ajustada
-        segura os de poucas partidas. O
+        Dados do STRATZ: partidas ranqueadas {bracketLabel(filters.bracket)} das
+        últimas 24 horas completas em que o herói jogou nesta função, com todos
+        os heróis; a nota compara os heróis da função (o melhor fica com 99), e
+        as amostras pequenas pesam menos. O
         STRATZ não informa a duração por função, então as colunas de duração
         mostram o herói em todas as funções (OpenDota, últimas 24 h).
       </p>
@@ -129,15 +124,13 @@ function Legend({ draftMatches }: { draftMatches: number }) {
     <dl className="legend">
       <dt>Nota (ordem padrão)</dt>
       <dd>
-        De 0 a 99 (o melhor herói, que teria 100, aparece como 99), como a nota
-        do Dota2ProTracker, que combina desempenho e prioridade no draft: 70% da
-        posição do herói na win rate ajustada e 30% da posição na contestação,
-        entre os heróis da tabela; o tier vem dela (S a partir de 80, A de 65, B
-        de 50, C de 35 e D abaixo). A win rate ajustada é a win rate que a
-        amostra garante, com 95% de confiança (limite inferior do intervalo de
-        Wilson): 6 vitórias em 8 jogos (75%) valem 41%, enquanto 550 em 1.000
-        (55%) valem 52%. Assim, heróis com amostra pequena não chegam ao topo
-        por acaso.
+        De 0 a 99, na escala da nota do Dota2ProTracker, que combina
+        desempenho e prioridade no draft: cada ponto de win rate acima de 50%
+        vale cerca de 6 pontos, e a contestação soma mais quanto maior, mas cada
+        ponto dela vale menos quanto mais alta ela já está. Em amostras
+        pequenas, a win rate conta como se o herói tivesse mais 1.000 partidas
+        com 50%, para não chegar ao topo por acaso. O tier vem da nota: S a
+        partir de 80, A de 61, B de 50, C de 35 e D abaixo.
       </dd>
       <dt>Ordenação</dt>
       <dd>
@@ -167,17 +160,16 @@ function Legend({ draftMatches }: { draftMatches: number }) {
       <dt>Período</dt>
       <dd>
         As partidas públicas das últimas 24 horas, o meta do momento. Os dados
-        por função vêm do STRATZ, que fecha os números por dia: eles são do
-        último dia completo.
+        por função vêm do STRATZ, somando as últimas 24 horas completas (a hora
+        em andamento fica de fora).
       </dd>
       <dt>Rank</dt>
       <dd>
-        Rank médio da partida pública: todos os ranks a partir de Divine, ou só
-        Divine ou só Immortal. Para comparar com a aba &quot;Pubs 7000+
-        MMR&quot; do Dota2ProTracker, escolha Immortal. O OpenDota limita a
-        média a 75 (Divine 5), então &quot;Immortal (75+)&quot; reúne as
-        partidas de média Divine 5 e Immortal, o mais perto do alto MMR que ele
-        informa; nos dados por função, do STRATZ, é o Immortal de fato.
+        Só partidas Immortal, como a aba &quot;Pubs 7000+ MMR&quot; do
+        Dota2ProTracker. O OpenDota limita o rank médio da partida a 75 (Divine
+        5), então as partidas públicas são as de média 75 ou mais (Divine 5 e
+        Immortal), o mais perto do alto MMR que ele informa; nos dados por
+        função, do STRATZ, é o Immortal de fato.
       </dd>
     </dl>
   );
@@ -193,8 +185,9 @@ export default async function MetaPage({
   let meta: Meta | null;
   let data: MetaHeroes;
   let roles: Roles | null;
+  let byRole: Roles[] | null;
   try {
-    [meta, data, roles] = await Promise.all([
+    [meta, data, roles, byRole] = await Promise.all([
       getMeta(),
       getMetaHeroes({
         source: filters.source,
@@ -205,6 +198,14 @@ export default async function MetaPage({
       filters.source === "pro"
         ? null
         : getRoles({ position: filters.role, bracket: filters.bracket }),
+      // "Todas": the best hero of each role in the top heroes
+      filters.role
+        ? null
+        : Promise.all(
+            ([1, 2, 3, 4, 5] as const).map((position) =>
+              getRoles({ position, bracket: filters.bracket }),
+            ),
+          ),
     ]);
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
@@ -226,7 +227,14 @@ export default async function MetaPage({
         Os heróis mais fortes do patch atual, em partidas públicas de alto rank
         das últimas 24 horas.
       </p>
-      {filters.source !== "pro" && <TopRoles filters={filters} roles={roles} />}
+      {filters.source !== "pro" && (
+        <TopRoles
+          filters={filters}
+          roles={roles}
+          byRole={byRole}
+          allHeroes={data}
+        />
+      )}
       {filters.role && roles?.available ? (
         <RoleSection filters={filters} roles={roles} allRoles={data} />
       ) : (
@@ -237,11 +245,9 @@ export default async function MetaPage({
             <HeroTable
               key={`all-${filters.bracket}`}
               heroes={data.heroes}
-              filters={<FilterBar path="/meta" filters={filters} />}
             />
           ) : (
             <>
-              <FilterBar path="/meta" filters={filters} />
               <p className="notice">Ainda não há partidas para este rank.</p>
             </>
           )}

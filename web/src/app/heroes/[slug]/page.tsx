@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { LinkPending } from "@/components/link-pending";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { FilterBar } from "@/components/filters";
 import { AbilitiesSection } from "./abilities";
 import { ROLE_NAMES, RolesBar } from "./roles-bar";
 import {
@@ -36,7 +36,6 @@ import {
   periodLabel,
   points,
   scoreLabel,
-  shortDay,
 } from "@/lib/format";
 
 const MATCHUPS_SHOWN = 8;
@@ -195,7 +194,7 @@ function ItemName({
 }) {
   return (
     <span className="item-cell">
-      <Image src={itemImage(name)} alt="" width={33} height={24} />
+      <Image unoptimized src={itemImage(name)} alt="" width={33} height={24} />
       {displayName ?? name}
     </span>
   );
@@ -461,12 +460,14 @@ function MatchupList({
                 className="hero-cell"
               >
                 <Image
+                  unoptimized
                   src={heroImage(matchup.name)}
                   alt=""
                   width={40}
                   height={22}
                 />
                 {matchup.localizedName}
+                <LinkPending />
               </Link>
               <span className={rateClass(matchup.winRate)}>
                 {percent(matchup.winRate)}
@@ -573,7 +574,11 @@ export default async function HeroPage({ params, searchParams }: Props) {
   return (
     <>
       <p className="breadcrumb">
-        <Link href="/meta">Meta</Link> / {listed.localizedName}
+        <Link href="/meta">
+          Meta
+          <LinkPending />
+        </Link>{" "}
+        / {listed.localizedName}
       </p>
       {roles.available ? (
         <RolesBar
@@ -587,6 +592,7 @@ export default async function HeroPage({ params, searchParams }: Props) {
       ) : (
         <div className="hero-header">
           <Image
+            unoptimized
             src={heroImage(listed.name)}
             alt=""
             width={128}
@@ -604,12 +610,11 @@ export default async function HeroPage({ params, searchParams }: Props) {
           </div>
         </div>
       )}
-      <FilterBar path={path} filters={filters} />
 
       {selected ? (
         <>
           <p className="hint">
-            {roleName}, dia {roles.day && shortDay(roles.day)} (STRATZ). O
+            {roleName}, últimas 24 horas (STRATZ). O
             resumo, os talentos e os itens são da função; builds, duração e
             confrontos juntam todas as funções, porque o OpenDota não informa a
             função do jogador.
@@ -626,12 +631,6 @@ export default async function HeroPage({ params, searchParams }: Props) {
             <Summary hero={hero} rank={rank} total={ranked.length} />
           </>
         )
-      )}
-      {bracket && (
-        <p className="hint">
-          O rank vale para o resumo e as funções; builds, itens e confrontos
-          juntam todos os ranks.
-        </p>
       )}
       {!hero && !selected ? (
         <p className="notice">

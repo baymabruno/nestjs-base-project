@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { LinkPending } from "@/components/link-pending";
+import { useMemo, useState } from "react";
 import type { DurationStats, Tier } from "@/lib/api";
 import {
   heroImage,
@@ -116,14 +117,7 @@ function DurationCell({ stats }: { stats: DurationStats | undefined }) {
  * Heroes of the meta page, with multi-column sorting: the same columns for
  * all roles and for a role
  */
-export function HeroTable({
-  heroes,
-  filters,
-}: {
-  heroes: HeroRow[];
-  /** shown next to the name search (e.g. the rank filter) */
-  filters?: ReactNode;
-}) {
+export function HeroTable({ heroes }: { heroes: HeroRow[] }) {
   // empty: the order of the API (score, highest first)
   const [rules, setRules] = useState<SortRule<SortKey>[]>([]);
   const [page, setPage] = useState(0);
@@ -162,7 +156,6 @@ export function HeroTable({
             setPage(0);
           }}
         />
-        {filters}
       </div>
       <div className="table-wrap">
         <table className="hero-table">
@@ -239,6 +232,7 @@ export function HeroTable({
                         <strong>{scoreLabel(hero.score)}</strong>
                       </span>
                       <Image
+                        unoptimized
                         src={heroImage(hero.name)}
                         alt=""
                         width={48}
@@ -247,6 +241,7 @@ export function HeroTable({
                     </span>
                     {/* hidden on a phone (only the image), still read aloud */}
                     <span className="hero-name">{hero.localizedName}</span>
+                    <LinkPending />
                   </Link>
                 </td>
                 <td>{integer(hero.matches)}</td>
