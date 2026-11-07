@@ -7,9 +7,13 @@ As mudanças de cada versão do Dota Metrics. O formato segue o [Keep a Changelo
 ### Adicionado
 
 - Contestação (escolhido ou banido) na página de meta, como prioridade no draft, e a nota passa a usar a contestação no lugar da pick rate, como a nota do Dota2ProTracker. Os banimentos vêm do draft dos detalhes de cada partida (`picks_bans`), guardados em `matches.bans`, com as tabelas `hero_ban_stats` e `ban_sample_stats`.
+- Ao fim de cada coleta (worker, rota, job do Cloud Run e `./setup.sh backfill`), depois de recalcular as estatísticas, a API limpa o cache do site (`POST <SITE_URL>/api/revalidate`, com o `INGESTION_TOKEN`), e a próxima visita já mostra os dados novos. No Cloud Run, o site não conseguia renovar o cache sozinho, porque a renovação em segundo plano é cortada depois da resposta. Nova variável `SITE_URL`; o site roda numa instância só, onde fica o cache.
 
 ### Alterado
 
+- O `./setup.sh backfill` passa a rodar uma coleta igual à da rota `GET /api/v1/ingestion/run` (`node dist/ingest.js`, o mesmo programa do job do Cloud Run): limpa as partidas fora do período, busca as novas, os dados do STRATZ e os detalhes e recalcula as estatísticas, no banco do `.env`. Sai o backfill antigo (`src/backfill.ts`, `BackfillService` e `npm run backfill`), que buscava as partidas do período para trás.
+- O ambiente de desenvolvimento respeita o `WORKER_ENABLED`: com `"false"`, sobe só a API, sem o worker (por exemplo, apontando para o banco de produção).
+- Documentação mais curta: o README passa a explicar só o Dota Metrics (saem as seções herdadas do projeto base, como JWT, validação e rastreamento), os guias de desenvolvimento, configuração e produção ficam só com o essencial, e sai o `docs/PRODUCAO.md` (servidor próprio com Docker Compose e PM2), já que a produção é o Cloud Run.
 - A produção fica só no Google Cloud: sai o Firebase Hosting (`firebase.json` e `.firebaserc`), e o site passa a ser aberto direto pelo endereço do Cloud Run. Sai também o `docker/cloud-run-deploy.sh`: o guia `docs/CLOUD-RUN.md`, mais curto, traz os comandos do `gcloud` para cada passo, e os segredos passam a ter o nome da variável (por exemplo, `DATABASE_URL`). A chave pública do JWT e o certificado do banco, que não são secretos, saem do Secret Manager e viram variáveis comuns: ficam 5 segredos, dentro da cota grátis.
 - Os heróis por função mostram sempre todos os heróis, sem o mínimo de 100 partidas na função; a nota e a posição na faixa de funções da página do herói passam a comparar todos os heróis da função.
 - A nota vai de 0 a 99: o melhor herói, que teria 100, aparece como 99, e a nota sempre tem 2 dígitos, sem quebrar o layout.
