@@ -12,8 +12,8 @@ import {
   percent,
   scoreLabel,
 } from "@/lib/format";
-import { sortRows, toggleSort, type SortRule } from "./sorting";
-import { matchesName, pageButtons } from "./table-view";
+import { sortRows, toggleSort, type SortRule } from "@/lib/sorting";
+import { matchesName, pageButtons } from "@/lib/table-view";
 
 /** A hero of the table: all roles (OpenDota) or a role (STRATZ) */
 export interface HeroRow {
@@ -218,7 +218,7 @@ export function HeroTable({ heroes }: { heroes: HeroRow[] }) {
                 <td className="rank">{placeOf.get(hero.id)}</td>
                 <td className="text-left">
                   <Link
-                    href={`/heroes/${heroSlug(hero.name)}`}
+                    href={`/dota2/heroes/${heroSlug(hero.name)}`}
                     className="hero-cell"
                     title={hero.localizedName}
                   >

@@ -27,7 +27,7 @@ const CARDS = 6;
 function Card({ position, hero }: { position: Position; hero: RoleHero }) {
   return (
     <Link
-      href={`/heroes/${heroSlug(hero.name)}?role=${position}`}
+      href={`/dota2/heroes/${heroSlug(hero.name)}?role=${position}`}
       className={`role-card role-card-${position}`}
       title={`${hero.localizedName}: ${integer(hero.matches)} partidas`}
     >
@@ -94,7 +94,7 @@ export function TopRoles({
         {ROLES.map((tab) => (
           <Link
             key={tab.label}
-            href={filterHref("/meta", filters, { role: tab.value })}
+            href={filterHref("/dota2/meta", filters, { role: tab.value })}
             role="tab"
             aria-selected={tab.value === role}
             scroll={false}

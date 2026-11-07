@@ -1,6 +1,6 @@
 const STEAM_CDN = "https://cdn.cloudflare.steamstatic.com";
 
-/** URL path of a hero page, from the internal name: /heroes/antimage */
+/** URL path of a hero page, from the internal name: /dota2/heroes/antimage */
 export const heroSlug = (name: string) => name.replace("npc_dota_hero_", "");
 
 /** Hero portrait on the Steam CDN, from the internal name (npc_dota_hero_x) */
@@ -63,6 +63,21 @@ export const percent = (value: number | null, digits: 0 | 1 = 1) =>
 /** Difference in percentage points, with the sign: 0.012 -> "+1,2 p.p." */
 export const points = (value: number) =>
   `${value > 0 ? "+" : ""}${decimals[1].format(value * 100)} p.p.`;
+
+/** 0.33 -> "0,33" */
+export const decimal = (value: number, digits = 2) =>
+  new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
+
+/** Time to kill: "283 ms", "1 tiro" when one shot kills, "–" when unknown */
+export const ttkLabel = (ms: number | null | undefined) =>
+  ms === null || ms === undefined
+    ? "–"
+    : ms === 0
+      ? "1 tiro"
+      : `${new Intl.NumberFormat("pt-BR").format(Math.round(ms))} ms`;
 
 export const integer = (value: number) =>
   new Intl.NumberFormat("pt-BR").format(Math.round(value));

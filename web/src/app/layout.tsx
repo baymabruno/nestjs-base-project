@@ -26,9 +26,9 @@ const mono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Dota Metrics", template: "%s · Dota Metrics" },
+  title: { default: "Game Metrics", template: "%s · Game Metrics" },
   description:
-    "Meta de Dota 2: taxa de vitória, contestação e nota dos heróis em partidas públicas de alto rank",
+    "Meta de Dota 2 e Battlefield 6: os heróis e as armas mais fortes do momento, com nota e tier",
 };
 
 export default function RootLayout({
@@ -41,25 +41,41 @@ export default function RootLayout({
     >
       <body>
         <header className="site-header">
-          <Link href="/meta" className="brand">
+          <Link href="/" className="brand">
             <Hexagon className="brand-icon" aria-hidden="true" />
-            Dota Metrics
+            Game Metrics
             <LinkPending />
           </Link>
           <nav>
-            <Link href="/meta">
-              Meta
+            <Link href="/dota2/meta">
+              Dota 2
+              <LinkPending />
+            </Link>
+            <Link href="/battlefield-6">
+              Battlefield 6
               <LinkPending />
             </Link>
           </nav>
         </header>
         <main>{children}</main>
         <footer className="site-footer">
-          Dados de partidas da{" "}
+          Dota 2: partidas da{" "}
           <a href="https://www.opendota.com" target="_blank" rel="noreferrer">
             OpenDota
+          </a>{" "}
+          e do{" "}
+          <a href="https://stratz.com" target="_blank" rel="noreferrer">
+            STRATZ
           </a>
-          , atualizados a cada 15 minutos.
+          . Battlefield 6: perfis da{" "}
+          <a href="https://gametools.network" target="_blank" rel="noreferrer">
+            GameTools Network
+          </a>{" "}
+          e atributos do{" "}
+          <a href="https://sym.gg" target="_blank" rel="noreferrer">
+            Sym.gg
+          </a>
+          .
         </footer>
       </body>
     </html>

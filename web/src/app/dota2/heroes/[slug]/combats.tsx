@@ -57,7 +57,7 @@ function Side({ heroes, word }: { heroes: Matchup[]; word: string }) {
       {heroes.map((matchup) => (
         <li key={matchup.id}>
           <Link
-            href={`/heroes/${heroSlug(matchup.name)}`}
+            href={`/dota2/heroes/${heroSlug(matchup.name)}`}
             title={`${matchup.localizedName}: ${delta(matchup.delta)} p.p. ${word} ele (${percent(matchup.winRate)} de win rate em ${integer(matchup.matches)} partidas)`}
           >
             <Image

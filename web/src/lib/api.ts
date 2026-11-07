@@ -1,7 +1,8 @@
-// Client of the Dota Metrics API, used on the server (Server Components).
+// Client of the API (Dota 2 here; Battlefield 6 in battlefield6.ts), used on
+// the server (Server Components).
 // API_URL is read at runtime, so the same image works in any environment.
 
-const API_URL = process.env.API_URL ?? "http://localhost:3000";
+export const API_URL = process.env.API_URL ?? "http://localhost:3000";
 
 // the worker recalculates the statistics every 15 minutes
 const REVALIDATE_SECONDS = 900;
@@ -66,7 +67,7 @@ export interface MetaHeroes {
 /** The API did not answer or answered with an error */
 export class ApiError extends Error {}
 
-async function get<T>(path: string): Promise<T | null> {
+export async function get<T>(path: string): Promise<T | null> {
   let response: Response;
   try {
     response = await fetch(`${API_URL}/api/v1${path}`, {
@@ -83,7 +84,7 @@ async function get<T>(path: string): Promise<T | null> {
   return text ? (JSON.parse(text) as T) : null;
 }
 
-const query = (params: Record<string, string | number | undefined>) => {
+export const query = (params: Record<string, string | number | undefined>) => {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined) search.set(key, String(value));
@@ -91,7 +92,7 @@ const query = (params: Record<string, string | number | undefined>) => {
   return search.toString();
 };
 
-async function required<T>(path: string): Promise<T> {
+export async function required<T>(path: string): Promise<T> {
   const result = await get<T>(path);
   if (!result) throw new ApiError(`Empty answer for ${path}`);
   return result;
@@ -99,7 +100,7 @@ async function required<T>(path: string): Promise<T> {
 
 /** Patch and totals of the statistics (null before the first calculation) */
 export function getMeta(): Promise<Meta | null> {
-  return get<Meta>("/meta");
+  return get<Meta>("/dota2/meta");
 }
 
 export function getMetaHeroes(filters: {
@@ -107,7 +108,7 @@ export function getMetaHeroes(filters: {
   bracket?: Bracket;
   minMatches: number;
 }): Promise<MetaHeroes> {
-  return required(`/meta/heroes?${query(filters)}`);
+  return required(`/dota2/meta/heroes?${query(filters)}`);
 }
 
 // ---- hero page ----
@@ -187,7 +188,7 @@ export interface HeroItemTimings {
 /** Heroes with matches in the current patch (id and names) */
 export async function getHeroList(): Promise<HeroListItem[]> {
   const { heroes } = await required<{ heroes: HeroListItem[] }>(
-    "/heroes?minMatches=1",
+    "/dota2/heroes?minMatches=1",
   );
   return heroes;
 }
@@ -198,7 +199,7 @@ export function getHeroItems(
   minMatches: number,
 ): Promise<HeroDetails> {
   return required(
-    `/heroes/${heroId}?${query({ source, minMatches })}`,
+    `/dota2/heroes/${heroId}?${query({ source, minMatches })}`,
   );
 }
 
@@ -208,7 +209,7 @@ export function getHeroMatchups(
   minMatches: number,
 ): Promise<HeroMatchups> {
   return required(
-    `/heroes/${heroId}/matchups?${query({ source, minMatches })}`,
+    `/dota2/heroes/${heroId}/matchups?${query({ source, minMatches })}`,
   );
 }
 
@@ -218,7 +219,7 @@ export function getHeroItemTimings(
   minMatches: number,
 ): Promise<HeroItemTimings> {
   return required(
-    `/heroes/${heroId}/item-timings?${query({ source, minMatches })}`,
+    `/dota2/heroes/${heroId}/item-timings?${query({ source, minMatches })}`,
   );
 }
 
@@ -255,7 +256,7 @@ export function getRoles(filters: {
   bracket?: Bracket;
 }): Promise<Roles> {
   // the API leaves out the heroes with 100 matches or fewer in the role
-  return required(`/meta/roles?${query(filters)}`);
+  return required(`/dota2/meta/roles?${query(filters)}`);
 }
 
 // ---- abilities and talents ----
@@ -301,7 +302,7 @@ export function getHeroAbilities(
   source?: Source,
   position?: Position,
 ): Promise<HeroAbilities> {
-  return required(`/heroes/${heroId}/abilities?${query({ source, position })}`);
+  return required(`/dota2/heroes/${heroId}/abilities?${query({ source, position })}`);
 }
 
 // ---- roles of a hero (STRATZ) ----
@@ -362,7 +363,7 @@ export function getHeroRoles(
   heroId: number,
   bracket?: Bracket,
 ): Promise<HeroRoles> {
-  return required(`/heroes/${heroId}/roles?${query({ bracket })}`);
+  return required(`/dota2/heroes/${heroId}/roles?${query({ bracket })}`);
 }
 
 // ---- items of a hero in a role (STRATZ) ----
@@ -396,6 +397,6 @@ export function getHeroRoleItems(
   minItemCost: number,
 ): Promise<HeroRoleItems> {
   return required(
-    `/heroes/${heroId}/role-items?${query({ position, minItemCost })}`,
+    `/dota2/heroes/${heroId}/role-items?${query({ position, minItemCost })}`,
   );
 }

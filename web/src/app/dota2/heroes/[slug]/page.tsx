@@ -55,7 +55,7 @@ export default async function HeroPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const filters = parseFilters(await searchParams);
   const { source, bracket, minMatches } = filters;
-  const path = `/heroes/${slug}`;
+  const path = `/dota2/heroes/${slug}`;
 
   let data;
   try {
@@ -100,7 +100,7 @@ export default async function HeroPage({ params, searchParams }: Props) {
   return (
     <>
       <p className="breadcrumb">
-        <Link href="/meta">
+        <Link href="/dota2/meta">
           Meta
           <LinkPending />
         </Link>{" "}
