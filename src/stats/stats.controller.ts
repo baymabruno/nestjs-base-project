@@ -92,7 +92,7 @@ export class StatsController {
   @Get('/meta/roles')
   @ApiOkResponse({
     description:
-      'Heroes by role (position 1 to 5) in ranked Divine and Immortal matches (STRATZ), with a score and a tier',
+      'Heroes by role (position 1 to 5) in ranked Immortal matches (STRATZ), with a score and a tier',
     standardSchema: rolesSchema,
   })
   getRoles(

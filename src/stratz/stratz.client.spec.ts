@@ -37,7 +37,9 @@ describe('StratzClient', () => {
     answer = {
       data: {
         heroStats: {
-          p1_DIVINE: [{ hour: HOUR, heroId: 8, winCount: 60, matchCount: 100 }],
+          p1_IMMORTAL: [
+            { hour: HOUR, heroId: 8, winCount: 60, matchCount: 100 },
+          ],
           p5_IMMORTAL: [{ hour: HOUR, heroId: 31, winCount: 5, matchCount: 9 }],
         },
       },
@@ -49,14 +51,15 @@ describe('StratzClient', () => {
     expect(createClient('token').isConfigured).toBe(true);
   });
 
-  it('requests every position and rank in one query', async () => {
+  it('requests every position, Immortal only, in one query', async () => {
     await createClient('token').getHeroPositionHours(25);
 
     expect(request?.url).toBe('https://stratz.test/graphql');
     expect(request?.headers.Authorization).toBe('Bearer token');
     expect(request?.headers['User-Agent']).toBe('STRATZ_API');
     const { query } = JSON.parse(request?.data as string);
-    expect(query.match(/winHour\(/g)).toHaveLength(10);
+    expect(query.match(/winHour\(/g)).toHaveLength(5);
+    expect(query).not.toContain('DIVINE');
     expect(query).toContain(
       'p3_IMMORTAL: winHour(take: 25, positionIds: [POSITION_3], bracketIds: [IMMORTAL], gameModeIds: [ALL_PICK_RANKED], groupBy: HERO_ID)',
     );
@@ -69,7 +72,7 @@ describe('StratzClient', () => {
       {
         hour: new Date('2026-10-10T13:00:00Z'),
         position: 1,
-        rankBracket: 7,
+        rankBracket: 8,
         heroId: 8,
         matches: 100,
         wins: 60,

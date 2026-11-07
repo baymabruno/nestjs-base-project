@@ -4,9 +4,11 @@ import { ConfigService } from '@nestjs/config';
 import { z } from 'zod';
 import { Env } from '../config/env.validation.js';
 
-// positions 1 (carry) to 5 (hard support) and the ranks collected
+// positions 1 (carry) to 5 (hard support) and the ranks collected: Immortal
+// only, the metrics of the site (the talents, items and lanes of STRATZ have
+// only the bracket of Divine and Immortal together, DIVINE_IMMORTAL)
 export const POSITIONS = [1, 2, 3, 4, 5] as const;
-export const RANK_BRACKETS = { DIVINE: 7, IMMORTAL: 8 } as const;
+export const RANK_BRACKETS = { IMMORTAL: 8 } as const;
 
 const hourRowSchema = z.object({
   // unix time (seconds) of the UTC hour
@@ -221,8 +223,8 @@ export class StratzClient {
   }
 
   /**
-   * Matches and wins of each hero by hour, position and rank (Divine and
-   * Immortal, ranked All Pick) of the last hours, in a single request. The
+   * Matches and wins of each hero by hour, position and rank (Immortal,
+   * ranked All Pick) of the last hours, in a single request. The
    * daily and weekly totals of STRATZ stopped being updated (the latest day
    * is 28/10/2026); the hourly ones are current, for about the last 30 hours.
    */
