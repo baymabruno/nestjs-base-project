@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import { useState } from "react";
+import { Backpack } from "lucide-react";
+import { SourceTag } from "@/components/source-tag";
 import type { RoleItem, RoleTimedItem } from "@/lib/api";
 import { integer, isUpgradedBoots, itemImage, percent } from "@/lib/format";
 
@@ -76,16 +78,26 @@ export function BuildItems({
   roleName: string;
 }) {
   const [metric, setMetric] = useState<Metric>("winRate");
+  // on a phone, one phase at a time (the tabs are hidden on wider screens)
+  const [phase, setPhase] = useState(0);
   const items = timings.filter(isMainItem);
+  const groups = groupsOf(startingItems, items);
 
   return (
-    <div className="card build-items">
+    <div className="card build-items" id="itens">
       <div className="card-head">
-        <h2>Itens</h2>
+        <h2>
+          <Backpack className="title-icon" aria-hidden="true" />
+          Itens
+          <SourceTag
+            label="7d · função"
+            detail={`Jogando de ${roleName}, em partidas ranqueadas Divine e Immortal da última semana (STRATZ): os itens iniciais e os itens montados (sem componentes e consumíveis) mais comprados em cada fase, pelo minuto médio da primeira compra. Passe o mouse num item para ver os detalhes.`}
+          />
+        </h2>
         <div className="toggle" role="group" aria-label="Valor dos itens">
           {(
             [
-              ["winRate", "Taxa de vitória"],
+              ["winRate", "Win rate"],
               ["matches", "Compras"],
             ] as const
           ).map(([value, label]) => (
@@ -100,18 +112,28 @@ export function BuildItems({
           ))}
         </div>
       </div>
-      <p className="hint">
-        Jogando de {roleName}, na última semana (STRATZ): os itens iniciais e os
-        itens montados (sem componentes e consumíveis) mais comprados em cada
-        fase, pelo minuto médio da primeira compra. Passe o mouse num item para
-        ver os detalhes.
-      </p>
 
+      <div className="item-phase-tabs" role="tablist" aria-label="Fase">
+        {groups.map((group, index) => (
+          <button
+            key={group.title}
+            type="button"
+            role="tab"
+            aria-selected={phase === index}
+            onClick={() => setPhase(index)}
+          >
+            {group.title}
+          </button>
+        ))}
+      </div>
       <div className="item-strip">
-        {groupsOf(startingItems, items).map((group) => (
-          <section key={group.title} className="item-group">
+        {groups.map((group, index) => (
+          <section
+            key={group.title}
+            className={`item-group${phase === index ? " is-active" : ""}`}
+          >
             <header>
-              <strong>{group.title}</strong>
+              <h3>{group.title}</h3>
               {group.range && <span>{group.range}</span>}
             </header>
             {group.items.length === 0 ? (

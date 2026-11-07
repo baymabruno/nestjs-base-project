@@ -1,4 +1,6 @@
 import Image from "next/image";
+import { SourceTag } from "@/components/source-tag";
+import { Network, Sparkles } from "lucide-react";
 import type { Ability, HeroAbilities, TalentOption } from "@/lib/api";
 import { abilityImage, integer, percent, talentTreeIcon } from "@/lib/format";
 
@@ -39,32 +41,40 @@ export function AbilitiesCard({ data }: { data: HeroAbilities }) {
   const [build] = skillBuild.builds;
   const levels = Array.from({ length: LEVELS }, (_, index) => index + 1);
   return (
-    <div className="card skill-card">
-      <h2>Habilidades</h2>
+    <div className="card" id="habilidades">
+      <h2>
+        <Sparkles className="title-icon" aria-hidden="true" />
+        Habilidades
+        <SourceTag
+          label="patch · todas"
+          detail={`A sequência mais usada nos ${LEVELS} primeiros níveis, entre as ${integer(skillBuild.matches)} partidas com a ordem conhecida: todas as funções, quase todas profissionais, do patch inteiro (OpenDota).`}
+        />
+      </h2>
       {!build ? (
         <p className="muted">
           Ainda não há partidas com a ordem de habilidades deste herói.
         </p>
       ) : (
         <>
-          <div className="skill-stats">
-            <div>
-              <span>Win rate</span>
-              <strong className={build.winRate >= 0.5 ? "good" : "bad"}>
+          <dl className="kpi-strip skill-stats">
+            <div className="hero-kpi">
+              <dt>Win rate</dt>
+              <dd className={build.winRate >= 0.5 ? "good" : "bad"}>
                 {percent(build.winRate)}
-              </strong>
+              </dd>
             </div>
-            <div>
-              <span>Partidas</span>
-              <strong>{integer(build.matches)}</strong>
+            <div className="hero-kpi">
+              <dt>Partidas</dt>
+              <dd>{integer(build.matches)}</dd>
             </div>
             <div
+              className="hero-kpi"
               title={`Das ${integer(skillBuild.matches)} partidas com a ordem conhecida`}
             >
-              <span>Uso</span>
-              <strong>{percent(build.pickRate)}</strong>
+              <dt>Uso</dt>
+              <dd>{percent(build.pickRate)}</dd>
             </div>
-          </div>
+          </dl>
           <div
             className="skill-grid"
             role="table"
@@ -116,11 +126,6 @@ export function AbilitiesCard({ data }: { data: HeroAbilities }) {
               );
             })}
           </div>
-          <p className="hint skill-note">
-            A sequência mais usada nos {LEVELS} primeiros níveis, entre as{" "}
-            {integer(skillBuild.matches)} partidas com a ordem conhecida (quase
-            todas profissionais, do patch inteiro).
-          </p>
         </>
       )}
     </div>
@@ -156,7 +161,7 @@ function TalentSide({
         <span
           className={`talent-win${best ? " best" : ""} ${rate === null ? "" : rate < 0.5 ? "bad" : "good"}`}
         >
-          {rate === null ? "sem partidas" : `${percent(rate)} win`}
+          {rate === null ? "sem partidas" : `${percent(rate)} WR`}
         </span>
       </span>
     </div>
@@ -238,8 +243,15 @@ export function TalentsCard({
 }) {
   const { talents } = data;
   return (
-    <div className="card">
-      <h2>Talentos</h2>
+    <div className="card" id="talentos">
+      <h2>
+        <Network className="title-icon" aria-hidden="true" />
+        Talentos
+        <SourceTag
+          label={roleName ? "7d · função" : "7d · todas"}
+          detail={`Partidas ranqueadas Divine e Immortal da última semana${roleName ? ` jogando de ${roleName}` : ""} (STRATZ): a taxa de escolha de cada lado no nível e a win rate. Na árvore, a folha em laranja aponta o melhor lado, o de maior win rate.`}
+        />
+      </h2>
       {!talents.available ? (
         <p className="muted">
           Os dados de talentos ainda não estão disponíveis.
@@ -287,12 +299,6 @@ export function TalentsCard({
               );
             })}
           </div>
-          <p className="hint skill-note">
-            Partidas ranqueadas Divine e Immortal da última semana
-            {roleName ? ` jogando de ${roleName}` : ""} (STRATZ): a taxa de
-            escolha de cada lado no nível e a win rate. Na árvore, a folha em
-            laranja aponta o melhor lado, o de maior win rate.
-          </p>
         </>
       )}
     </div>
