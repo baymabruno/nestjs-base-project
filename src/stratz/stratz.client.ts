@@ -87,8 +87,13 @@ interface Combo {
 // aliases (hero and position) per request
 const ALIASES_PER_REQUEST = 50;
 const comboAlias = ({ heroId, position }: Combo) => `h${heroId}p${position}`;
-// lowest matches of an item in a minute (see getRoleItemTimings)
-const ITEM_MATCH_LIMIT = 25;
+// lowest matches of an item in a minute: STRATZ leaves out the cells under
+// it (about 250 by default); 0 brings every item (see getRoleItemTimings)
+const ITEM_MATCH_LIMIT = 0;
+// the minutes of the first purchase are stored in buckets of 5 minutes
+const ITEM_BUCKET_MINUTES = 5;
+// items bought in fewer matches of a hero in a position are left out
+const MIN_ITEM_MATCHES = 10;
 const comboArgs = ({ heroId, position }: Combo) =>
   `heroId: ${heroId}, bracketBasicIds: [DIVINE_IMMORTAL]` +
   (position ? `, positionIds: [POSITION_${position}]` : '');
@@ -116,6 +121,52 @@ export interface HeroRoleItemCount {
 
 export interface HeroRoleItemTimingCount extends HeroRoleItemCount {
   minute: number;
+}
+
+/**
+ * Item-minute rows of a hero in a position in buckets of ITEM_BUCKET_MINUTES,
+ * at the average minute of the bucket; the items bought in fewer than
+ * MIN_ITEM_MATCHES matches are left out
+ */
+function bucketTimings(
+  combo: Combo,
+  rows: z.infer<typeof itemTimingRowSchema>[],
+): HeroRoleItemTimingCount[] {
+  const itemMatches = new Map<number, number>();
+  for (const row of rows) {
+    itemMatches.set(
+      row.itemId,
+      (itemMatches.get(row.itemId) ?? 0) + row.matchCount,
+    );
+  }
+  const buckets = new Map<
+    string,
+    { itemId: number; matches: number; wins: number; minutes: number }
+  >();
+  for (const row of rows) {
+    if ((itemMatches.get(row.itemId) ?? 0) < MIN_ITEM_MATCHES) continue;
+    const key = `${row.itemId}:${Math.floor(row.time / ITEM_BUCKET_MINUTES)}`;
+    const bucket = buckets.get(key) ?? {
+      itemId: row.itemId,
+      matches: 0,
+      wins: 0,
+      minutes: 0,
+    };
+    bucket.matches += row.matchCount;
+    bucket.wins += row.winCount;
+    bucket.minutes += row.time * row.matchCount;
+    buckets.set(key, bucket);
+  }
+  return [...buckets.values()]
+    .filter((bucket) => bucket.matches > 0)
+    .map((bucket) => ({
+      ...combo,
+      itemId: bucket.itemId,
+      // an average of minutes of the bucket stays in it
+      minute: Math.round(bucket.minutes / bucket.matches),
+      matches: bucket.matches,
+      wins: bucket.wins,
+    }));
 }
 
 export interface HeroLaneCount {
@@ -209,19 +260,18 @@ export class StratzClient {
     heroIds: number[],
     positions: readonly number[] = [0],
   ): Promise<HeroTalentCount[]> {
-    const results = await this.perCombo(
+    return this.perCombo(
       combos(heroIds, positions),
       (combo) =>
         `talent(${comboArgs(combo)}) { abilityId matchCount winCount }`,
       talentRowSchema,
-    );
-    return results.flatMap(({ combo, rows }) =>
-      rows.map((row) => ({
-        ...combo,
-        abilityId: row.abilityId,
-        matches: row.matchCount,
-        wins: row.winCount,
-      })),
+      (combo, rows) =>
+        rows.map((row) => ({
+          ...combo,
+          abilityId: row.abilityId,
+          matches: row.matchCount,
+          wins: row.winCount,
+        })),
     );
   }
 
@@ -233,52 +283,71 @@ export class StratzClient {
     heroIds: number[],
     isWith: boolean,
   ): Promise<HeroLaneCount[]> {
-    const results = await this.perCombo(
+    return this.perCombo(
       combos(heroIds, POSITIONS),
       (combo) =>
         `laneOutcome(${comboArgs(combo)}, isWith: ${isWith}) ` +
         `{ heroId2 matchCount stompWinCount winCount drawCount lossCount stompLossCount matchWinCount }`,
       laneRowSchema,
-    );
-    return results.flatMap(({ combo, rows }) =>
-      rows.map((row) => ({
-        ...combo,
-        heroId2: row.heroId2,
-        matches: row.matchCount,
-        stompWins: row.stompWinCount,
-        wins: row.winCount,
-        draws: row.drawCount,
-        losses: row.lossCount,
-        stompLosses: row.stompLossCount,
-        matchWins: row.matchWinCount,
-      })),
+      (combo, rows) =>
+        rows.map((row) => ({
+          ...combo,
+          heroId2: row.heroId2,
+          matches: row.matchCount,
+          stompWins: row.stompWinCount,
+          wins: row.winCount,
+          draws: row.drawCount,
+          losses: row.lossCount,
+          stompLosses: row.stompLossCount,
+          matchWins: row.matchWinCount,
+        })),
     );
   }
 
   /**
-   * First purchase of each item per minute, for every hero in each position
-   * (latest STRATZ week). STRATZ leaves out the item-minute cells with fewer
-   * matches than matchLimit, about 250 by default, which keeps only a few
-   * items per role; a lower limit brings the less common ones.
+   * First purchase of each item, for every hero in each position (latest
+   * STRATZ week), in buckets of 5 minutes: the minute of a bucket is the
+   * average of its purchases. STRATZ gives one row per item and minute, about
+   * 2,000 per hero and position; the buckets keep about a quarter of them.
+   * The boots are not in this query (see getRoleBootTimings).
    */
   async getRoleItemTimings(
     heroIds: number[],
   ): Promise<HeroRoleItemTimingCount[]> {
-    const results = await this.perCombo(
+    return this.perCombo(
       combos(heroIds, POSITIONS),
       (combo) =>
         `itemFullPurchase(${comboArgs(combo)}, matchLimit: ${ITEM_MATCH_LIMIT}) ` +
         `{ itemId time matchCount winCount }`,
       itemTimingRowSchema,
+      (combo, rows) => bucketTimings(combo, rows),
     );
-    return results.flatMap(({ combo, rows }) =>
-      rows.map((row) => ({
-        ...combo,
-        itemId: row.itemId,
-        minute: row.time,
-        matches: row.matchCount,
-        wins: row.winCount,
-      })),
+  }
+
+  /**
+   * Boots of every hero in each position (latest STRATZ week): one row per
+   * item, at the average minute of the first purchase (STRATZ gives the sum
+   * of the seconds)
+   */
+  async getRoleBootTimings(
+    heroIds: number[],
+  ): Promise<HeroRoleItemTimingCount[]> {
+    return this.perCombo(
+      combos(heroIds, POSITIONS),
+      (combo) =>
+        `itemBootPurchase(${comboArgs(combo)}) ` +
+        `{ itemId time matchCount winCount }`,
+      itemTimingRowSchema,
+      (combo, rows) =>
+        rows
+          .filter((row) => row.matchCount >= MIN_ITEM_MATCHES)
+          .map((row) => ({
+            ...combo,
+            itemId: row.itemId,
+            minute: Math.round(row.time / row.matchCount / 60),
+            matches: row.matchCount,
+            wins: row.winCount,
+          })),
     );
   }
 
@@ -287,22 +356,21 @@ export class StratzClient {
    * position (latest STRATZ week)
    */
   async getRoleStartingItems(heroIds: number[]): Promise<HeroRoleItemCount[]> {
-    const results = await this.perCombo(
+    return this.perCombo(
       combos(heroIds, POSITIONS),
       (combo) =>
         `itemStartingPurchase(${comboArgs(combo)}) ` +
         `{ itemId instance wasGiven matchCount winCount }`,
       startingItemRowSchema,
-    );
-    return results.flatMap(({ combo, rows }) =>
-      rows
-        .filter((row) => row.instance === 0 && !row.wasGiven)
-        .map((row) => ({
-          ...combo,
-          itemId: row.itemId,
-          matches: row.matchCount,
-          wins: row.winCount,
-        })),
+      (combo, rows) =>
+        rows
+          .filter((row) => row.instance === 0 && !row.wasGiven)
+          .map((row) => ({
+            ...combo,
+            itemId: row.itemId,
+            matches: row.matchCount,
+            wins: row.winCount,
+          })),
     );
   }
 
@@ -326,13 +394,18 @@ export class StratzClient {
     );
   }
 
-  /** Runs a heroStats field for each combo, ALIASES_PER_REQUEST at a time */
-  private async perCombo<T extends z.ZodType>(
+  /**
+   * Runs a heroStats field for each combo, ALIASES_PER_REQUEST at a time;
+   * the rows of each combo are mapped as they arrive, so the raw answers are
+   * not kept in memory
+   */
+  private async perCombo<T extends z.ZodType, R>(
     list: Combo[],
     field: (combo: Combo) => string,
     row: T,
-  ): Promise<{ combo: Combo; rows: z.infer<T>[] }[]> {
-    const results: { combo: Combo; rows: z.infer<T>[] }[] = [];
+    map: (combo: Combo, rows: z.infer<T>[]) => R[],
+  ): Promise<R[]> {
+    const results: R[] = [];
     for (let i = 0; i < list.length; i += ALIASES_PER_REQUEST) {
       const batch = list.slice(i, i + ALIASES_PER_REQUEST);
       const heroStats = await this.query(
@@ -340,7 +413,7 @@ export class StratzClient {
         row,
       );
       for (const combo of batch) {
-        results.push({ combo, rows: heroStats[comboAlias(combo)] ?? [] });
+        results.push(...map(combo, heroStats[comboAlias(combo)] ?? []));
       }
     }
     return results;

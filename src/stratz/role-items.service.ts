@@ -4,7 +4,7 @@ import { StratzClient } from './stratz.client.js';
 
 /**
  * Items of each hero in each position (STRATZ, latest week): the minute of
- * the first purchase (hero_role_item_timings) and the starting items
+ * the first purchase, boots included (hero_role_item_timings) and the starting items
  * (hero_role_starting_items)
  */
 @Injectable()
@@ -19,7 +19,11 @@ export class RoleItemsService {
     const heroes = await this.prisma.hero.findMany({ select: { id: true } });
     if (heroes.length === 0) return 0;
     const heroIds = heroes.map((hero) => hero.id);
-    const timings = await this.stratz.getRoleItemTimings(heroIds);
+    // the boots come in a query of their own
+    const timings = [
+      ...(await this.stratz.getRoleItemTimings(heroIds)),
+      ...(await this.stratz.getRoleBootTimings(heroIds)),
+    ];
     const starting = await this.stratz.getRoleStartingItems(heroIds);
 
     const [, stored, , storedStarting] = await this.prisma.$transaction([

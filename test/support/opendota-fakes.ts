@@ -167,6 +167,16 @@ export const fakeStratz = (
         wins: 160,
       },
     ],
+    getRoleBootTimings: async () => [
+      {
+        heroId: 1,
+        position: 1,
+        itemId: 48,
+        minute: 12,
+        matches: 200,
+        wins: 110,
+      },
+    ],
     getRoleStartingItems: async () => [
       { heroId: 1, position: 1, itemId: 44, matches: 900, wins: 470 },
     ],

@@ -232,11 +232,17 @@ describe('StratzClient', () => {
   });
 
   describe('items by role', () => {
-    it('returns the minute of the first purchase per position', async () => {
+    it('returns the first purchases in buckets of 5 minutes', async () => {
       answer = {
         data: {
           heroStats: {
-            h1p1: [{ itemId: 145, time: 14, matchCount: 300, winCount: 160 }],
+            h1p1: [
+              { itemId: 145, time: 10, matchCount: 100, winCount: 50 },
+              { itemId: 145, time: 13, matchCount: 300, winCount: 160 },
+              { itemId: 145, time: 15, matchCount: 20, winCount: 10 },
+              // fewer than 10 matches in the role: left out
+              { itemId: 1, time: 20, matchCount: 9, winCount: 9 },
+            ],
             h1p2: null,
           },
         },
@@ -246,16 +252,56 @@ describe('StratzClient', () => {
 
       const { query } = JSON.parse(request?.data as string);
       expect(query).toContain(
-        'h1p5: itemFullPurchase(heroId: 1, bracketBasicIds: [DIVINE_IMMORTAL], positionIds: [POSITION_5], matchLimit: 25)',
+        'h1p5: itemFullPurchase(heroId: 1, bracketBasicIds: [DIVINE_IMMORTAL], positionIds: [POSITION_5], matchLimit: 0)',
       );
       expect(rows).toEqual([
+        // (10 x 100 + 13 x 300) / 400 = 12.25
         {
           heroId: 1,
           position: 1,
           itemId: 145,
-          minute: 14,
-          matches: 300,
-          wins: 160,
+          minute: 12,
+          matches: 400,
+          wins: 210,
+        },
+        {
+          heroId: 1,
+          position: 1,
+          itemId: 145,
+          minute: 15,
+          matches: 20,
+          wins: 10,
+        },
+      ]);
+    });
+
+    it('returns the boots at the average minute of the purchase', async () => {
+      answer = {
+        data: {
+          heroStats: {
+            h1p5: [
+              // the sum of the seconds: 722 on average
+              { itemId: 180, time: 722 * 50, matchCount: 50, winCount: 26 },
+              { itemId: 50, time: 600, matchCount: 2, winCount: 0 },
+            ],
+          },
+        },
+      };
+
+      const rows = await createClient('token').getRoleBootTimings([1]);
+
+      const { query } = JSON.parse(request?.data as string);
+      expect(query).toContain(
+        'h1p1: itemBootPurchase(heroId: 1, bracketBasicIds: [DIVINE_IMMORTAL], positionIds: [POSITION_1])',
+      );
+      expect(rows).toEqual([
+        {
+          heroId: 1,
+          position: 5,
+          itemId: 180,
+          minute: 12,
+          matches: 50,
+          wins: 26,
         },
       ]);
     });

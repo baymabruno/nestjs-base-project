@@ -32,9 +32,19 @@ describe('RoleItemsService', () => {
       data: { heroId: 2, position: 3, itemId: 1, matches: 1, wins: 1 },
     });
 
-    expect(await new RoleItemsService(prisma, fakeStratz()).sync()).toBe(2);
+    expect(await new RoleItemsService(prisma, fakeStratz()).sync()).toBe(3);
 
-    expect(await prisma.heroRoleItemTiming.findMany()).toEqual([
+    expect(
+      await prisma.heroRoleItemTiming.findMany({ orderBy: { itemId: 'asc' } }),
+    ).toEqual([
+      {
+        heroId: 1,
+        position: 1,
+        itemId: 48,
+        minute: 12,
+        matches: 200,
+        wins: 110,
+      },
       {
         heroId: 1,
         position: 1,

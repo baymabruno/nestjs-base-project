@@ -96,7 +96,7 @@ describe('IngestionRunService', () => {
       deleted: 0,
       proMatches: 1,
       publicMatches: 1,
-      stratz: { positions: 0, talents: 0, items: 2, lanes: 0 },
+      stratz: { positions: 0, talents: 0, items: 3, lanes: 0 },
       details: 2,
       stats: true,
       errors: {},

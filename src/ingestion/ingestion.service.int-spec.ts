@@ -304,7 +304,7 @@ describe('IngestionService', () => {
       positions: 1,
       talents: 1,
       // 1 item timing and 1 starting item
-      items: 2,
+      items: 3,
       lanes: 0,
     });
   });
