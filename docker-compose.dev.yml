@@ -34,6 +34,8 @@ services:
     environment:
       # the API, through the compose network
       API_URL: http://node:${PORT:-3000}
+      # the collection clears the cache of the site with it (api/revalidate)
+      INGESTION_TOKEN: ${INGESTION_TOKEN:-}
     volumes:
       - ./web/:/app/
       - /app/node_modules

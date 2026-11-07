@@ -9,6 +9,7 @@ import { IngestionTokenGuard } from './ingestion-token.guard.js';
 import { IngestionTriggerService } from './ingestion-trigger.service.js';
 import { IngestionController } from './ingestion.controller.js';
 import { IngestionService } from './ingestion.service.js';
+import { SiteCacheService } from './site-cache.service.js';
 import { JobStateService } from './job-state.service.js';
 
 /**
@@ -27,6 +28,7 @@ import { JobStateService } from './job-state.service.js';
   controllers: [IngestionController],
   providers: [
     IngestionService,
+    SiteCacheService,
     IngestionRunService,
     IngestionTriggerService,
     JobStateService,

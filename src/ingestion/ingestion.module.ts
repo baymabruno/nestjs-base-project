@@ -6,6 +6,7 @@ import { StatsModule } from '../stats/stats.module.js';
 import { StratzModule } from '../stratz/stratz.module.js';
 import { IngestionScheduler } from './ingestion.scheduler.js';
 import { IngestionService } from './ingestion.service.js';
+import { SiteCacheService } from './site-cache.service.js';
 
 @Module({
   imports: [
@@ -15,6 +16,6 @@ import { IngestionService } from './ingestion.service.js';
     StatsModule,
     StratzModule,
   ],
-  providers: [IngestionService, IngestionScheduler],
+  providers: [IngestionService, IngestionScheduler, SiteCacheService],
 })
 export class IngestionModule {}

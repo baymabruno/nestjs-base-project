@@ -25,6 +25,7 @@ import { PositionStatsService } from '../stratz/position-stats.service.js';
 import { RoleItemsService } from '../stratz/role-items.service.js';
 import { TalentStatsService } from '../stratz/talent-stats.service.js';
 import { IngestionService } from './ingestion.service.js';
+import { SiteCacheService } from './site-cache.service.js';
 
 const now = new Date(NOW * 1000);
 
@@ -81,6 +82,8 @@ describe('IngestionService', () => {
         ]),
       ),
       new RoleItemsService(prisma, fakeStratz()),
+      // without SITE_URL: no website to clear
+      new SiteCacheService(new ConfigService({}) as ConfigService<Env, true>),
       new ConfigService(settings) as ConfigService<Env, true>,
     );
     return { service, gameData };

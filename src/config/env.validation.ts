@@ -155,6 +155,14 @@ const commonEnv = {
         )
         .optional(),
     ),
+  // address of the website: after each statistics refresh, the collection
+  // clears its cache (POST <SITE_URL>/api/revalidate, with INGESTION_TOKEN);
+  // empty: the cache only expires (15 minutes)
+  SITE_URL: z
+    .string()
+    .optional()
+    .transform((value) => value || undefined)
+    .pipe(z.url().optional()),
   THROTTLE_TTL: z.coerce.number().int().positive().default(60000),
   THROTTLE_LIMIT: z.coerce.number().int().positive().default(100),
   // observability (@nestjs/observe): enabled only when key and secret are set

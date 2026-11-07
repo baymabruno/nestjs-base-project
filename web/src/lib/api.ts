@@ -6,6 +6,12 @@ const API_URL = process.env.API_URL ?? "http://localhost:3000";
 // the worker recalculates the statistics every 15 minutes
 const REVALIDATE_SECONDS = 900;
 
+/**
+ * Tag of every answer of the API in the cache: the collection clears it after
+ * each statistics refresh (app/api/revalidate)
+ */
+export const API_CACHE_TAG = "api";
+
 export type Source = "pro" | "public";
 export type Bracket = "divine" | "immortal";
 
@@ -64,7 +70,7 @@ async function get<T>(path: string): Promise<T | null> {
   let response: Response;
   try {
     response = await fetch(`${API_URL}/api/v1${path}`, {
-      next: { revalidate: REVALIDATE_SECONDS },
+      next: { revalidate: REVALIDATE_SECONDS, tags: [API_CACHE_TAG] },
     });
   } catch (error) {
     throw new ApiError(`API unavailable: ${(error as Error).message}`);

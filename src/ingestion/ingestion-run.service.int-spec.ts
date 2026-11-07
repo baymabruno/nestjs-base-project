@@ -23,6 +23,7 @@ import { RoleItemsService } from '../stratz/role-items.service.js';
 import { TalentStatsService } from '../stratz/talent-stats.service.js';
 import { IngestionRunService } from './ingestion-run.service.js';
 import { IngestionService } from './ingestion.service.js';
+import { SiteCacheService } from './site-cache.service.js';
 import { JobStateService } from './job-state.service.js';
 
 const now = new Date(NOW * 1000);
@@ -71,6 +72,7 @@ describe('IngestionRunService', () => {
       new PositionStatsService(prisma, fakeStratz()),
       new TalentStatsService(prisma, fakeStratz()),
       new RoleItemsService(prisma, fakeStratz()),
+      new SiteCacheService(config),
       config,
     );
     const syncStratz = vi.spyOn(ingestion, 'syncStratzStats');

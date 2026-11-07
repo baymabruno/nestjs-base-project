@@ -13,6 +13,7 @@ import { StatsService } from '../stats/stats.service.js';
 import { PositionStatsService } from '../stratz/position-stats.service.js';
 import { RoleItemsService } from '../stratz/role-items.service.js';
 import { TalentStatsService } from '../stratz/talent-stats.service.js';
+import { SiteCacheService } from './site-cache.service.js';
 
 // public matches kept: ranked lobby, All Pick
 const RANKED_LOBBY = 7;
@@ -52,6 +53,7 @@ export class IngestionService {
     private readonly positionStats: PositionStatsService,
     private readonly talentStats: TalentStatsService,
     private readonly roleItems: RoleItemsService,
+    private readonly siteCache: SiteCacheService,
     config: ConfigService<Env, true>,
   ) {
     this.minRankTier = config.get('PUBLIC_MIN_RANK_TIER', { infer: true });
@@ -191,13 +193,17 @@ export class IngestionService {
     return saved;
   }
 
-  /** Rebuilds the statistics of the current patch */
+  /**
+   * Rebuilds the statistics of the current patch, and clears the cache of the
+   * website so it shows them
+   */
   async refreshStats(now = new Date()): Promise<void> {
     await this.ensureGameData();
     await this.stats.refresh(
       this.gameData.patchAt(now).id,
       this.publicWindowStart(now),
     );
+    await this.siteCache.clear();
   }
 
   /** Start of the window of the public matches (PUBLIC_WINDOW_HOURS) */
