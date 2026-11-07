@@ -92,10 +92,10 @@ Por isso, a nota de uma função compara os heróis **dentro** dela, e não se c
 
 | Aba | Cartões | Nota mostrada |
 |---|---|---|
-| Todas | O melhor herói de cada função, mais o próximo melhor de qualquer função (sem repetir herói) | A nota geral do herói, a mesma da tabela abaixo |
+| Todas | O melhor herói de cada função, mais o próximo melhor de qualquer função (sem repetir herói) | A nota do herói na função do cartão |
 | Uma função | Os 6 melhores da função | A nota da função |
 
-Na aba "Todas", a nota geral é usada porque a nota da função é esticada: o melhor de cada função sempre teria 99.
+Como a nota da função é esticada, o melhor herói de cada função aparece com 99 na aba "Todas".
 
 ## 8. Quando os números mudam
 
