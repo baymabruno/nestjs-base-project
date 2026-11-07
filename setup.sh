@@ -16,9 +16,10 @@
 #
 # Usage: ./setup.sh backfill [dev|prod]
 #
-#   backfill  loads the matches not collected yet: public ones of the last
-#             PUBLIC_WINDOW_HOURS and pro ones of the current patch; the app
-#             must be running
+#   backfill  one collection run, the same as GET /api/v1/ingestion/run:
+#             cleanup, new matches, STRATZ, details and statistics, in the
+#             database of the .env, then clears the cache of the website at
+#             SITE_URL; the app must be running
 #
 # Usage: ./setup.sh rename <new-name>
 #
@@ -436,14 +437,15 @@ metabase() {
 
 # ---- backfill ----
 
-# Loads past matches in the running app container (src/backfill.ts); the
-# worker then fetches their details within the daily quota
+# One collection run in the running app container, the same as the
+# ingestion route (src/ingest.ts)
 backfill() {
   docker ps --format '{{.Names}}' | grep -qx "$CONTAINER" ||
     fail "The application is not running. Run: $SETUP_CMD start $ENVIRONMENT"
 
-  info "Loading past matches (it can take a few minutes)"
-  docker exec "$CONTAINER" node dist/backfill.js
+  info "Running a collection, as the ingestion route does, and clearing the website cache (1 to 4 minutes)"
+  # the program of the Cloud Run job started by the route (src/ingest.ts)
+  docker exec "$CONTAINER" node dist/ingest.js
 }
 
 case "$COMMAND" in

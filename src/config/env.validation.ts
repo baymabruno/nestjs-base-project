@@ -25,7 +25,7 @@ const keyOrNull = (load: () => KeyObject) => {
   }
 };
 
-// settings of every process: the API, the worker and the backfill
+// settings of every process: the API, the worker and the collection job
 const commonEnv = {
   APP_ENVIRONMENT: z.string().default('develop'),
   PORT: z.coerce.number().int().positive().default(3000),
@@ -178,8 +178,8 @@ const apiEnv = {
 };
 
 /**
- * Worker and backfill: they do not issue tokens, so only the API requires
- * the JWT keys
+ * Worker and collection job: they do not issue tokens, so only the API
+ * requires the JWT keys
  */
 export const workerEnvSchema = z.object(commonEnv);
 

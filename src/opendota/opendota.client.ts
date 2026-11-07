@@ -39,9 +39,9 @@ export const MINUTE_RESERVE = 10;
 /**
  * OpenDota API client. Requests run one at a time, spaced by
  * OPENDOTA_REQUEST_INTERVAL_MS, to respect the per-minute limit (60 without
- * an API key). The limit is per IP, shared by the worker and the backfill:
- * when the API reports few requests left in the minute, or refuses one (429),
- * the client waits a minute. The responses are validated, so a change in the
+ * an API key). The limit is per IP, shared by every process using it: when
+ * the API reports few requests left in the minute, or refuses one (429), the
+ * client waits a minute. The responses are validated, so a change in the
  * API fails here instead of storing wrong data.
  */
 @Injectable()

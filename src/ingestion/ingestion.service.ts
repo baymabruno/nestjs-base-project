@@ -139,8 +139,9 @@ export class IngestionService {
   /**
    * Fetches the details of the pending matches; returns how many were saved.
    * Pro and public matches share the requests in halves, and a side with
-   * fewer pending matches leaves the rest to the other, so a long pro
-   * backfill does not stop the public matches (nor the other way around).
+   * fewer pending matches leaves the rest to the other, so a long list of
+   * pending pro matches does not stop the public ones (nor the other way
+   * around).
    */
   async fetchDetails(
     now = new Date(),
