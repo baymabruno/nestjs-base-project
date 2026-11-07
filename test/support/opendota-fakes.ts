@@ -148,13 +148,13 @@ export const matchDetails = (
 
 /** STRATZ client answering with the given rows */
 export const fakeStratz = (
-  rows: Awaited<ReturnType<StratzClient['getHeroPositionDays']>> = [],
+  rows: Awaited<ReturnType<StratzClient['getHeroPositionHours']>> = [],
   configured = true,
   talents: Awaited<ReturnType<StratzClient['getHeroTalents']>> = [],
 ) =>
   ({
     isConfigured: configured,
-    getHeroPositionDays: async () => rows,
+    getHeroPositionHours: async () => rows,
     getHeroTalents: async () => talents,
     getRoleItemTimings: async () => [
       {

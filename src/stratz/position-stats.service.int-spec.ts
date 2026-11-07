@@ -6,10 +6,15 @@ import { fakeStratz } from '../../test/support/opendota-fakes.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PositionStatsService } from './position-stats.service.js';
 
-const row = (day: string, heroId: number, matches = 10) => ({
-  day: new Date(`${day}T00:00:00Z`),
+// 2026-10-10 12:30 UTC: the 12h hour is still filling up
+const now = new Date('2026-10-10T12:30:00Z');
+const HOUR_MS = 60 * 60 * 1000;
+
+/** A row of the hour that started `hoursAgo` complete hours before 12h */
+const row = (hoursAgo: number, heroId: number, matches = 10) => ({
+  hour: new Date(Date.parse('2026-10-10T12:00:00Z') - hoursAgo * HOUR_MS),
   position: 1,
-  rankBracket: 7,
+  rankBracket: 8,
   heroId,
   matches,
   wins: 5,
@@ -39,25 +44,51 @@ describe('PositionStatsService', () => {
     ).toBe(false);
   });
 
-  it('replaces everything with the latest day', async () => {
-    await new PositionStatsService(
-      prisma,
-      fakeStratz([row('2026-10-09', 1), row('2026-10-09', 2)]),
-    ).sync();
-
+  it('sums the last 24 complete hours, without the current one', async () => {
     const stored = await new PositionStatsService(
       prisma,
-      fakeStratz([row('2026-10-10', 1, 80)]),
-    ).sync();
+      fakeStratz([
+        // the current hour (12h): still filling up, left out
+        row(0, 1, 1000),
+        // 11h and 10h of today, and 12h of yesterday (the 24th hour)
+        row(1, 1, 10),
+        row(2, 1, 20),
+        row(24, 1, 40),
+        // 11h of yesterday: the 25th hour, out of the period
+        row(25, 1, 2000),
+        row(1, 2, 7),
+      ]),
+    ).sync(now);
 
-    expect(stored).toBe(1);
-    const rows = await prisma.heroPositionDailyStat.findMany();
-    expect(
-      rows.map((r) => [r.day.toISOString().slice(0, 10), r.matches]),
-    ).toEqual([['2026-10-10', 80]]);
+    expect(stored).toBe(2);
+    const rows = await prisma.heroPositionDailyStat.findMany({
+      orderBy: { heroId: 'asc' },
+    });
+    expect(rows.map((r) => [r.heroId, r.matches, r.wins])).toEqual([
+      [1, 70, 15],
+      [2, 7, 5],
+    ]);
+    // the day the period ends (12h of today)
+    expect(rows[0].day.toISOString().slice(0, 10)).toBe('2026-10-10');
   });
 
-  it('stores nothing when STRATZ has no data', async () => {
-    expect(await new PositionStatsService(prisma, fakeStratz()).sync()).toBe(0);
+  it('replaces the previous period', async () => {
+    await new PositionStatsService(prisma, fakeStratz([row(1, 1)])).sync(now);
+
+    await new PositionStatsService(prisma, fakeStratz([row(1, 2, 80)])).sync(
+      now,
+    );
+
+    const rows = await prisma.heroPositionDailyStat.findMany();
+    expect(rows.map((r) => [r.heroId, r.matches])).toEqual([[2, 80]]);
+  });
+
+  it('keeps the previous period when STRATZ has no complete hour', async () => {
+    await new PositionStatsService(prisma, fakeStratz([row(1, 1)])).sync(now);
+
+    expect(
+      await new PositionStatsService(prisma, fakeStratz([row(0, 1)])).sync(now),
+    ).toBe(0);
+    expect(await prisma.heroPositionDailyStat.count()).toBe(1);
   });
 });
