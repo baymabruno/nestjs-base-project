@@ -1,6 +1,6 @@
 # Produção
 
-O site e a API rodam no Cloud Run (Google Cloud, projeto `game-meta`), e o banco fica no Supabase. Os valores vêm do `.env.production`, que fica fora do git.
+O site e a API rodam no Cloud Run (Google Cloud, projeto `game-meta`), e o banco fica no Supabase. A coleta dos dados, por enquanto, roda em outro servidor (veja [Coleta](#coleta)). Os valores vêm do `.env.production`, que fica fora do git.
 
 - Site: https://dota-metrics-web-56065436086.us-east1.run.app
 - API: https://dota-metrics-api-56065436086.us-east1.run.app
@@ -25,11 +25,8 @@ gcloud builds submit --config docker/cloudbuild.yaml --substitutions _API_IMAGE=
 gcloud run jobs deploy dota-metrics-migrate --image $IMAGES/api:$TAG --command prisma --args migrate,deploy --max-retries 0 --set-env-vars $ENV --set-secrets $SECRETS
 gcloud run jobs execute dota-metrics-migrate --wait
 
-# coleta
-gcloud run jobs deploy dota-metrics-ingest --image $IMAGES/api:$TAG --command node --args dist/ingest.js --max-retries 0 --task-timeout 900 --memory 1Gi --set-env-vars $ENV --set-secrets $SECRETS
-
-# API
-gcloud run deploy dota-metrics-api --image $IMAGES/api:$TAG --command node --args dist/main.js --allow-unauthenticated --max-instances 2 --set-env-vars $ENV,INGESTION_JOB=projects/game-meta/locations/us-east1/jobs/dota-metrics-ingest --set-secrets $SECRETS
+# API (INGESTION_RUN_ENABLED=false: a chamada das rotas de coleta não dispara nada aqui)
+gcloud run deploy dota-metrics-api --image $IMAGES/api:$TAG --command node --args dist/main.js --allow-unauthenticated --max-instances 2 --set-env-vars $ENV,INGESTION_RUN_ENABLED=false --set-secrets $SECRETS
 
 # site
 gcloud run deploy dota-metrics-web --image $IMAGES/web:$TAG --allow-unauthenticated --max-instances 1 --set-env-vars HOSTNAME=0.0.0.0,API_URL=https://dota-metrics-api-56065436086.us-east1.run.app --set-secrets INGESTION_TOKEN=INGESTION_TOKEN:latest
@@ -37,18 +34,45 @@ gcloud run deploy dota-metrics-web --image $IMAGES/web:$TAG --allow-unauthentica
 
 ## Coleta
 
-A coleta só roda quando alguém chama esta rota. Para manter os dados em dia, chame a cada 15 minutos pela sua cron:
+Por enquanto, a coleta **não roda no Google Cloud**: não há job de coleta no Cloud Run, e a API de lá não recebe o `INGESTION_JOB`. Os jobs continuam no projeto e rodam em outro servidor, com uma cópia do projeto e um `.env` apontando para o banco de produção (`DATABASE_URL`, `DIRECT_URL`, `DATABASE_CA_CERT`), com o mesmo `INGESTION_TOKEN` e com `SITE_URL=https://dota-metrics-web-56065436086.us-east1.run.app`.
 
-```
-GET https://dota-metrics-api-56065436086.us-east1.run.app/api/v1/ingestion/run?minutes=15
-Authorization: Bearer <INGESTION_TOKEN>
+Nesse servidor, a cron roda o programa de coleta de cada jogo, que faz uma coleta e termina:
+
+```bash
+# Dota 2, a cada 15 minutos (INGESTION_MINUTES: o intervalo da cron, a parcela da cota do OpenDota)
+INGESTION_GAME=dota2 INGESTION_MINUTES=15 node dist/ingest.js
+# Battlefield 6, a cada hora (roda até BF6_MAX_SECONDS, 55 minutos)
+INGESTION_GAME=battlefield-6 node dist/ingest.js
 ```
 
-Responde `200` quando a coleta começa e `202` quando a anterior ainda está rodando. Ajuste `minutes` ao intervalo da cron (por exemplo, `60` para uma vez por hora).
+Com o projeto em Docker nesse servidor, o mesmo é `./setup.sh backfill prod` e `GAME=battlefield-6 ./setup.sh backfill prod`. Uma coleta que encontra a anterior do mesmo jogo ainda rodando termina sem fazer nada. Se o servidor ficar ligado o tempo todo, o worker (`WORKER_ENABLED="true"`) também serve: ele coleta os dois jogos no próprio ritmo, e aí a cron não é necessária. Use um dos dois.
+
+- **Dota 2:** a cada 15 minutos.
+- **Battlefield 6:** a cada hora. Cada coleta roda por até 55 minutos (`BF6_MAX_SECONDS=3300`), verificando 1 perfil por segundo, cerca de 3.200 por coleta e 78 mil por dia: quase toda a cota da GameTools. A conta está em [Battlefield 6](BATTLEFIELD-6.md#8-capacidade-e-operação).
+
+No fim de cada coleta, o servidor limpa o cache do site de produção (`SITE_URL`, com o `INGESTION_TOKEN`), e o site passa a mostrar os números novos.
+
+**Na API do Cloud Run, as rotas de coleta não disparam nada.** Ela é publicada com `INGESTION_RUN_ENABLED=false`, e `/api/v1/<jogo>/ingestion/run` responde `404` sem iniciar coleta nem pegar a trava do jogo. Uma chamada por engano não gera custo nem atrapalha o servidor de coleta. As rotas de status (`/api/v1/<jogo>/ingestion/status`), da lista inicial e da limpeza do cache continuam valendo lá. No servidor de coleta, a chave fica com o padrão (`true`).
+
+**Se o job `dota-metrics-ingest` já existir no projeto**, apague-o com `gcloud run jobs delete dota-metrics-ingest`. Publique a API de novo (bloco acima) para ela perder o `INGESTION_JOB` e ganhar o `INGESTION_RUN_ENABLED=false`.
+
+**A rota antiga mudou:** `/api/v1/ingestion/run` passou a ser `/api/v1/dota2/ingestion/run`. Uma cron que ainda chame a antiga recebe `404`.
+
+### Lista inicial de jogadores do Battlefield 6
+
+A amostra do Battlefield 6 cresce sozinha pelos donos de servidores do Portal, pela varredura de prefixos e pelos jogadores buscados no site. Para acelerar, mande jogadores escolhidos (de leaderboards, streamers, clãs) por ids, nomes exatos (no PC, o nome da conta EA) ou prefixos para a varredura, até 10 mil de cada por chamada:
+
+```bash
+curl -X POST -H "Authorization: Bearer <INGESTION_TOKEN>" -H "Content-Type: application/json" \
+  -d '{"names": ["JackFrags"], "ids": [{"id": "247598934"}], "prefixes": ["sniper"], "platform": "pc"}' \
+  https://dota-metrics-api-56065436086.us-east1.run.app/api/v1/battlefield-6/ingestion/players
+```
+
+A resposta diz quantos entraram em cada fila. Os ids vão direto para a fila de atualização. Os nomes são procurados pelas próximas coletas (`BF6_SEED_NAMES_PER_RUN` por coleta), e os nomes não achados aparecem no status.
 
 No fim, a coleta limpa o cache do site, que passa a mostrar as estatísticas novas na próxima visita. Por isso o site roda numa instância só: o cache fica dentro dela.
 
-Depois de atualizar o banco de produção pela sua máquina (`./setup.sh backfill`), limpe o cache do site de produção:
+Se uma coleta rodou sem o `SITE_URL` (pela sua máquina, por exemplo), limpe o cache do site de produção:
 
 ```bash
 curl -H "Authorization: Bearer $(grep '^INGESTION_TOKEN=' .env.production | cut -d= -f2- | tr -d '"')" \
@@ -67,7 +91,7 @@ grep '^DATABASE_URL=' .env.production | cut -d= -f2- | tr -d '"\n' | gcloud secr
 
 ## Logs
 
-https://console.cloud.google.com/run?project=game-meta, no serviço ou job, aba **Registros**.
+https://console.cloud.google.com/run?project=game-meta, no serviço, aba **Registros**. Os logs da coleta ficam no servidor onde ela roda.
 
 ## Começar do zero num projeto novo
 

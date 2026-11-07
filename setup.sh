@@ -16,10 +16,11 @@
 #
 # Usage: ./setup.sh backfill [dev|prod]
 #
-#   backfill  one collection run, the same as GET /api/v1/ingestion/run:
-#             cleanup, new matches, STRATZ, details and statistics, in the
-#             database of the .env, then clears the cache of the website at
-#             SITE_URL; the app must be running
+#   backfill  one collection run, the same as GET /api/v1/<game>/ingestion/run,
+#             in the database of the .env, then clears the cache of the
+#             website at SITE_URL; the app must be running. The game comes
+#             from GAME: dota2 (default) or battlefield-6, e.g.
+#             GAME=battlefield-6 ./setup.sh backfill
 #
 # Usage: ./setup.sh rename <new-name>
 #
@@ -443,9 +444,10 @@ backfill() {
   docker ps --format '{{.Names}}' | grep -qx "$CONTAINER" ||
     fail "The application is not running. Run: $SETUP_CMD start $ENVIRONMENT"
 
-  info "Running a collection, as the ingestion route does, and clearing the website cache (1 to 4 minutes)"
+  local game="${GAME:-dota2}"
+  info "Running a collection of $game, as the ingestion route does, and clearing the website cache (1 to 4 minutes)"
   # the program of the Cloud Run job started by the route (src/ingest.ts)
-  docker exec "$CONTAINER" node dist/ingest.js
+  docker exec -e INGESTION_GAME="$game" "$CONTAINER" node dist/ingest.js
 }
 
 case "$COMMAND" in

@@ -1,7 +1,7 @@
 const { join } = require('path');
 
 const logFile = join(__dirname, 'logs', 'api.log');
-// WORKER_ENABLED="false" leaves the collection to POST /api/v1/ingestion/run,
+// WORKER_ENABLED="false" leaves the collection to GET /api/v1/<game>/ingestion/run,
 // called by an external scheduler
 const workerEnabled = process.env.WORKER_ENABLED !== 'false';
 
