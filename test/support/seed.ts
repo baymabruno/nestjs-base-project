@@ -1,7 +1,7 @@
-import { GameDataService } from '../../src/game-data/game-data.service.js';
-import { MatchesService } from '../../src/matches/matches.service.js';
+import { GameDataService } from '../../src/dota2/game-data/game-data.service.js';
+import { MatchesService } from '../../src/dota2/matches/matches.service.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
-import { StatsService } from '../../src/stats/stats.service.js';
+import { StatsService } from '../../src/dota2/stats/stats.service.js';
 import {
   fakeOpenDota,
   matchDetails,

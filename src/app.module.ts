@@ -9,11 +9,11 @@ import { RequestIdPropagation } from './common/request-id-propagation.js';
 import { AuthModule } from './authorization/authorization.module.js';
 import { Env, envSchema } from './config/env.validation.js';
 import { AllExceptionsFilter } from './filters/all-exceptions.filter.js';
+import { Dota2Module } from './dota2/dota2.module.js';
 import { HealthModule } from './health/health.module.js';
-import { IngestionRunModule } from './ingestion/ingestion-run.module.js';
+import { IngestionModule } from './ingestion/ingestion.module.js';
 import { ObserveModule, isObserveEnabled } from './observe.js';
 import { PrismaModule } from './prisma/prisma.module.js';
-import { StatsModule } from './stats/stats.module.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -47,8 +47,9 @@ import { UsersModule } from './users/users.module.js';
     AuthModule,
     UsersModule,
     HealthModule,
-    StatsModule,
-    IngestionRunModule,
+    IngestionModule,
+    // each game under its own prefix: /api/v1/dota2/...
+    Dota2Module,
   ],
   controllers: [AppController],
   providers: [

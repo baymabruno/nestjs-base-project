@@ -11,7 +11,7 @@ process.env.JWT_PRIVATE_KEY ??= keys.JWT_PRIVATE_KEY;
 process.env.JWT_PUBLIC_KEY ??= keys.JWT_PUBLIC_KEY;
 // the e2e tests simulate a reverse proxy with X-Forwarded-For
 process.env.TRUST_PROXY ??= '1';
-// the collection route (POST /api/v1/ingestion/run) is enabled
+// the collection route (GET /api/v1/<game>/ingestion/run) is enabled
 process.env.INGESTION_TOKEN = 'e2e-ingestion-token-0123456789abcdef';
 // no website: the tests never call the cache clearing of a real one
 process.env.SITE_URL = '';

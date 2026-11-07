@@ -5,8 +5,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Env } from '../config/env.validation.js';
-import { IngestionStart, IngestionRunQuery } from './ingestion-run.schemas.js';
-import { IngestionRunService, LOCK } from './ingestion-run.service.js';
+import { IngestionRunner } from './ingestion-runner.js';
+import { IngestionRunQuery, IngestionStart } from './ingestion.schemas.js';
 import { JobStateService } from './job-state.service.js';
 
 // credentials of the service account of the Cloud Run instance
@@ -15,15 +15,15 @@ const METADATA_TOKEN_URL =
 const CLOUD_RUN_API = 'https://run.googleapis.com/v2';
 // a run just started holds this lock while the Cloud Run job boots (it takes
 // the run lock only a few seconds later): a call in between gets "running"
-const START_LOCK = 'ingestion-start';
 const START_LOCK_MS = 2 * 60 * 1000;
 
 /**
- * Starts a collection run and returns at once, so the scheduler does not
- * wait (GET /api/v1/ingestion/run). On Cloud Run, where the CPU stops after
- * the response, it starts the Cloud Run job INGESTION_JOB, which runs the
- * collection in its own container (src/ingest.ts); elsewhere (docker
- * compose), it runs it in the background of this process.
+ * Starts the collection run of a game and returns at once, so the scheduler
+ * does not wait (GET /api/v1/<game>/ingestion/run). On Cloud Run, where the
+ * CPU stops after the response, it starts the Cloud Run job INGESTION_JOB,
+ * which runs the collection of the game (INGESTION_GAME) in its own container
+ * (src/ingest.ts); elsewhere (docker compose), it runs it in the background
+ * of this process.
  */
 @Injectable()
 export class IngestionTriggerService {
@@ -31,7 +31,6 @@ export class IngestionTriggerService {
   private readonly job?: string;
 
   constructor(
-    private readonly runs: IngestionRunService,
     private readonly jobs: JobStateService,
     config: ConfigService<Env, true>,
   ) {
@@ -39,24 +38,27 @@ export class IngestionTriggerService {
   }
 
   async start(
+    runner: IngestionRunner,
     { minutes }: IngestionRunQuery,
     now = new Date(),
   ): Promise<IngestionStart> {
     // a run in progress (or just started): the scheduler is answered, and
     // nothing starts; the run itself checks the lock too
     const running =
-      (await this.jobs.isLocked(LOCK, now)) ||
-      !(await this.jobs.tryLock(START_LOCK, START_LOCK_MS, now));
+      (await this.jobs.isLocked(runner.lock, now)) ||
+      !(await this.jobs.tryLock(`${runner.lock}-start`, START_LOCK_MS, now));
     if (running) return { status: 'running' };
 
     if (this.job) {
-      await this.startJob(this.job, minutes);
+      await this.startJob(this.job, runner, minutes);
       return { status: 'started', mode: 'job', startedAt: now.toISOString() };
     }
 
-    void this.runs.run({ minutes }).catch((error: Error) => {
+    void runner.run({ minutes }).catch((error: Error) => {
       // another run took the lock in the meantime, or the run failed
-      this.logger.warn(`Background collection run: ${error.message}`);
+      this.logger.warn(
+        `Background collection run (${runner.game}): ${error.message}`,
+      );
     });
     return {
       status: 'started',
@@ -65,8 +67,15 @@ export class IngestionTriggerService {
     };
   }
 
-  /** Executes the Cloud Run job, with the minutes as INGESTION_MINUTES */
-  private async startJob(job: string, minutes: number): Promise<void> {
+  /**
+   * Executes the Cloud Run job, with the game as INGESTION_GAME and the
+   * minutes as INGESTION_MINUTES
+   */
+  private async startJob(
+    job: string,
+    runner: IngestionRunner,
+    minutes: number,
+  ): Promise<void> {
     try {
       const credentials = await fetch(METADATA_TOKEN_URL, {
         headers: { 'Metadata-Flavor': 'Google' },
@@ -87,7 +96,12 @@ export class IngestionTriggerService {
         body: JSON.stringify({
           overrides: {
             containerOverrides: [
-              { env: [{ name: 'INGESTION_MINUTES', value: String(minutes) }] },
+              {
+                env: [
+                  { name: 'INGESTION_GAME', value: runner.game },
+                  { name: 'INGESTION_MINUTES', value: String(minutes) },
+                ],
+              },
             ],
           },
         }),
@@ -99,7 +113,7 @@ export class IngestionTriggerService {
       }
     } catch (error) {
       this.logger.error(
-        `Collection job not started: ${(error as Error).message}`,
+        `Collection job of ${runner.game} not started: ${(error as Error).message}`,
       );
       throw new ServiceUnavailableException('The collection job did not start');
     }

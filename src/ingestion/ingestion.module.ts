@@ -1,21 +1,28 @@
 import { Module } from '@nestjs/common';
-import { GameDataModule } from '../game-data/game-data.module.js';
-import { MatchesModule } from '../matches/matches.module.js';
-import { OpenDotaModule } from '../opendota/opendota.module.js';
-import { StatsModule } from '../stats/stats.module.js';
-import { StratzModule } from '../stratz/stratz.module.js';
-import { IngestionScheduler } from './ingestion.scheduler.js';
-import { IngestionService } from './ingestion.service.js';
+import { IngestionTokenGuard } from './ingestion-token.guard.js';
+import { IngestionTriggerService } from './ingestion-trigger.service.js';
+import { IngestionController } from './ingestion.controller.js';
+import { JobStateService } from './job-state.service.js';
 import { SiteCacheService } from './site-cache.service.js';
 
+/**
+ * What the collections of every game share: the locks and summaries of the
+ * runs (job_states), their start by a scheduler, the token of the routes and
+ * the cache of the website
+ */
 @Module({
-  imports: [
-    OpenDotaModule,
-    GameDataModule,
-    MatchesModule,
-    StatsModule,
-    StratzModule,
+  controllers: [IngestionController],
+  providers: [
+    JobStateService,
+    SiteCacheService,
+    IngestionTriggerService,
+    IngestionTokenGuard,
   ],
-  providers: [IngestionService, IngestionScheduler, SiteCacheService],
+  exports: [
+    JobStateService,
+    SiteCacheService,
+    IngestionTriggerService,
+    IngestionTokenGuard,
+  ],
 })
 export class IngestionModule {}

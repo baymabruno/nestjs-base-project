@@ -20,9 +20,9 @@ describe('Stats (e2e)', () => {
     await app.close();
   });
 
-  it('/api/v1/meta (GET)', () => {
+  it('/api/v1/dota2/meta (GET)', () => {
     return request(app.getHttpServer())
-      .get('/api/v1/meta')
+      .get('/api/v1/dota2/meta')
       .expect(200)
       .expect((res) =>
         expect(res.body).toMatchObject({
@@ -32,9 +32,9 @@ describe('Stats (e2e)', () => {
       );
   });
 
-  it('/api/v1/heroes (GET)', () => {
+  it('/api/v1/dota2/heroes (GET)', () => {
     return request(app.getHttpServer())
-      .get('/api/v1/heroes?source=public&minMatches=2')
+      .get('/api/v1/dota2/heroes?source=public&minMatches=2')
       .expect(200)
       .expect((res) => {
         expect(res.body.patch.name).toBe('7.41');
@@ -46,9 +46,9 @@ describe('Stats (e2e)', () => {
       });
   });
 
-  it('/api/v1/heroes/:heroId (GET)', () => {
+  it('/api/v1/dota2/heroes/:heroId (GET)', () => {
     return request(app.getHttpServer())
-      .get('/api/v1/heroes/1?minItemCost=3000')
+      .get('/api/v1/dota2/heroes/1?minItemCost=3000')
       .expect(200)
       .expect((res) => {
         expect(res.body.hero.localizedName).toBe('Anti-Mage');
@@ -58,9 +58,9 @@ describe('Stats (e2e)', () => {
       });
   });
 
-  it('/api/v1/meta/heroes (GET)', () => {
+  it('/api/v1/dota2/meta/heroes (GET)', () => {
     return request(app.getHttpServer())
-      .get('/api/v1/meta/heroes?source=public')
+      .get('/api/v1/dota2/meta/heroes?source=public')
       .expect(200)
       .expect((res) => {
         expect(res.body.patch.name).toBe('7.41');
@@ -79,14 +79,14 @@ describe('Stats (e2e)', () => {
     'rejects an invalid meta filter: %s',
     async (filter) => {
       await request(app.getHttpServer())
-        .get(`/api/v1/meta/heroes?${filter}`)
+        .get(`/api/v1/dota2/meta/heroes?${filter}`)
         .expect(400);
     },
   );
 
-  it('/api/v1/heroes/:heroId/matchups (GET)', () => {
+  it('/api/v1/dota2/heroes/:heroId/matchups (GET)', () => {
     return request(app.getHttpServer())
-      .get('/api/v1/heroes/1/matchups?source=public')
+      .get('/api/v1/dota2/heroes/1/matchups?source=public')
       .expect(200)
       .expect((res) => {
         expect(res.body.hero).toMatchObject({ id: 1, matches: 2, winRate: 1 });
@@ -94,9 +94,9 @@ describe('Stats (e2e)', () => {
       });
   });
 
-  it('/api/v1/heroes/:heroId/item-timings (GET)', () => {
+  it('/api/v1/dota2/heroes/:heroId/item-timings (GET)', () => {
     return request(app.getHttpServer())
-      .get('/api/v1/heroes/1/item-timings?minItemCost=3000')
+      .get('/api/v1/dota2/heroes/1/item-timings?minItemCost=3000')
       .expect(200)
       .expect((res) => {
         expect(res.body.matches).toBe(1);
@@ -108,13 +108,13 @@ describe('Stats (e2e)', () => {
 
   it('returns 404 for the matchups of an unknown hero', () => {
     return request(app.getHttpServer())
-      .get('/api/v1/heroes/999/matchups')
+      .get('/api/v1/dota2/heroes/999/matchups')
       .expect(404);
   });
 
-  it('/api/v1/meta/roles (GET) without data', () => {
+  it('/api/v1/dota2/meta/roles (GET) without data', () => {
     return request(app.getHttpServer())
-      .get('/api/v1/meta/roles?position=1')
+      .get('/api/v1/dota2/meta/roles?position=1')
       .expect(200)
       .expect((res) =>
         expect(res.body).toMatchObject({ available: false, heroes: [] }),
@@ -123,13 +123,13 @@ describe('Stats (e2e)', () => {
 
   it('rejects an invalid position', () => {
     return request(app.getHttpServer())
-      .get('/api/v1/meta/roles?position=6')
+      .get('/api/v1/dota2/meta/roles?position=6')
       .expect(400);
   });
 
-  it('/api/v1/heroes/:heroId/abilities (GET)', () => {
+  it('/api/v1/dota2/heroes/:heroId/abilities (GET)', () => {
     return request(app.getHttpServer())
-      .get('/api/v1/heroes/1/abilities')
+      .get('/api/v1/dota2/heroes/1/abilities')
       .expect(200)
       .expect((res) => {
         expect(res.body.skillBuild.matches).toBe(1);
@@ -138,9 +138,9 @@ describe('Stats (e2e)', () => {
       });
   });
 
-  it('/api/v1/heroes/:heroId/roles (GET) without data', () => {
+  it('/api/v1/dota2/heroes/:heroId/roles (GET) without data', () => {
     return request(app.getHttpServer())
-      .get('/api/v1/heroes/1/roles')
+      .get('/api/v1/dota2/heroes/1/roles')
       .expect(200)
       .expect((res) =>
         expect(res.body).toMatchObject({ available: false, positions: [] }),
@@ -149,11 +149,13 @@ describe('Stats (e2e)', () => {
 
   it('rejects invalid filters', () => {
     return request(app.getHttpServer())
-      .get('/api/v1/heroes?source=ranked')
+      .get('/api/v1/dota2/heroes?source=ranked')
       .expect(400);
   });
 
   it('returns 404 for an unknown hero', () => {
-    return request(app.getHttpServer()).get('/api/v1/heroes/999').expect(404);
+    return request(app.getHttpServer())
+      .get('/api/v1/dota2/heroes/999')
+      .expect(404);
   });
 });

@@ -2,81 +2,26 @@ import {
   Controller,
   Get,
   NotFoundException,
-  Query,
-  Res,
   ServiceUnavailableException,
-  UseGuards,
 } from '@nestjs/common';
 import {
-  ApiAcceptedResponse,
-  ApiHeader,
-  ApiNotFoundResponse,
   ApiOkResponse,
   ApiServiceUnavailableResponse,
   ApiTags,
-  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { IngestionAuth } from './ingestion-auth.decorator.js';
 import {
-  ingestionRunQuerySchema,
-  ingestionStartSchema,
-  ingestionStatusSchema,
   siteCacheClearSchema,
-  type IngestionRunQuery,
-  type IngestionStart,
-  type IngestionStatus,
   type SiteCacheClear,
-} from './ingestion-run.schemas.js';
-import { LOCK } from './ingestion-run.service.js';
-import { IngestionTokenGuard } from './ingestion-token.guard.js';
-import { IngestionTriggerService } from './ingestion-trigger.service.js';
-import { JobStateService } from './job-state.service.js';
+} from './ingestion.schemas.js';
 import { SiteCacheService } from './site-cache.service.js';
-import type { Response } from 'express';
 
-const TOKEN_HEADER = {
-  name: 'Authorization',
-  description: 'Bearer <INGESTION_TOKEN>',
-  required: true,
-};
-
-// the collection started by a scheduler, instead of the worker process
+// what the collections of every game share: the cache of the website
 @ApiTags('Ingestion')
 @Controller('/ingestion')
-@UseGuards(IngestionTokenGuard)
-@ApiHeader(TOKEN_HEADER)
-@ApiUnauthorizedResponse({ description: 'Missing or invalid token' })
-@ApiNotFoundResponse({ description: 'INGESTION_TOKEN is not set' })
+@IngestionAuth()
 export class IngestionController {
-  constructor(
-    private readonly trigger: IngestionTriggerService,
-    private readonly jobs: JobStateService,
-    private readonly siteCache: SiteCacheService,
-  ) {}
-
-  @Get('/run')
-  @ApiOkResponse({
-    description:
-      'Idle: a collection run (what the worker does) started in the background; the answer does not wait for it (see /ingestion/status)',
-    standardSchema: ingestionStartSchema,
-  })
-  @ApiAcceptedResponse({
-    description: 'A run is still in progress: none started',
-    standardSchema: ingestionStartSchema,
-  })
-  @ApiServiceUnavailableResponse({
-    description: 'The Cloud Run job (INGESTION_JOB) did not start',
-  })
-  async run(
-    @Query({ schema: ingestionRunQuerySchema }) query: IngestionRunQuery,
-    @Res({ passthrough: true }) response: Response,
-  ): Promise<IngestionStart> {
-    // Express answers HEAD with this route too (without the body): some
-    // schedulers call with HEAD, and it starts the run the same way
-    const result = await this.trigger.start(query);
-    // 200: started now; 202: the previous run is still in progress
-    response.status(result.status === 'started' ? 200 : 202);
-    return result;
-  }
+  constructor(private readonly siteCache: SiteCacheService) {}
 
   /**
    * Clears the cache of the website at SITE_URL, as each collection does at
@@ -101,21 +46,5 @@ export class IngestionController {
       );
     }
     return { cleared: true };
-  }
-
-  @Get('/status')
-  @ApiOkResponse({
-    description: 'Whether a run is in progress and the summary of the last one',
-    standardSchema: ingestionStatusSchema,
-  })
-  async status(): Promise<IngestionStatus> {
-    const [running, state] = await Promise.all([
-      this.jobs.isLocked(LOCK),
-      this.jobs.getState(LOCK),
-    ]);
-    return {
-      running,
-      lastRun: (state?.lastResult as IngestionStatus['lastRun']) ?? null,
-    };
   }
 }

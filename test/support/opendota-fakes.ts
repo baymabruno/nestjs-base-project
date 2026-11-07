@@ -1,10 +1,10 @@
-import { OpenDotaClient } from '../../src/opendota/opendota.client.js';
-import { StratzClient } from '../../src/stratz/stratz.client.js';
+import { OpenDotaClient } from '../../src/dota2/opendota/opendota.client.js';
+import { StratzClient } from '../../src/dota2/stratz/stratz.client.js';
 import {
   MatchDetails,
   ProMatch,
   PublicMatch,
-} from '../../src/opendota/opendota.schemas.js';
+} from '../../src/dota2/opendota/opendota.schemas.js';
 
 // unix time of the tests: inside patch 7.41
 export const NOW = 1_791_000_000;

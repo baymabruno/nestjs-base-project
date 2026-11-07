@@ -7,8 +7,8 @@ import { createTestApp } from './support/app.js';
 import { resetDatabase } from './support/database.js';
 
 const TOKEN = process.env.INGESTION_TOKEN;
-const RUN = '/api/v1/ingestion/run';
-const STATUS = '/api/v1/ingestion/status';
+const RUN = '/api/v1/dota2/ingestion/run';
+const STATUS = '/api/v1/dota2/ingestion/status';
 const CLEAR_CACHE = '/api/v1/ingestion/clear-cache';
 
 // the collection started by a scheduler (instead of the worker)
@@ -162,7 +162,10 @@ describe('Ingestion (e2e)', () => {
         .set('Authorization', `Bearer ${TOKEN}`)
         .expect(200);
 
-      expect(start).toHaveBeenCalledWith({ minutes: 15 });
+      expect(start).toHaveBeenCalledWith(
+        expect.objectContaining({ game: 'dota2' }),
+        { minutes: 15 },
+      );
     });
 
     it('starts the collection and answers at once (200)', async () => {
@@ -172,7 +175,10 @@ describe('Ingestion (e2e)', () => {
         .expect(200)
         .expect((res) => expect(res.body).toEqual(started));
 
-      expect(start).toHaveBeenCalledWith({ minutes: 30 });
+      expect(start).toHaveBeenCalledWith(
+        expect.objectContaining({ game: 'dota2' }),
+        { minutes: 30 },
+      );
     });
   });
 });

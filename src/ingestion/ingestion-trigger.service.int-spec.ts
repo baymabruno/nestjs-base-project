@@ -6,7 +6,7 @@ import {
 } from '../../test/support/database.js';
 import { Env } from '../config/env.validation.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { IngestionRunService } from './ingestion-run.service.js';
+import { IngestionRunner } from './ingestion-runner.js';
 import { IngestionTriggerService } from './ingestion-trigger.service.js';
 import { JobStateService } from './job-state.service.js';
 
@@ -35,15 +35,16 @@ describe('IngestionTriggerService', () => {
     await prisma.$disconnect();
   });
 
+  const runner: IngestionRunner = { game: 'dota2', lock: 'ingestion', run };
+
   const createTrigger = (job?: string) =>
     new IngestionTriggerService(
-      { run } as unknown as IngestionRunService,
       jobs,
       new ConfigService({ INGESTION_JOB: job }) as ConfigService<Env, true>,
     );
 
   it('runs the collection in the background of the process', async () => {
-    const result = await createTrigger().start({ minutes: 30 });
+    const result = await createTrigger().start(runner, { minutes: 30 });
 
     expect(result).toMatchObject({ status: 'started', mode: 'background' });
     expect(run).toHaveBeenCalledWith({ minutes: 30 });
@@ -52,17 +53,17 @@ describe('IngestionTriggerService', () => {
   it('answers at once, without waiting for the run', async () => {
     run.mockReturnValue(new Promise(() => {}));
 
-    await expect(createTrigger().start({ minutes: 15 })).resolves.toMatchObject(
-      {
-        mode: 'background',
-      },
-    );
+    await expect(
+      createTrigger().start(runner, { minutes: 15 }),
+    ).resolves.toMatchObject({
+      mode: 'background',
+    });
   });
 
   it('starts nothing while another run holds the lock', async () => {
     await jobs.tryLock('ingestion', 60_000);
 
-    expect(await createTrigger(JOB).start({ minutes: 15 })).toEqual({
+    expect(await createTrigger(JOB).start(runner, { minutes: 15 })).toEqual({
       status: 'running',
     });
     expect(run).not.toHaveBeenCalled();
@@ -78,11 +79,13 @@ describe('IngestionTriggerService', () => {
     );
     const trigger = createTrigger(JOB);
 
-    expect(await trigger.start({ minutes: 15 })).toMatchObject({
+    expect(await trigger.start(runner, { minutes: 15 })).toMatchObject({
       status: 'started',
     });
     // the job has not taken the run lock yet
-    expect(await trigger.start({ minutes: 15 })).toEqual({ status: 'running' });
+    expect(await trigger.start(runner, { minutes: 15 })).toEqual({
+      status: 'running',
+    });
   });
 
   it('starts the Cloud Run job, with the minutes', async () => {
@@ -92,7 +95,7 @@ describe('IngestionTriggerService', () => {
       .mockResolvedValueOnce(Response.json({ name: 'operation' }));
     vi.stubGlobal('fetch', fetch);
 
-    const result = await createTrigger(JOB).start({ minutes: 20 });
+    const result = await createTrigger(JOB).start(runner, { minutes: 20 });
 
     expect(result).toMatchObject({ status: 'started', mode: 'job' });
     expect(run).not.toHaveBeenCalled();
@@ -105,10 +108,29 @@ describe('IngestionTriggerService', () => {
     expect(JSON.parse(init.body)).toEqual({
       overrides: {
         containerOverrides: [
-          { env: [{ name: 'INGESTION_MINUTES', value: '20' }] },
+          {
+            env: [
+              { name: 'INGESTION_GAME', value: 'dota2' },
+              { name: 'INGESTION_MINUTES', value: '20' },
+            ],
+          },
         ],
       },
     });
+  });
+
+  it('keeps the lock of each game apart', async () => {
+    await jobs.tryLock('ingestion', 60_000);
+    const other: IngestionRunner = {
+      game: 'battlefield-6',
+      lock: 'other',
+      run,
+    };
+
+    expect(await createTrigger().start(other, { minutes: 15 })).toMatchObject({
+      status: 'started',
+    });
+    expect(run).toHaveBeenCalledTimes(1);
   });
 
   it('reports a job that did not start', async () => {
@@ -120,8 +142,8 @@ describe('IngestionTriggerService', () => {
         .mockResolvedValueOnce(new Response('denied', { status: 403 })),
     );
 
-    await expect(createTrigger(JOB).start({ minutes: 15 })).rejects.toThrow(
-      ServiceUnavailableException,
-    );
+    await expect(
+      createTrigger(JOB).start(runner, { minutes: 15 }),
+    ).rejects.toThrow(ServiceUnavailableException);
   });
 });
