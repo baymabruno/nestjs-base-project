@@ -244,13 +244,13 @@ describe('RolesService', () => {
         // no lane data in this test
         lane: null,
       });
-      // the worst mid in win rate and in pick rate
+      // 100 matches as mid: not ranked (more than 100 are needed)
       expect(result.positions[1]).toMatchObject({
         matches: 100,
         share: 0.1,
-        rank: 2,
-        score: 0,
-        tier: 'D',
+        rank: null,
+        score: null,
+        tier: null,
       });
       expect(result.positions[2]).toMatchObject({
         position: 3,
@@ -308,18 +308,27 @@ describe('RolesService', () => {
       expect(positions[1].lane).toBeNull();
     });
 
-    it('scores every role the hero played, even with few matches', async () => {
+    it('ranks a role only with more than 100 matches of the hero', async () => {
       await store([
-        { heroId: 1, position: 1, matches: 9, wins: 5 },
+        { heroId: 1, position: 1, matches: 100, wins: 60 },
         { heroId: 2, position: 1, matches: 500, wins: 250 },
+        { heroId: 1, position: 2, matches: 101, wins: 50 },
       ]);
 
-      const [carry, mid] = (await service.getHeroRoles(1, {}, now)).positions;
+      const [carry, mid, offlane] = (await service.getHeroRoles(1, {}, now))
+        .positions;
 
-      expect(carry).toMatchObject({ matches: 9, rank: 2, rankedHeroes: 2 });
-      expect(carry.score).not.toBeNull();
+      // 100 matches: shown, but not ranked nor scored
+      expect(carry).toMatchObject({
+        matches: 100,
+        rank: null,
+        rankedHeroes: 1,
+        score: null,
+      });
+      expect(mid).toMatchObject({ matches: 101, rank: 1, rankedHeroes: 1 });
+      expect(mid.score).not.toBeNull();
       // a role without matches has no score
-      expect(mid).toMatchObject({ matches: 0, score: null, rank: null });
+      expect(offlane).toMatchObject({ matches: 0, score: null, rank: null });
     });
 
     it('filters by rank', async () => {

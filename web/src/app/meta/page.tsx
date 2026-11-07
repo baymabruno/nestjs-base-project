@@ -1,59 +1,17 @@
 import type { Metadata } from "next";
 import {
   ApiError,
-  getMeta,
   getMetaHeroes,
   getRoles,
-  type Meta,
   type MetaHeroes,
   type Roles,
-  type Source,
 } from "@/lib/api";
 import { parseFilters, type Filters } from "@/lib/filters";
-import {
-  bracketLabel,
-  dateTime,
-  integer,
-  periodLabel,
-} from "@/lib/format";
+import { bracketLabel, integer } from "@/lib/format";
 import { HeroTable } from "./hero-table";
 import { TopRoles } from "./top-roles";
 
 export const metadata: Metadata = { title: "Meta" };
-
-function Summary({
-  meta,
-  data,
-  source,
-}: {
-  meta: Meta | null;
-  data: MetaHeroes;
-  source: Source | undefined;
-}) {
-  const stats = [
-    { label: "Patch", value: data.patch?.name ?? "–" },
-    {
-      label: "Período",
-      value: periodLabel(source, data.publicWindowHours, data.patch?.name),
-    },
-    { label: "Partidas no filtro", value: integer(data.matches) },
-    { label: "Heróis exibidos", value: integer(data.heroes.length) },
-    {
-      label: "Atualizado em",
-      value: meta ? dateTime(meta.updatedAt) : "–",
-    },
-  ];
-  return (
-    <div className="summary">
-      {stats.map((stat) => (
-        <div key={stat.label} className="stat">
-          <div className="stat-label">{stat.label}</div>
-          <div className="stat-value">{stat.value}</div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 const ROLE_NAMES = ["Carry", "Mid", "Offlane", "Support", "Hard Support"];
 
@@ -180,15 +138,14 @@ export default async function MetaPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const filters = parseFilters(await searchParams);
+  const parsed = parseFilters(await searchParams);
+  // the page opens in Carry: a role is always chosen
+  const filters = { ...parsed, role: parsed.role ?? (1 as const) };
 
-  let meta: Meta | null;
   let data: MetaHeroes;
   let roles: Roles | null;
-  let byRole: Roles[] | null;
   try {
-    [meta, data, roles, byRole] = await Promise.all([
-      getMeta(),
+    [data, roles] = await Promise.all([
       getMetaHeroes({
         source: filters.source,
         bracket: filters.bracket,
@@ -198,14 +155,6 @@ export default async function MetaPage({
       filters.source === "pro"
         ? null
         : getRoles({ position: filters.role, bracket: filters.bracket }),
-      // "Todas": the best hero of each role in the top heroes
-      filters.role
-        ? null
-        : Promise.all(
-            ([1, 2, 3, 4, 5] as const).map((position) =>
-              getRoles({ position, bracket: filters.bracket }),
-            ),
-          ),
     ]);
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
@@ -228,25 +177,12 @@ export default async function MetaPage({
         das últimas 24 horas.
       </p>
       {filters.source !== "pro" && (
-        <TopRoles filters={filters} roles={roles} byRole={byRole} />
+        <TopRoles filters={filters} roles={roles} />
       )}
-      {filters.role && roles?.available ? (
+      {roles?.available ? (
         <RoleSection filters={filters} roles={roles} allRoles={data} />
       ) : (
-        <>
-          <h2 className="section-title">Todos os heróis</h2>
-          <Summary meta={meta} data={data} source={filters.source} />
-          {data.heroes.length > 0 ? (
-            <HeroTable
-              key={`all-${filters.bracket}`}
-              heroes={data.heroes}
-            />
-          ) : (
-            <>
-              <p className="notice">Ainda não há partidas para este rank.</p>
-            </>
-          )}
-        </>
+        <p className="notice">Os dados por função ainda não estão disponíveis.</p>
       )}
       <Legend draftMatches={data.draftMatches} />
     </>

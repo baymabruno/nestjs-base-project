@@ -37,6 +37,12 @@ export const heroIdSchema = z.strictObject({
   heroId: z.coerce.number().int().positive(),
 });
 
+/**
+ * Fewest matches of a hero in a role to be ranked: the role tables, the top
+ * heroes and the score of the hero page leave out the ones with fewer
+ */
+export const MIN_ROLE_MATCHES = 101;
+
 const rate = z.number().describe('From 0 to 1');
 
 const patchSchema = z
@@ -305,9 +311,9 @@ export const rolesQuerySchema = z
       .int()
       .min(1)
       .max(1000000)
-      .default(1)
+      .default(MIN_ROLE_MATCHES)
       .describe(
-        'Leaves out heroes with fewer matches in the role (default: every hero)',
+        `Leaves out heroes with fewer matches in the role (default: ${MIN_ROLE_MATCHES}, more than 100)`,
       ),
   })
   .meta({ id: 'RolesQuery' });

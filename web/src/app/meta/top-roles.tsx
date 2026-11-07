@@ -12,8 +12,7 @@ import {
   scoreLabel,
 } from "@/lib/format";
 
-const ROLES: { value?: Position; label: string }[] = [
-  { label: "Todas" },
+const ROLES: { value: Position; label: string }[] = [
   { value: 1, label: "Carry" },
   { value: 2, label: "Mid" },
   { value: 3, label: "Offlane" },
@@ -70,49 +69,22 @@ function Card({ position, hero }: { position: Position; hero: RoleHero }) {
 }
 
 /**
- * "Todas": the best hero of each role, then the next best of any role (by
- * score, without a hero already shown) to fill the 6 cards; each card shows
- * the score of the hero in the role of the card
- */
-function allRolesCards(byRole: Roles[]) {
-  const cards = byRole.flatMap((ranking, index) =>
-    ranking.heroes[0]
-      ? [{ position: (index + 1) as Position, hero: ranking.heroes[0] }]
-      : [],
-  );
-  const shown = new Set(cards.map((card) => card.hero.id));
-  const next = byRole
-    .flatMap((ranking, index) =>
-      ranking.heroes.map((hero) => ({ position: (index + 1) as Position, hero })),
-    )
-    .filter((card) => !shown.has(card.hero.id))
-    .sort((a, b) => b.hero.score - a.hero.score)[0];
-  return next ? [...cards, next] : cards;
-}
-
-/**
- * Top heroes, in the style of the Dota 2 client: in "Todas", the best hero
- * of each role; in a role, its best heroes. By the score of the role (STRATZ
- * data of the last 24 hours).
+ * Top heroes of the role chosen, in the style of the Dota 2 client: its best
+ * heroes by the score of the role (STRATZ data of the last 24 hours)
  */
 export function TopRoles({
   filters,
   roles,
-  byRole,
 }: {
-  filters: Filters;
+  /** with the role chosen (Carry when none) */
+  filters: Filters & { role: Position };
   /** the role chosen (STRATZ) */
   roles: Roles | null;
-  /** "Todas": every role, from carry to hard support */
-  byRole: Roles[] | null;
 }) {
   const role = filters.role;
-  const cards = role
-    ? (roles?.heroes ?? [])
-        .slice(0, CARDS)
-        .map((hero) => ({ position: role, hero }))
-    : allRolesCards(byRole ?? []);
-  const available = role ? roles?.available : byRole?.some((r) => r.available);
+  const cards = (roles?.heroes ?? [])
+    .slice(0, CARDS)
+    .map((hero) => ({ position: role, hero }));
 
   return (
     <section className="top-roles">
@@ -122,7 +94,7 @@ export function TopRoles({
             key={tab.label}
             href={filterHref("/meta", filters, { role: tab.value })}
             role="tab"
-            aria-selected={tab.value === filters.role}
+            aria-selected={tab.value === role}
             scroll={false}
           >
             {tab.label}
@@ -131,7 +103,7 @@ export function TopRoles({
         ))}
       </div>
       <h2 className="section-title">Top heróis</h2>
-      {!available ? (
+      {!roles?.available ? (
         <p className="notice">
           Os dados por função ainda não estão disponíveis.
         </p>
@@ -144,32 +116,18 @@ export function TopRoles({
               <Card key={`${card.position}-${card.hero.id}`} {...card} />
             ))}
           </div>
-          {role ? (
-            <p className="hint">
-              Os heróis de maior nota da função, em partidas ranqueadas
-              Immortal (All Pick) das últimas 24 horas, com dados do{" "}
-              <a href="https://stratz.com" target="_blank" rel="noreferrer">
-                STRATZ
-              </a>
-              . A nota (0 a 99) combina a win rate e a contestação na função (a
-              pick rate mais os banimentos do herói, na parcela das escolhas
-              dele nessa função), como no Dota2ProTracker, e é esticada entre os
-              heróis da função: o melhor fica com 99. Passe o mouse num cartão
-              para ver as partidas.
-            </p>
-          ) : (
-            <p className="hint">
-              O herói de maior nota de cada função, e o próximo de maior nota em
-              qualquer função, em partidas ranqueadas Immortal (All Pick) das
-              últimas 24 horas, com dados do{" "}
-              <a href="https://stratz.com" target="_blank" rel="noreferrer">
-                STRATZ
-              </a>
-              . A win rate e a nota são as do herói na função do cartão; a nota
-              é esticada entre os heróis da função (o melhor fica com 99).
-              Passe o mouse num cartão para ver as partidas.
-            </p>
-          )}
+          <p className="hint">
+            Os heróis de maior nota da função, em partidas ranqueadas Immortal
+            (All Pick) das últimas 24 horas, com dados do{" "}
+            <a href="https://stratz.com" target="_blank" rel="noreferrer">
+              STRATZ
+            </a>
+            . A nota (0 a 99) combina a win rate e a contestação na função (a
+            pick rate mais os banimentos do herói, na parcela das escolhas dele
+            nessa função), como no Dota2ProTracker, e é esticada entre os heróis
+            da função: o melhor fica com 99. Passe o mouse num cartão para ver as
+            partidas.
+          </p>
         </>
       )}
     </section>

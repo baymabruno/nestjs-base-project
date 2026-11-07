@@ -7,6 +7,7 @@ import { scoreHeroes } from './score.js';
 import {
   HeroRoles,
   HeroRolesQuery,
+  MIN_ROLE_MATCHES,
   Roles,
   RolesQuery,
 } from './schemas/stats.schemas.js';
@@ -140,7 +141,10 @@ export class RolesService {
 
     const rankings = await Promise.all(
       POSITIONS.map((position) =>
-        this.getHeroes({ position, bracket, minMatches: 1 }, now),
+        this.getHeroes(
+          { position, bracket, minMatches: MIN_ROLE_MATCHES },
+          now,
+        ),
       ),
     );
     const [{ available, day }] = rankings;

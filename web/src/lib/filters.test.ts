@@ -8,7 +8,6 @@ describe("parseFilters", () => {
       bracket: "immortal",
       minMatches: 1,
       role: undefined,
-      allRoles: undefined,
     });
   });
 
@@ -26,11 +25,8 @@ describe("parseFilters", () => {
     ).toEqual(parseFilters({}));
   });
 
-  it("reads all roles chosen explicitly", () => {
-    expect(parseFilters({ role: "all" })).toMatchObject({
-      role: undefined,
-      allRoles: true,
-    });
+  it("reads all roles, from older links, as the default role", () => {
+    expect(parseFilters({ role: "all" }).role).toBeUndefined();
   });
 
   it("uses the first value of a repeated parameter", () => {
@@ -48,12 +44,6 @@ describe("filterHref", () => {
   it("leaves the rank out of the URL (always Immortal)", () => {
     expect(filterHref("/heroes/axe", defaults, { role: 1 })).toBe(
       "/heroes/axe?role=1",
-    );
-  });
-
-  it("keeps all roles chosen explicitly in the URL", () => {
-    expect(filterHref("/heroes/axe", defaults, { allRoles: true })).toBe(
-      "/heroes/axe?role=all",
     );
   });
 
