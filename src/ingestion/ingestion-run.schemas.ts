@@ -69,7 +69,12 @@ export const ingestionStatusSchema = z
   })
   .meta({ id: 'IngestionStatus' });
 
+export const siteCacheClearSchema = z
+  .object({ cleared: z.literal(true) })
+  .meta({ id: 'SiteCacheClear' });
+
 export type IngestionStart = z.infer<typeof ingestionStartSchema>;
+export type SiteCacheClear = z.infer<typeof siteCacheClearSchema>;
 export type IngestionStatus = z.infer<typeof ingestionStatusSchema>;
 export type IngestionRunQuery = z.infer<typeof ingestionRunQuerySchema>;
 export type IngestionRun = z.infer<typeof ingestionRunSchema>;

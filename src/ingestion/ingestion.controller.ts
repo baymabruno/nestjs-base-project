@@ -1,4 +1,12 @@
-import { Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  NotFoundException,
+  Query,
+  Res,
+  ServiceUnavailableException,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiAcceptedResponse,
   ApiHeader,
@@ -12,14 +20,17 @@ import {
   ingestionRunQuerySchema,
   ingestionStartSchema,
   ingestionStatusSchema,
+  siteCacheClearSchema,
   type IngestionRunQuery,
   type IngestionStart,
   type IngestionStatus,
+  type SiteCacheClear,
 } from './ingestion-run.schemas.js';
 import { LOCK } from './ingestion-run.service.js';
 import { IngestionTokenGuard } from './ingestion-token.guard.js';
 import { IngestionTriggerService } from './ingestion-trigger.service.js';
 import { JobStateService } from './job-state.service.js';
+import { SiteCacheService } from './site-cache.service.js';
 import type { Response } from 'express';
 
 const TOKEN_HEADER = {
@@ -39,6 +50,7 @@ export class IngestionController {
   constructor(
     private readonly trigger: IngestionTriggerService,
     private readonly jobs: JobStateService,
+    private readonly siteCache: SiteCacheService,
   ) {}
 
   @Get('/run')
@@ -64,6 +76,31 @@ export class IngestionController {
     // 200: started now; 202: the previous run is still in progress
     response.status(result.status === 'started' ? 200 : 202);
     return result;
+  }
+
+  /**
+   * Clears the cache of the website at SITE_URL, as each collection does at
+   * the end: for a collection run elsewhere (./setup.sh backfill on another
+   * machine), whose cache clearing reaches only its own website
+   */
+  @Get('/clear-cache')
+  @ApiOkResponse({
+    description: 'The website cleared its cache',
+    standardSchema: siteCacheClearSchema,
+  })
+  @ApiServiceUnavailableResponse({
+    description: 'The website did not clear its cache (see the API log)',
+  })
+  async clearCache(): Promise<SiteCacheClear> {
+    const result = await this.siteCache.clear();
+    if (result === 'disabled')
+      throw new NotFoundException('SITE_URL is not set');
+    if (result === 'failed') {
+      throw new ServiceUnavailableException(
+        'The website did not clear its cache',
+      );
+    }
+    return { cleared: true };
   }
 
   @Get('/status')

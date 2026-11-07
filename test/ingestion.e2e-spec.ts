@@ -1,6 +1,7 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { IngestionTriggerService } from '../src/ingestion/ingestion-trigger.service.js';
+import { SiteCacheService } from '../src/ingestion/site-cache.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createTestApp } from './support/app.js';
 import { resetDatabase } from './support/database.js';
@@ -8,6 +9,7 @@ import { resetDatabase } from './support/database.js';
 const TOKEN = process.env.INGESTION_TOKEN;
 const RUN = '/api/v1/ingestion/run';
 const STATUS = '/api/v1/ingestion/status';
+const CLEAR_CACHE = '/api/v1/ingestion/clear-cache';
 
 // the collection started by a scheduler (instead of the worker)
 describe('Ingestion (e2e)', () => {
@@ -74,6 +76,17 @@ describe('Ingestion (e2e)', () => {
         .expect(400);
     });
 
+    it('rejects a cache clearing without the token', () => {
+      return request(app.getHttpServer()).get(CLEAR_CACHE).expect(401);
+    });
+
+    it('answers 404 to a cache clearing without SITE_URL', () => {
+      return request(app.getHttpServer())
+        .get(CLEAR_CACHE)
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .expect(404);
+    });
+
     it('shows the summary of the last run', async () => {
       const lastRun = { ok: true, details: 12 };
       await prisma.jobState.create({
@@ -85,6 +98,40 @@ describe('Ingestion (e2e)', () => {
         .set('Authorization', `Bearer ${TOKEN}`)
         .expect(200)
         .expect((res) => expect(res.body).toEqual({ running: false, lastRun }));
+    });
+  });
+
+  describe('with a website cache that does not call the website', () => {
+    let app: NestExpressApplication;
+    const clear = vi.fn();
+
+    beforeAll(async () => {
+      app = await createTestApp((builder) =>
+        builder.overrideProvider(SiteCacheService).useValue({ clear }),
+      );
+    });
+
+    afterAll(async () => {
+      await app.close();
+    });
+
+    it('clears the cache of the website', async () => {
+      clear.mockResolvedValueOnce('cleared');
+
+      await request(app.getHttpServer())
+        .get(CLEAR_CACHE)
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .expect(200)
+        .expect((res) => expect(res.body).toEqual({ cleared: true }));
+    });
+
+    it('answers 503 when the website does not clear it', async () => {
+      clear.mockResolvedValueOnce('failed');
+
+      await request(app.getHttpServer())
+        .get(CLEAR_CACHE)
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .expect(503);
     });
   });
 

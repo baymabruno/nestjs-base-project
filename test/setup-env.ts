@@ -13,6 +13,8 @@ process.env.JWT_PUBLIC_KEY ??= keys.JWT_PUBLIC_KEY;
 process.env.TRUST_PROXY ??= '1';
 // the collection route (POST /api/v1/ingestion/run) is enabled
 process.env.INGESTION_TOKEN = 'e2e-ingestion-token-0123456789abcdef';
+// no website: the tests never call the cache clearing of a real one
+process.env.SITE_URL = '';
 // documentation routes (/doc, /doc-json) are tested too
 process.env.SWAGGER ??= 'true';
 // database created by test/setup-db.ts for this test project

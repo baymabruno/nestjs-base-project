@@ -20,11 +20,12 @@ describe('SiteCacheService', () => {
   });
 
   it('asks the website to clear its cache, with the token', async () => {
-    await createService({
+    const result = await createService({
       SITE_URL: 'https://site.example.com',
       INGESTION_TOKEN: TOKEN,
     }).clear();
 
+    expect(result).toBe('cleared');
     expect(fetchMock).toHaveBeenCalledWith(
       new URL('https://site.example.com/api/revalidate'),
       expect.objectContaining({
@@ -35,13 +36,17 @@ describe('SiteCacheService', () => {
   });
 
   it('does nothing without the address of the website', async () => {
-    await createService({ INGESTION_TOKEN: TOKEN }).clear();
+    expect(await createService({ INGESTION_TOKEN: TOKEN }).clear()).toBe(
+      'disabled',
+    );
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('does nothing without the token', async () => {
-    await createService({ SITE_URL: 'https://site.example.com' }).clear();
+    expect(
+      await createService({ SITE_URL: 'https://site.example.com' }).clear(),
+    ).toBe('disabled');
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -53,9 +58,9 @@ describe('SiteCacheService', () => {
     });
 
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 401 }));
-    await expect(service.clear()).resolves.toBeUndefined();
+    await expect(service.clear()).resolves.toBe('failed');
 
     fetchMock.mockRejectedValueOnce(new Error('connect ECONNREFUSED'));
-    await expect(service.clear()).resolves.toBeUndefined();
+    await expect(service.clear()).resolves.toBe('failed');
   });
 });
