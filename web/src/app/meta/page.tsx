@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ListOrdered } from "lucide-react";
 import {
   ApiError,
   getMetaHeroes,
@@ -43,7 +44,10 @@ function RoleSection({
   ];
   return (
     <>
-      <h2 className="section-title">Heróis da função</h2>
+      <h2 className="section-title">
+        <ListOrdered className="title-icon" aria-hidden="true" />
+        Heróis da função
+      </h2>
       <div className="summary">
         {stats.map((stat) => (
           <div key={stat.label} className="stat">

@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Trophy } from "lucide-react";
 import { LinkPending } from "@/components/link-pending";
 import { RoleIcon } from "@/components/role-icon";
 import type { Position, RoleHero, Roles } from "@/lib/api";
@@ -102,7 +103,10 @@ export function TopRoles({
           </Link>
         ))}
       </div>
-      <h2 className="section-title">Top heróis</h2>
+      <h2 className="section-title">
+        <Trophy className="title-icon" aria-hidden="true" />
+        Top heróis
+      </h2>
       {!roles?.available ? (
         <p className="notice">
           Os dados por função ainda não estão disponíveis.

@@ -1,15 +1,45 @@
+/* ==== design tokens ====
+   A dark panel, in the style of a terminal: cut corners instead of round
+   ones, cyan as the main color and a soft glow. The fonts come from
+   next/font (app/layout.tsx), in the variables --font-heading, --font-body
+   and --font-mono. */
 :root {
-  --bg: #0e1116;
-  --surface: #161b22;
-  --surface-2: #1d232c;
-  --border: #2a313c;
+  /* surfaces, from the back to the front */
+  --bg: #0a0e14;
+  --surface: #0d1219;
+  --surface-2: #121a24;
+  --border: #1a2332;
+  --border-strong: #2a3850;
+
+  /* texts: the dim one is for decoration only (it is below 4.5:1) */
   --text: #e6edf3;
-  --muted: #8b949e;
-  --accent: #d4a54a;
-  --good: #3fb950;
-  --bad: #f85149;
-  --neutral: #8b949e;
-  --radius: 8px;
+  --text-2: #b8c4d6;
+  --muted: #8b9ab0;
+  --dim: #5a6a80;
+
+  /* colors */
+  --accent: #00d4ff;
+  --accent-dim: #0a8a9e;
+  --accent-glow: rgb(0 212 255 / 0.15);
+  --magenta: #ff2d95;
+  --good: #00ff88;
+  --bad: #ff4757;
+  --warn: #ffa502;
+  --neutral: var(--muted);
+  --on-accent: #041018;
+
+  /* the corners cut on the diagonal (top right and bottom left) */
+  --cut-xs: 4px;
+  --cut-sm: 8px;
+  --cut-md: 14px;
+  --cut-lg: 24px;
+  --radius: 0;
+
+  --heading: var(--font-heading), var(--font-mono), sans-serif;
+  --sans: var(--font-body), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   color-scheme: dark;
 }
 
@@ -22,18 +52,33 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    sans-serif;
+  font-family: var(--sans);
   font-size: 15px;
   line-height: 1.5;
 }
 
+/* a faint grid behind the whole page */
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgb(0 212 255 / 0.07), transparent 70%),
+    linear-gradient(rgb(0 212 255 / 0.025) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, rgb(0 212 255 / 0.025) 1px, transparent 1px) 0 0 / 32px 32px,
+    var(--bg);
+}
+
+::selection {
+  background: rgb(0 212 255 / 0.3);
+  color: var(--text);
+}
+
 a {
   color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 main {
@@ -42,13 +87,146 @@ main {
   padding: 24px 16px 48px;
 }
 
+/* thin scroll bars, in the colors of the page (the hero table on a phone) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+/* ==== cut corners ====
+   The shape of every panel: the top right and the bottom left corners cut.
+   A border does not follow a clip-path, so ::before and ::after draw the two
+   diagonals. --edge is the color of the border and of the diagonals; --cut
+   and --cut-b are the sizes of the two cuts. */
+:is(
+    .card,
+    .stat,
+    .notice,
+    .table-wrap,
+    .role-card,
+    .hero-banner,
+    .talent-row
+  ) {
+  --edge: var(--border);
+  --cut: var(--cut-md);
+  --cut-b: var(--cut-sm);
+  position: relative;
+  border: 1px solid var(--edge);
+  border-radius: 0;
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% 100%,
+    var(--cut-b) 100%,
+    0 calc(100% - var(--cut-b))
+  );
+  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+
+:is(
+    .card,
+    .stat,
+    .notice,
+    .table-wrap,
+    .role-card,
+    .hero-banner,
+    .talent-row
+  )::before,
+:is(
+    .card,
+    .stat,
+    .notice,
+    .table-wrap,
+    .role-card,
+    .hero-banner,
+    .talent-row
+  )::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  height: 2px;
+  background: var(--edge);
+  transform-origin: 0 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+  transition: background 0.2s var(--ease);
+}
+
+/* the diagonal of the top right corner */
+:is(
+    .card,
+    .stat,
+    .notice,
+    .table-wrap,
+    .role-card,
+    .hero-banner,
+    .talent-row
+  )::before {
+  top: -1px;
+  left: calc(100% - var(--cut));
+  width: calc(var(--cut) * 1.4142 + 1px);
+}
+
+/* the diagonal of the bottom left corner */
+:is(
+    .card,
+    .stat,
+    .notice,
+    .table-wrap,
+    .role-card,
+    .hero-banner,
+    .talent-row
+  )::after {
+  top: calc(100% - var(--cut-b) - 1px);
+  left: -1px;
+  width: calc(var(--cut-b) * 1.4142 + 1px);
+}
+
+/* the small panels inside a card: smaller cuts */
+:is(.stat, .talent-row) {
+  --cut: var(--cut-sm);
+  --cut-b: var(--cut-xs);
+}
+
+/* ==== header and footer ==== */
+
 .site-header {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 32px;
   padding: 14px 24px;
   border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  background: rgb(13 18 25 / 0.92);
+}
+
+/* a cyan line under the header, which sweeps while a link loads */
+.site-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent) 20%, var(--accent-dim) 60%, transparent);
+  background-size: 200% 100%;
+  opacity: 0.7;
+}
+
+html:has(.link-pending[data-pending]) .site-header::after {
+  height: 2px;
+  opacity: 1;
+  animation: header-sweep 1s linear infinite;
+}
+
+@keyframes header-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
 }
 
 .site-header nav a,
@@ -57,30 +235,64 @@ main {
 }
 
 .brand {
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--heading);
   font-size: 18px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.brand-icon {
+  width: 22px;
+  height: 22px;
   color: var(--accent);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 6px rgb(0 212 255 / 0.6));
 }
 
 .site-header nav a {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--muted);
+  transition: color 0.15s var(--ease);
+}
+
+.site-header nav a::before {
+  content: "/ ";
+  color: var(--dim);
 }
 
 .site-header nav a:hover {
-  color: var(--text);
+  color: var(--accent);
 }
 
 .site-footer {
   padding: 24px 16px;
   text-align: center;
   color: var(--muted);
-  font-size: 13px;
+  font-family: var(--mono);
+  font-size: 12px;
   border-top: 1px solid var(--border);
+  background: rgb(13 18 25 / 0.6);
 }
+
+.site-footer a {
+  color: var(--accent);
+}
+
+/* ==== titles ==== */
 
 h1 {
   margin: 0 0 4px;
+  font-family: var(--heading);
   font-size: 26px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
 }
 
 .subtitle {
@@ -88,7 +300,70 @@ h1 {
   color: var(--muted);
 }
 
-/* ---- toolbar of the hero table: name search ---- */
+/* the title of a section or of a card: the icon in cyan and a dashed line
+   up to the end of the row */
+.section-title,
+.card h2,
+.hero-panel-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--heading);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.section-title::after,
+.card h2::after,
+.hero-panel-head h2::after {
+  content: "";
+  flex: 1;
+  min-width: 12px;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, var(--border-strong) 0 4px, transparent 4px 8px);
+}
+
+/* a title beside a toggle: the line stops before it */
+.card-head h2 {
+  flex: 1;
+}
+
+/* the small icons of the heroes (32 x 32 pixel art): at their size, and
+   scaled without blur on the screens of high density */
+.combat-side img,
+.hero-banner-heroes img {
+  image-rendering: pixelated;
+}
+
+.title-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 4px rgb(0 212 255 / 0.5));
+}
+
+/* where the data of a section comes from, beside its title: the period and
+   whether it is of the role or of every role; the details in the tooltip */
+.source-tag {
+  flex: none;
+  padding: 2px 6px;
+  border: 1px solid var(--border-strong);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: none;
+  cursor: help;
+}
+
+/* ==== toolbar of the hero table: name search ==== */
 
 .table-toolbar {
   display: flex;
@@ -98,22 +373,35 @@ h1 {
   margin-bottom: 10px;
 }
 
+/* the magnifier drawn in the background: no element beside the input */
 .table-search {
   flex: 1 1 140px;
   /* an input has an intrinsic width: without this, it never shrinks */
   min-width: 0;
   max-width: 320px;
-  padding: 8px 12px;
+  padding: 8px 12px 8px 36px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border-radius: 0;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238b9ab0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E")
+      no-repeat 12px center,
+    var(--surface);
   color: var(--text);
   font: inherit;
+  font-family: var(--mono);
+  font-size: 13px;
+  clip-path: polygon(0 0, calc(100% - var(--cut-sm)) 0, 100% var(--cut-sm), 100% 100%, 0 100%);
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+
+.table-search::placeholder {
+  color: var(--muted);
 }
 
 .table-search:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent), inset 0 0 16px var(--accent-glow);
 }
 
 /* hero table: fixed column widths, so sorting or paging (other content,
@@ -153,6 +441,7 @@ h1 {
   top: 0;
   right: 100%;
   padding-right: 2px;
+  color: var(--accent);
 }
 
 .hero-table th.text-left .sort-indicator {
@@ -185,7 +474,13 @@ h1 {
 }
 
 .hero-portrait img {
-  border-radius: 0 4px 4px 0;
+  border-radius: 0;
+  filter: saturate(0.85);
+  transition: filter 0.2s var(--ease);
+}
+
+tbody tr:hover .hero-portrait img {
+  filter: saturate(1.15) brightness(1.05);
 }
 
 .hero-score {
@@ -195,14 +490,18 @@ h1 {
   gap: 3px;
   /* the same width for every score (D 7 and S 99 alike) */
   width: 46px;
+  font-family: var(--mono);
   font-variant-numeric: tabular-nums;
-  color: #1a1408;
+  color: var(--on-accent);
   font-size: 11px;
   font-weight: 700;
+  clip-path: polygon(var(--cut-xs) 0, 100% 0, 100% calc(100% - var(--cut-xs)), calc(100% - var(--cut-xs)) 100%, 0 100%, 0 var(--cut-xs));
 }
 
+/* joined to the portrait: only the outer corner cut */
 .hero-portrait .hero-score {
-  border-radius: 4px 0 0 4px;
+  border-radius: 0;
+  clip-path: polygon(var(--cut-xs) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut-xs));
 }
 
 .hero-score strong {
@@ -222,7 +521,7 @@ h1 {
   }
 }
 
-/* ---- pagination of the hero table ---- */
+/* ==== pagination of the hero table ==== */
 
 .pagination {
   display: flex;
@@ -236,22 +535,27 @@ h1 {
   min-width: 36px;
   padding: 6px 10px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 0;
   background: var(--surface);
   color: var(--muted);
   font: inherit;
+  font-family: var(--mono);
+  font-size: 13px;
   cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - var(--cut-xs)) 0, 100% var(--cut-xs), 100% 100%, var(--cut-xs) 100%, 0 calc(100% - var(--cut-xs)));
+  transition: color 0.15s var(--ease), border-color 0.15s var(--ease), background 0.15s var(--ease);
 }
 
 .pagination button:hover:not(:disabled) {
-  color: var(--text);
+  color: var(--accent);
+  border-color: var(--accent-dim);
 }
 
 .pagination button[aria-current="page"] {
   background: var(--accent);
   border-color: var(--accent);
-  color: #1a1408;
-  font-weight: 600;
+  color: var(--on-accent);
+  font-weight: 700;
 }
 
 .pagination button:disabled {
@@ -291,10 +595,11 @@ h1 {
 .pagination-count {
   margin-left: auto;
   color: var(--muted);
-  font-size: 13px;
+  font-family: var(--mono);
+  font-size: 12px;
 }
 
-/* ---- summary ---- */
+/* ==== summary ==== */
 
 .summary {
   display: grid;
@@ -305,33 +610,40 @@ h1 {
 
 .stat {
   padding: 12px 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  background: linear-gradient(180deg, rgb(0 212 255 / 0.04), transparent 70%), var(--surface);
 }
 
-.stat-label {
-  font-size: 12px;
+/* the labels of the numbers: small, in capitals and spaced */
+.stat-label,
+.hero-kpi dt {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 
 .stat-value {
+  font-family: var(--mono);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  text-shadow: 0 0 12px rgb(0 212 255 / 0.35);
 }
 
-/* ---- table ---- */
+/* ==== table ==== */
 
 .table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
   background: var(--surface);
 }
 
 table {
   width: 100%;
   border-collapse: collapse;
+  font-family: var(--mono);
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -351,10 +663,12 @@ thead th {
   position: sticky;
   top: 0;
   background: var(--surface-2);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--muted);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--accent-dim);
 }
 
 thead th button {
@@ -365,7 +679,7 @@ thead th button {
 /* every column in the sorting, not only the first one (aria-sort) */
 thead th button:hover,
 thead th button:has(.sort-indicator) {
-  color: var(--text);
+  color: var(--accent);
 }
 
 thead th button:focus-visible {
@@ -375,20 +689,27 @@ thead th button:focus-visible {
 
 tbody tr {
   border-top: 1px solid var(--border);
+  transition: background 0.15s var(--ease);
 }
 
+/* the row under the mouse: lit in cyan, with a mark on the left */
 tbody tr:hover {
-  background: var(--surface-2);
+  background: rgb(0 212 255 / 0.05);
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
+/* the names in the text font: the numbers stay in the mono one */
 .hero-cell {
   display: flex;
   align-items: center;
   gap: 10px;
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .hero-cell img {
-  border-radius: 4px;
+  border-radius: 0;
 }
 
 .rank {
@@ -409,7 +730,7 @@ tbody tr:hover {
   color: var(--muted);
 }
 
-/* ---- phone ---- */
+/* ==== phone ==== */
 
 @media (max-width: 640px) {
   .summary {
@@ -428,14 +749,18 @@ tbody tr:hover {
   .site-header {
     padding: 12px 16px;
   }
+
+  /* the headers fit the narrower columns */
+  thead th {
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
 }
 
-/* ---- notes ---- */
+/* ==== notes ==== */
 
 .notice {
   padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
   background: var(--surface);
 }
 
@@ -446,25 +771,42 @@ tbody tr:hover {
 }
 
 .legend dt {
+  margin-top: 4px;
   color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.legend dt::before {
+  content: "▮ ";
+  color: var(--accent);
 }
 
 .legend dd {
   margin: 0 0 10px;
 }
 
-/* ---- hero page ---- */
+/* ==== hero page ==== */
 
 .breadcrumb {
   margin: 0 0 12px;
   color: var(--muted);
-  font-size: 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .breadcrumb a {
   color: var(--accent);
   text-decoration: none;
+}
+
+.breadcrumb a:hover {
+  text-decoration: underline;
 }
 
 .hero-header {
@@ -475,7 +817,7 @@ tbody tr:hover {
 }
 
 .hero-header img {
-  border-radius: var(--radius);
+  border-radius: 0;
 }
 
 .hero-header .subtitle {
@@ -484,6 +826,7 @@ tbody tr:hover {
 
 a.hero-cell {
   text-decoration: none;
+  transition: color 0.15s var(--ease);
 }
 
 a.hero-cell:hover {
@@ -499,20 +842,19 @@ a.hero-cell:hover {
 
 .card {
   padding: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  background: linear-gradient(180deg, rgb(0 212 255 / 0.03), transparent 120px), var(--surface);
   min-width: 0;
 }
 
 .grid-2 + .card,
-.card + .grid-2 {
+.card + .grid-2,
+.card:has(+ .grid-2) {
   margin-bottom: 16px;
 }
 
 .card h2 {
-  margin: 0 0 8px;
-  font-size: 16px;
+  margin: 0 0 10px;
+  font-size: 15px;
 }
 
 .card h2:not(:first-child) {
@@ -521,6 +863,12 @@ a.hero-cell:hover {
 
 .card .table-wrap {
   border: 0;
+  clip-path: none;
+}
+
+.card .table-wrap::before,
+.card .table-wrap::after {
+  display: none;
 }
 
 .hint {
@@ -534,46 +882,54 @@ table.compact td {
   padding: 6px 8px;
 }
 
-/* ---- top heroes by role ---- */
+/* ==== top heroes by role ==== */
 
 .section-title {
-  margin: 0 0 10px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--muted);
+  margin: 0 0 12px;
+  font-size: 14px;
 }
 
 .top-roles {
   margin-bottom: 28px;
 }
 
+/* the roles: slanted tabs, side by side */
 .role-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px;
+  gap: 4px;
+  padding: 6px 6px 6px 10px;
   margin-bottom: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - var(--cut-sm)) 0, 100% var(--cut-sm), 100% 100%, 0 100%);
 }
 
 .role-tabs a {
-  padding: 6px 14px;
-  border-radius: 6px;
+  padding: 6px 18px;
+  border-radius: 0;
+  background: var(--surface-2);
   color: var(--muted);
   text-decoration: none;
+  font-family: var(--mono);
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  transition: color 0.15s var(--ease), background 0.15s var(--ease);
 }
 
 .role-tabs a:hover {
   color: var(--text);
+  background: var(--border-strong);
 }
 
 .role-tabs a[aria-selected="true"] {
-  background: var(--surface-2);
-  color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--border);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
 }
 
 /* 6 cards: 3 columns and 2 rows; on a phone, 2 columns and 3 rows */
@@ -589,46 +945,48 @@ table.compact td {
 .role-card {
   --role: #8b9cff;
   --role-bg: #262a4a;
-  position: relative;
+  --edge: color-mix(in srgb, var(--role) 35%, transparent);
   display: block;
   height: 140px;
   overflow: hidden;
-  background: linear-gradient(90deg, var(--role-bg) 45%, transparent),
-    color-mix(in srgb, var(--role-bg) 70%, var(--bg));
-  border: 1px solid color-mix(in srgb, var(--role) 35%, transparent);
-  border-radius: 4px;
+  background:
+    linear-gradient(90deg, var(--role-bg) 40%, transparent),
+    color-mix(in srgb, var(--role-bg) 55%, var(--bg));
   text-decoration: none;
   /* a line in the color of the role at the bottom */
-  box-shadow: inset 0 -10px 0 color-mix(in srgb, var(--role) 12%, transparent);
+  box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--role) 70%, transparent);
 }
 
 .role-card:hover {
-  border-color: var(--role);
+  --edge: var(--role);
+  box-shadow:
+    inset 0 -3px 0 var(--role),
+    inset 0 0 28px color-mix(in srgb, var(--role) 22%, transparent);
 }
 
 .role-card-1 {
   --role: #8b9cff;
-  --role-bg: #262a4a;
+  --role-bg: #1e2244;
 }
 
 .role-card-2 {
   --role: #5fd0c0;
-  --role-bg: #183634;
+  --role-bg: #12302e;
 }
 
 .role-card-3 {
   --role: #f0a030;
-  --role-bg: #452f12;
+  --role-bg: #3d290e;
 }
 
 .role-card-4 {
   --role: #ff6b8a;
-  --role-bg: #45192a;
+  --role-bg: #3d1424;
 }
 
 .role-card-5 {
   --role: #5fd38a;
-  --role-bg: #17382a;
+  --role-bg: #123224;
 }
 
 .role-card-text {
@@ -641,8 +999,11 @@ table.compact td {
 }
 
 .role-card-role {
-  font-size: 12px;
-  color: color-mix(in srgb, var(--text) 75%, transparent);
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--role);
 }
 
 /* the texts stay readable over the hero */
@@ -651,7 +1012,9 @@ table.compact td {
 }
 
 .role-card-name {
-  font-weight: 700;
+  font-family: var(--heading);
+  font-weight: 400;
+  letter-spacing: 0.02em;
   color: var(--text);
   white-space: nowrap;
   overflow: hidden;
@@ -672,7 +1035,9 @@ table.compact td {
 
 /* the win rate and the tag have the same height, so the labels line up */
 .role-card-rate {
+  font-family: var(--mono);
   font-size: 20px;
+  font-weight: 700;
   line-height: 28px;
   font-variant-numeric: tabular-nums;
 }
@@ -681,8 +1046,9 @@ table.compact td {
 .role-card-tag {
   width: 62px;
   height: 28px;
-  border-radius: 4px;
+  border-radius: 0;
   font-size: 14px;
+  clip-path: polygon(var(--cut-xs) 0, 100% 0, 100% calc(100% - var(--cut-xs)), calc(100% - var(--cut-xs)) 100%, 0 100%, 0 var(--cut-xs));
   /* the shadow of the texts over the hero would blur its letters */
   text-shadow: none;
 }
@@ -692,20 +1058,50 @@ table.compact td {
 }
 
 .role-card-label {
-  font-size: 12px;
-  color: color-mix(in srgb, var(--text) 75%, transparent);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--text) 70%, transparent);
+}
+
+/* the icons of the roles (components/role-icon.tsx): solid, in the color of
+   the role, with the details in a lighter tone of it */
+.role-icon {
+  --role-light: color-mix(in srgb, var(--role) 45%, white);
+  flex: none;
+  fill: currentColor;
+}
+
+.role-icon .role-icon-light {
+  fill: var(--role-light);
+}
+
+.role-icon .role-icon-stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+}
+
+.role-icon .role-icon-light-stroke {
+  stroke: var(--role-light);
+}
+
+/* a line cut out of the shape (the thumb of the hands) */
+.role-icon .role-icon-cut {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 1.2;
+  stroke-linecap: round;
 }
 
 .role-card-icon {
   position: absolute;
   top: 10px;
-  right: 10px;
+  right: 12px;
   z-index: 1;
-  fill: none;
-  stroke: var(--role);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  color: var(--role);
+  filter: drop-shadow(0 0 4px var(--role));
 }
 
 /* the hero, whole, on the right of the card, apart from the edge and below
@@ -717,6 +1113,11 @@ table.compact td {
   height: 100%;
   width: auto;
   object-fit: contain;
+  transition: transform 0.3s var(--ease);
+}
+
+.role-card:hover .role-card-hero {
+  transform: translateY(-3px) scale(1.03);
 }
 
 @media (max-width: 760px) {
@@ -765,35 +1166,38 @@ table.compact td {
   }
 }
 
+/* the tiers: the same hues as before, brighter, in a cut tag */
 .tier {
   display: inline-block;
   min-width: 22px;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: 0;
   text-align: center;
+  font-family: var(--mono);
   font-weight: 700;
   font-size: 12px;
-  color: #1a1408;
+  color: var(--on-accent);
+  clip-path: polygon(var(--cut-xs) 0, 100% 0, 100% calc(100% - var(--cut-xs)), calc(100% - var(--cut-xs)) 100%, 0 100%, 0 var(--cut-xs));
 }
 
 .tier-S {
-  background: #f472b6;
+  background: #ff4fa8;
 }
 
 .tier-A {
-  background: #fdba74;
+  background: #ffa94d;
 }
 
 .tier-B {
-  background: #fde047;
+  background: #ffe14d;
 }
 
 .tier-C {
-  background: #86efac;
+  background: #4dffa6;
 }
 
 .tier-D {
-  background: #9ca3af;
+  background: #95a1b2;
 }
 
 @media (max-width: 640px) {
@@ -820,7 +1224,7 @@ table.compact td {
   font-size: 9px;
 }
 
-/* ---- abilities, talents and items of the hero page ---- */
+/* ==== abilities, talents and items of the hero page ==== */
 
 .summary + .grid-2 {
   margin-bottom: 16px;
@@ -843,54 +1247,36 @@ table.compact td {
   margin: 0;
 }
 
-/* abilities: the build in numbers and a grid of the levels */
-.skill-stats {
-  display: grid;
+/* abilities: the build in numbers, in the bar of the head, and a grid of
+   the levels */
+.kpi-strip.skill-stats {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 
-.skill-stats > div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-
-.skill-stats span {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.skill-stats strong {
+.skill-stats .hero-kpi dd {
   font-size: 18px;
-  font-variant-numeric: tabular-nums;
 }
 
-/* the note at the bottom: the card is as tall as the talents beside it */
-.skill-card {
+/* the abilities and the talents side by side, as tall as each other: the
+   content spread over the height */
+#habilidades,
+#talentos {
   display: flex;
   flex-direction: column;
-}
-
-.skill-card .skill-note {
-  margin-top: auto;
-  padding-top: 12px;
 }
 
 .skill-grid {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  justify-content: space-between;
   gap: 8px;
 }
 
 .skill-grid-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(10, 30px);
+  grid-template-columns: minmax(120px, 170px) repeat(10, minmax(28px, 1fr));
   align-items: center;
   gap: 5px;
 }
@@ -899,22 +1285,28 @@ table.compact td {
   display: grid;
   place-items: center;
   height: 34px;
-  border-radius: 4px;
+  border-radius: 0;
   background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  font-family: var(--mono);
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
+/* the level of each point: a lit cell */
 .skill-grid-row > span.on {
   background: var(--accent);
-  color: var(--bg);
+  box-shadow: 0 0 10px rgb(0 212 255 / 0.4);
+  color: var(--on-accent);
+  clip-path: polygon(0 0, calc(100% - var(--cut-xs)) 0, 100% var(--cut-xs), 100% 100%, var(--cut-xs) 100%, 0 calc(100% - var(--cut-xs)));
 }
 
 .skill-grid-head > span,
 .skill-grid-head > span:not(.skill-grid-name) {
   height: auto;
   background: none;
+  box-shadow: none;
   color: var(--muted);
   font-size: 11px;
   font-weight: 400;
@@ -922,6 +1314,9 @@ table.compact td {
 
 .skill-grid-head > span:first-child {
   justify-self: start;
+  font-family: var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .skill-grid-name {
@@ -944,41 +1339,43 @@ table.compact td {
   flex: none;
   width: 34px;
   height: 34px;
-  border-radius: 4px;
+  border-radius: 0;
+}
+
+.skill-grid-name img {
+  box-shadow: 0 0 0 1px var(--border-strong);
 }
 
 .skill-talent {
   display: grid;
   place-items: center;
-  border: 1px solid var(--accent);
-  color: var(--accent);
+  border: 1px solid var(--warn);
+  color: var(--warn);
+  font-family: var(--mono);
   font-weight: 700;
 }
 
-.skill-note {
-  margin: 12px 0 0;
-}
-
 /* talents: the two sides of each level and the split of the picks */
+/* the levels in rows of the same height */
 .talent-tree {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  flex: 1;
+  grid-auto-rows: 1fr;
   gap: 8px;
 }
 
 .talent-row {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 8px;
-  padding: 6px;
+  padding: 4px 6px;
   background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
 }
 
 .talent-sides {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
 }
@@ -1003,17 +1400,22 @@ table.compact td {
 /* the best side to pick (the highest win rate), lit as in the client */
 .talent-side {
   padding: 6px 10px;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  border: 0 solid transparent;
 }
 
-.talent-side.best {
-  background: rgb(240 140 50 / 0.1);
-  border-color: rgb(240 140 50 / 0.45);
+/* a thin line on the side of the tree */
+.talent-side.best.left {
+  border-right-width: 2px;
+  border-right-color: var(--warn);
+}
+
+.talent-side.best.right {
+  border-left-width: 2px;
+  border-left-color: var(--warn);
 }
 
 .talent-side.best .talent-name {
-  color: #f5a35c;
+  color: #ffb84d;
 }
 
 .talent-name {
@@ -1026,7 +1428,8 @@ table.compact td {
   display: flex;
   flex-wrap: wrap;
   gap: 2px 8px;
-  font-size: 12px;
+  font-family: var(--mono);
+  font-size: 11px;
 }
 
 .talent-side.left .talent-stats {
@@ -1039,7 +1442,7 @@ table.compact td {
 }
 
 .talent-win {
-  font-size: 12px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1060,7 +1463,8 @@ table.compact td {
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  color: var(--accent);
+  color: var(--warn);
+  font-family: var(--mono);
   font-size: 13px;
   font-weight: 700;
   line-height: 1;
@@ -1068,75 +1472,109 @@ table.compact td {
 
 /* the talent tree: the leaf of the best side lit, as in the client */
 .tree-base {
-  fill: #6b7280;
+  fill: #5a6a80;
 }
 
 .tree-lit {
-  fill: #f08c32;
+  fill: var(--warn);
 }
 
 .talent-tree-icon {
-  filter: drop-shadow(0 0 1px rgb(240 140 50 / 0.35));
+  width: 36px;
+  height: 38px;
+  filter: drop-shadow(0 0 3px rgb(255 165 2 / 0.45));
 }
 
+/* two options side by side, as a small switch */
 .toggle {
   display: inline-flex;
+  gap: 2px;
   padding: 2px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--bg);
+  clip-path: polygon(0 0, calc(100% - var(--cut-xs)) 0, 100% var(--cut-xs), 100% 100%, var(--cut-xs) 100%, 0 calc(100% - var(--cut-xs)));
 }
 
 .toggle button {
   padding: 4px 12px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 0;
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 12px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   cursor: pointer;
+  transition: color 0.15s var(--ease), background 0.15s var(--ease);
 }
 
-.toggle button[aria-pressed="true"] {
-  background: var(--surface-2);
+.toggle button:hover {
   color: var(--text);
 }
 
-/* the strip of the Dota 2 client: starting | early | mid | late */
-.item-strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
-  gap: 12px;
+.toggle button[aria-pressed="true"] {
+  background: var(--accent-glow);
+  box-shadow: inset 0 0 0 1px var(--accent-dim);
+  color: var(--accent);
 }
 
-/* each group in a block of its own */
+/* the strip of the Dota 2 client: starting | early | mid | late, as a
+   timeline: columns apart by thin lines, a mark on top of each */
+.item-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--border);
+}
+
 .item-group {
+  position: relative;
   display: flex;
   flex-direction: column;
+  gap: 12px;
   min-width: 0;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
+  padding: 16px 16px 4px;
+}
+
+/* the line between the phases */
+.item-group + .item-group {
+  border-left: 1px solid var(--border);
+}
+
+/* the mark of the phase on the timeline, on the line on top */
+.item-group::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 16px;
+  width: 28px;
+  height: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 6px rgb(0 212 255 / 0.5);
 }
 
 .item-group header {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 12px;
-  background: rgb(255 255 255 / 0.03);
-  border-bottom: 1px solid var(--border);
-  font-size: 13px;
+}
+
+.item-group h3 {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .item-group header span {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--bg);
   color: var(--muted);
+  font-family: var(--mono);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
@@ -1144,20 +1582,32 @@ table.compact td {
 .item-group ul {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 10px 6px;
+  gap: 12px 6px;
   margin: 0;
-  padding: 12px;
+  padding: 0;
   list-style: none;
 }
 
+/* an item: the image and, below it, the value; the value in a calm color,
+   lit only when well above or below the average */
 .item-group li {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
-  font-size: 12px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
+}
+
+.item-group li .good {
+  color: var(--good);
+}
+
+.item-group li .bad {
+  color: var(--bad);
 }
 
 .item-group img {
@@ -1165,12 +1615,122 @@ table.compact td {
   max-width: 44px;
   height: auto;
   aspect-ratio: 88 / 64;
-  border-radius: 3px;
+  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+
+.item-group li:hover img {
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 1px var(--accent), 0 0 10px rgb(0 212 255 / 0.35);
 }
 
 .item-group p {
   margin: 0;
-  padding: 12px;
+}
+
+/* the phases in 2 columns or 1: the line on top instead of on the left */
+@media (max-width: 1100px) {
+  .item-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .item-group + .item-group {
+    border-left: 0;
+  }
+
+  .item-group {
+    border-top: 1px solid var(--border);
+    margin-top: -1px;
+  }
+
+  .item-group:nth-child(even) {
+    border-left: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 560px) {
+  .item-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* one phase at a time, picked in the tabs */
+  .build-items .item-phase-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+
+  .item-phase-tabs button {
+    padding: 8px 2px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--muted);
+    font: inherit;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .item-phase-tabs button[aria-selected="true"] {
+    border-color: var(--accent-dim);
+    background: var(--accent-glow);
+    color: var(--accent);
+  }
+
+  .item-group:not(.is-active) {
+    display: none;
+  }
+
+  .item-group {
+    border-top: 0;
+  }
+
+  /* the shortcuts to the sections, stuck on top while the page scrolls */
+  nav.section-nav {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    gap: 4px;
+    margin: 0 -16px 12px;
+    padding: 8px 16px;
+    overflow-x: auto;
+    background: rgb(10 14 20 / 0.94);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .section-nav a {
+    flex: none;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+
+  .section-nav a:active,
+  .section-nav a:hover {
+    border-color: var(--accent-dim);
+    color: var(--accent);
+  }
+
+  .item-group:nth-child(even) {
+    border-left: 0;
+  }
+}
+
+/* the sections reached by a shortcut: below the sticky bar */
+#visao-geral,
+#itens,
+#habilidades,
+#talentos {
+  scroll-margin-top: 64px;
 }
 
 @media (max-width: 640px) {
@@ -1192,283 +1752,354 @@ table.compact td {
     visibility: hidden;
   }
 
+  /* each level: its number, then the two sides one below the other */
   .talent-sides {
-    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .talent-level {
+    order: -1;
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 4px 10px 2px;
+    font-size: 11px;
+  }
+
+  .talent-level::before {
+    content: "Nível";
+    color: var(--muted);
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .talent-tree-icon {
+    display: none;
+  }
+
+  .talent-side.left {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .talent-side.left .talent-stats {
+    justify-content: flex-start;
+  }
+
+  .talent-side.best.left,
+  .talent-side.best.right {
+    border-right-width: 0;
+    border-left-width: 2px;
+    border-left-color: var(--warn);
   }
 
   .talent-name {
+    font-size: 13px;
+  }
+
+  .talent-stats {
     font-size: 12px;
   }
 }
 
-/* ---- matchups of the hero page, in the style of the Dota 2 client ---- */
-
-.combat-lists {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 12px;
+/* the tabs of the item phases and the section shortcuts: phone only */
+.item-phase-tabs,
+.section-nav {
+  display: none;
 }
 
-.combat-list {
-  padding: 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
+/* ==== head of the hero page ====
+   3 strips: who the hero is (the render, the name, the roles), the role in
+   numbers, and the analysis in panels side by side */
 
-.combat-list h3 {
-  margin: 0 0 10px;
-  font-size: 15px;
-}
-
-.combat-list ol {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.combat-list a {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 72px;
-  align-items: center;
-  gap: 10px;
-  padding: 6px;
-  border-radius: 6px;
-  color: inherit;
-  text-decoration: none;
-  background: linear-gradient(90deg, var(--bg), rgb(255 255 255 / 0.02));
-  border: 1px solid transparent;
-}
-
-/* the tone of the list: green for the best, red for the worst */
-.combat-list.good a {
-  background: linear-gradient(90deg, var(--bg), rgb(63 185 80 / 0.1));
-}
-
-.combat-list.bad a {
-  background: linear-gradient(90deg, var(--bg), rgb(248 81 73 / 0.1));
-}
-
-.combat-list a:hover {
-  border-color: var(--border);
-}
-
-.combat-rank {
-  display: grid;
-  place-items: center;
-  height: 34px;
-  border-radius: 4px;
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.combat-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.combat-text strong {
-  overflow: hidden;
-  color: var(--text);
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.combat-list img {
-  border-radius: 4px;
-}
-
-.combat-note {
-  margin: 12px 0 0;
-}
-
-/* ---- roles bar of the hero page ---- */
-
-.roles-bar {
-  margin-bottom: 16px;
-}
-
-/* head of the hero page: the hero in full body, the role and its charts */
 .hero-banner {
-  position: relative;
+  --cut: var(--cut-lg);
+  --cut-b: var(--cut-md);
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 24px;
+  /* the hero and its texts centered in the head, the strips below at full
+     width */
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, auto) minmax(0, 1fr);
+  grid-template-areas:
+    ". render info ."
+    ". render roles ."
+    "kpis kpis kpis kpis"
+    "panels panels panels panels";
+  grid-template-rows: 1fr auto auto auto;
+  column-gap: 32px;
   margin-bottom: 16px;
-  padding: 0 24px 0 0;
+  padding: 0 24px 24px 0;
   background:
-    radial-gradient(ellipse at 15% 60%, rgb(212 165 74 / 0.14), transparent 60%),
+    radial-gradient(ellipse at 12% 30%, rgb(0 212 255 / 0.14), transparent 50%),
+    radial-gradient(ellipse at 90% 0%, rgb(255 45 149 / 0.07), transparent 45%),
+    linear-gradient(rgb(0 212 255 / 0.04) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgb(0 212 255 / 0.04) 1px, transparent 1px) 0 0 / 24px 24px,
     linear-gradient(120deg, var(--surface-2), var(--surface) 60%);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
   overflow: hidden;
 }
+
+/* -- who the hero is -- */
 
 .hero-banner-render {
+  grid-area: render;
   align-self: end;
-  height: 240px;
+  width: 260px;
+  height: 250px;
 }
 
 .hero-banner-render img {
   display: block;
-  width: 260px;
-  height: 260px;
-  margin: -6px 0 -14px -10px;
+  width: 280px;
+  height: 280px;
+  margin: -10px 0 -20px -10px;
   object-fit: cover;
   object-position: top center;
-  filter: drop-shadow(0 8px 16px rgb(0 0 0 / 0.5));
+  filter: drop-shadow(0 8px 16px rgb(0 0 0 / 0.5)) drop-shadow(0 0 18px rgb(0 212 255 / 0.18));
 }
 
 .hero-banner-info {
+  grid-area: info;
+  align-self: end;
   min-width: 0;
-  padding: 20px 0;
+  padding-top: 20px;
+}
+
+/* the name and, beside it, the score of the hero in the role selected */
+.hero-banner-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
 }
 
 .hero-banner-info h1 {
   margin: 0;
-  font-size: 34px;
+  font-size: 44px;
   line-height: 1.1;
+  text-transform: uppercase;
+  text-shadow: 0 0 24px rgb(0 212 255 / 0.25);
 }
 
+.hero-banner-score {
+  width: 84px;
+  height: 36px;
+  font-size: 16px;
+}
+
+.hero-banner-score strong {
+  font-size: 22px;
+}
+
+/* the attribute and roles, and the period, on one line */
 .hero-banner-subtitle {
-  margin: 4px 0 0;
-  color: var(--text);
-  font-size: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  color: var(--text-2);
+  font-size: 16px;
 }
 
-.hero-banner-period {
-  margin: 2px 0 12px;
+.hero-banner-subtitle .muted {
+  font-family: var(--mono);
   font-size: 13px;
 }
 
-.hero-banner-role {
+.hero-banner-subtitle span + span {
+  padding-left: 12px;
+  border-left: 1px solid var(--border-strong);
+}
+
+/* a button for each role: the one selected lit in the color of the role */
+.hero-banner-roles {
+  grid-area: roles;
+  align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 20px;
+  /* as tall as the render below the texts: the block stays centered */
+  margin-bottom: 40px;
+}
+
+.hero-role-button {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 14px;
+  height: 38px;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--border);
+  background: rgb(10 14 20 / 0.55);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  clip-path: polygon(0 0, calc(100% - var(--cut-sm)) 0, 100% var(--cut-sm), 100% 100%, var(--cut-xs) 100%, 0 calc(100% - var(--cut-xs)));
+  transition: color 0.15s var(--ease), border-color 0.15s var(--ease), background 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 
-.hero-banner-icon {
+.hero-role-button:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.hero-role-button[aria-current="page"] {
+  color: var(--text);
+  border-color: var(--role);
+  background: color-mix(in srgb, var(--role) 14%, rgb(10 14 20 / 0.55));
+  box-shadow: inset 0 0 16px color-mix(in srgb, var(--role) 25%, transparent);
+}
+
+.hero-role-icon {
   width: 22px;
   height: 22px;
-  fill: none;
-  stroke: var(--role);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  color: var(--role);
+  opacity: 0.7;
+  transition: opacity 0.15s var(--ease);
 }
 
-.hero-banner-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
+.hero-role-button:hover .hero-role-icon,
+.hero-role-button[aria-current="page"] .hero-role-icon {
+  opacity: 1;
+  filter: drop-shadow(0 0 4px var(--role));
+}
+
+/* -- numbers in one bar of cells, split by thin lines: the role in the
+   head, the build in the abilities -- */
+
+.kpi-strip,
+.hero-kpis {
+  display: grid;
+  gap: 1px;
   margin: 0;
+  background: var(--border);
+  border: 1px solid var(--border);
 }
 
-.hero-banner-stats dt {
-  color: var(--muted);
-  font-size: 12px;
+.hero-kpis {
+  grid-area: kpis;
+  align-self: end;
+  grid-template-columns: minmax(0, 1.4fr) repeat(5, minmax(0, 1fr));
+  margin: 20px 0 0 24px;
 }
 
-.hero-banner-stats dd {
-  margin: 2px 0 0;
-  font-size: 18px;
-  font-weight: 600;
+.hero-kpi {
+  min-width: 0;
+  padding: 12px 16px;
+  background: rgb(11 16 23 / 0.92);
+}
+
+.hero-kpi dd {
+  margin: 4px 0 0;
+  font-family: var(--mono);
+  font-size: 20px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.hero-banner-charts {
+/* the win rate first, with a small ring */
+.hero-kpi-main {
   display: flex;
   align-items: center;
-  gap: 24px;
-  padding: 20px 0;
+  gap: 12px;
 }
 
-/* the win rate of the role in a ring */
-.gauge {
-  position: relative;
-  margin: 0;
-}
-
-.gauge svg {
-  display: block;
+.mini-gauge {
+  flex: none;
+  width: 44px;
+  height: 44px;
 }
 
 .gauge-track {
   fill: none;
-  stroke: var(--bg);
-  stroke-width: 9;
+  stroke: var(--border-strong);
+  stroke-width: 12;
 }
 
 .gauge-value {
   fill: none;
-  stroke-width: 9;
-  stroke-linecap: round;
+  stroke-width: 12;
 }
 
 .gauge-value.good {
   stroke: var(--good);
+  filter: drop-shadow(0 0 4px rgb(0 255 136 / 0.55));
 }
 
 .gauge-value.bad {
   stroke: var(--bad);
+  filter: drop-shadow(0 0 4px rgb(255 71 87 / 0.55));
 }
 
-.gauge-mark {
-  stroke: var(--muted);
-  stroke-width: 1.5;
+/* -- the analysis: panels of the same height, side by side -- */
+
+.hero-panels {
+  grid-area: panels;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+  gap: 16px;
+  margin: 20px 0 0 24px;
 }
 
-.gauge figcaption {
-  position: absolute;
-  inset: 0;
+.hero-panel {
   display: flex;
   flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 16px;
+  background: rgb(10 14 20 / 0.5);
+  border: 1px solid var(--border);
+}
+
+/* the head of a panel: the title, and a control on the right */
+.hero-panel-head {
+  display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 24px;
 }
 
-.gauge strong {
-  font-size: 24px;
-  font-variant-numeric: tabular-nums;
+/* the title of a panel: as the cards, a bit smaller */
+.hero-panel-head h2::after {
+  display: none;
 }
 
-.gauge span {
-  color: var(--muted);
-  font-size: 12px;
+.hero-panel-head h2 {
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.hero-panel-head .title-icon {
+  width: 16px;
+  height: 16px;
 }
 
 /* win rate by duration: bars from the 50% line */
-.duration-chart {
+.duration-rows {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 8px;
-  width: 280px;
-  margin: 0;
-}
-
-.duration-chart figcaption {
-  color: var(--muted);
-  font-size: 12px;
+  justify-content: space-evenly;
+  gap: 14px;
 }
 
 .duration-row {
   display: grid;
-  grid-template-columns: 76px minmax(0, 1fr) 48px;
+  grid-template-columns: 72px minmax(0, 1fr) 48px;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  font-family: var(--mono);
   font-size: 12px;
 }
 
@@ -1478,9 +2109,9 @@ table.compact td {
 
 .duration-track {
   position: relative;
-  height: 10px;
-  border-radius: 3px;
+  height: 8px;
   background: var(--bg);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 /* the 50% line */
@@ -1498,195 +2129,237 @@ table.compact td {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-radius: 3px;
 }
 
 .duration-track span.good {
   background: var(--good);
+  box-shadow: 0 0 8px rgb(0 255 136 / 0.5);
 }
 
 .duration-track span.bad {
   background: var(--bad);
+  box-shadow: 0 0 8px rgb(255 71 87 / 0.5);
 }
 
 .duration-value {
   text-align: right;
-  font-weight: 600;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-/* the roles, in the style of the Dota 2 client */
-.role-panels {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
+/* the lane phase: a bar split in wins, draws and losses, each result below
+   it, and the heroes of the lane at the bottom */
+.lane-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  background: var(--bg);
 }
 
-/* a hero of a single role: the card takes half of the row, not all of it */
-.role-panels:has(> :only-child) {
-  grid-template-columns: minmax(0, calc(50% - 6px));
+.lane-bar span {
+  height: 100%;
 }
 
-.role-panel {
+.lane-bar .good {
+  background: var(--good);
+  box-shadow: 0 0 8px rgb(0 255 136 / 0.45);
+}
+
+.lane-bar .even {
+  background: var(--warn);
+}
+
+.lane-bar .bad {
+  background: var(--bad);
+}
+
+.lane-legend {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -4px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lane-legend > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+/* the letter of a lane result: V, E or D */
+.lane-mark {
+  font-weight: 700;
+}
+
+.lane-mark.good {
+  color: var(--good);
+}
+
+.lane-mark.even {
+  color: var(--warn);
+}
+
+.lane-mark.bad {
+  color: var(--bad);
+}
+
+.hero-banner-heroes {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  color: inherit;
-  text-decoration: none;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  transition: border-color 0.15s;
-}
-
-.role-panel:hover {
-  border-color: var(--muted);
-}
-
-.role-panel.role-selected {
-  border-color: var(--accent);
-}
-
-/* the same height with or without "Mais jogada": the bars line up */
-.role-panel-head {
-  display: flex;
-  align-items: flex-start;
   gap: 8px;
-  min-height: 40px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border-strong);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.role-panel-icon {
-  flex: none;
-  fill: none;
-  stroke: var(--role);
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.hero-banner-heroes div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.role-panel-title {
+.hero-banner-heroes img {
+  width: 32px;
+  height: 32px;
+  transition: transform 0.15s var(--ease), filter 0.15s var(--ease);
+}
+
+.hero-banner-heroes img:hover {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 0 6px rgb(0 212 255 / 0.5));
+}
+
+/* the matchups: the best on the left and the worst on the right, apart by
+   a line */
+.combat-row {
   display: flex;
   flex: 1;
-  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+}
+
+.combat-group {
+  flex: 1;
   min-width: 0;
 }
 
-/* a long name ("Hard Support" on a phone) does not reach the score tag */
-.role-panel-name {
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.role-panel-badge {
-  color: #3fa9f5;
-  font-size: 12px;
+.combat-group h3 {
+  margin: 0 0 12px;
+  font-family: var(--mono);
+  font-size: 10px;
   font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
-.role-panel-tag {
-  margin-left: auto;
-  height: 22px;
-  border-radius: 4px;
+.combat-group.good h3 {
+  color: var(--good);
 }
 
-/* a percentage and its bar */
-.role-panel-bar {
+.combat-group.bad h3 {
+  color: var(--bad);
+}
+
+.combat-divider {
+  flex: none;
+  align-self: stretch;
+  width: 1px;
+  background: var(--border-strong);
+}
+
+.combat-side {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* a hero: its icon and, below it, the win rate; lit on hover */
+.combat-side a {
   display: flex;
+  flex-direction: column;
   align-items: center;
   gap: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  padding: 8px 0;
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
 }
 
-.role-panel-bar-value {
-  width: 46px;
+.combat-side a:hover {
+  border-color: var(--border-strong);
+  background: rgb(255 255 255 / 0.03);
 }
 
-.role-panel-bar-track {
-  flex: 1;
-  height: 8px;
-  background: var(--surface-2);
-  border-radius: 2px;
-  overflow: hidden;
+.combat-side img {
+  display: block;
+  width: 32px;
+  height: 32px;
+  transition: transform 0.15s var(--ease), filter 0.15s var(--ease);
 }
 
-.role-panel-bar-track span {
+.combat-group.good .combat-side a:hover img {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 0 6px rgb(0 255 136 / 0.5));
+}
+
+.combat-group.bad .combat-side a:hover img {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 0 6px rgb(255 71 87 / 0.5));
+}
+
+/* the win rate in a bar, filled up to it (0 to 100%) */
+.combat-bar {
+  width: 40px;
+  max-width: 100%;
+  height: 4px;
+  background: var(--border);
+}
+
+.combat-bar span {
   display: block;
   height: 100%;
 }
 
-.role-panel-bar.share .role-panel-bar-track span {
-  background: #3fa9f5;
-}
-
-.role-panel-bar.good .role-panel-bar-track span {
+.combat-group.good .combat-bar span {
   background: var(--good);
+  box-shadow: 0 0 6px rgb(0 255 136 / 0.45);
 }
 
-.role-panel-bar.bad .role-panel-bar-track span {
+.combat-group.bad .combat-bar span {
   background: var(--bad);
+  box-shadow: 0 0 6px rgb(255 71 87 / 0.45);
 }
 
-/* the results of the lanes: win, draw and loss */
-.role-panel-lane {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  text-align: center;
+.combat-rate {
+  font-family: var(--mono);
   font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.role-panel-lane > div {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.role-panel-mark {
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.role-panel-mark.good {
+.combat-group.good .combat-rate {
   color: var(--good);
 }
 
-.role-panel-mark.even {
-  color: #eab308;
-}
-
-.role-panel-mark.bad {
+.combat-group.bad .combat-rate {
   color: var(--bad);
 }
 
-.role-panel-heroes {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  margin-top: auto;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.role-panel-heroes div {
-  display: flex;
-  gap: 6px;
-}
-
-.role-panel-heroes img {
-  border-radius: 3px;
-}
-
-.role-panel-empty {
-  margin: auto 0 0;
-  color: var(--muted);
-  font-size: 12px;
-  text-align: center;
+.combat-empty {
+  margin: 0;
+  font-size: 13px;
 }
 
 /* the score of the hero in a role (summary of the hero page) */
@@ -1694,6 +2367,7 @@ table.compact td {
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
+  font-family: var(--mono);
   font-size: 13px;
 }
 
@@ -1702,70 +2376,201 @@ table.compact td {
   font-size: 10px;
 }
 
+/* a narrower screen: the matchups below the other 2 panels */
 @media (max-width: 1100px) {
-  /* the charts below the hero and the numbers */
-  .hero-banner {
-    grid-template-columns: 200px minmax(0, 1fr);
+  .hero-banner-render {
+    width: 220px;
+    height: 220px;
   }
 
-  .hero-banner-charts {
+  .hero-banner-render img {
+    width: 240px;
+    height: 240px;
+  }
+
+  .hero-banner-info h1 {
+    font-size: 36px;
+  }
+
+  .hero-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hero-panel-combats {
     grid-column: 1 / -1;
-    flex-wrap: wrap;
-    padding: 0 0 20px 24px;
+  }
+
+  .hero-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 640px) {
   .hero-banner {
-    grid-template-columns: 120px minmax(0, 1fr);
-    gap: 12px;
-    padding-right: 12px;
+    grid-template-columns: 110px minmax(0, 1fr);
+    grid-template-areas:
+      "render info"
+      "roles roles"
+      "kpis kpis"
+      "panels panels";
+    grid-template-rows: auto auto auto auto;
+    column-gap: 12px;
+    padding: 0 12px 16px 0;
   }
 
   .hero-banner-render {
+    width: auto;
     height: 150px;
   }
 
   .hero-banner-render img {
     width: 150px;
     height: 150px;
-    margin: 0 0 0 -8px;
+    margin: 0 0 0 -16px;
+  }
+
+  .hero-banner-score {
+    width: 66px;
+    height: 28px;
+    font-size: 13px;
+  }
+
+  .hero-banner-score strong {
+    font-size: 17px;
+  }
+
+  .hero-banner-subtitle {
+    margin-bottom: 14px;
+    font-size: 14px;
+  }
+
+  .hero-banner-info {
+    padding-top: 16px;
   }
 
   .hero-banner-info h1 {
     font-size: 24px;
   }
 
-  .hero-banner-stats {
-    gap: 6px 14px;
+  /* the roles in a full row below the hero, 2 per line */
+  .hero-banner-roles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin: 14px 0 0 12px;
   }
 
-  .hero-banner-stats dd {
+  .hero-banner-info {
+    align-self: center;
+  }
+
+  .hero-role-button {
+    justify-content: center;
+    height: 34px;
+    padding: 0 10px 0 8px;
+    font-size: 11px;
+  }
+
+  .hero-banner-heroes div {
+    justify-content: flex-start;
+    gap: 16px;
+  }
+
+  .hero-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 16px 0 0 12px;
+  }
+
+  .hero-kpi {
+    padding: 10px 12px;
+  }
+
+  .mini-gauge {
+    display: none;
+  }
+
+  /* the attribute and the period on their own lines: no separator */
+  .hero-banner-subtitle span + span {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .hero-kpi dd {
     font-size: 15px;
   }
 
-  .hero-banner-charts {
-    justify-content: center;
-    padding: 0 12px 16px;
-  }
-
-  .duration-chart {
-    width: 100%;
-  }
-
-  /* one role per row */
-  .role-panels,
-  .role-panels:has(> :only-child) {
+  .hero-panels {
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: 12px;
+    margin: 16px 0 0 12px;
   }
 
-  .role-panel {
-    padding: 10px;
+  /* the best and the worst in two rows, at full width */
+  .combat-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .combat-divider {
+    width: auto;
+    height: 1px;
+  }
+
+}
+
+/* ==== arrival of the panels ====
+   The panels come in once, when the page opens: a short rise, one after the
+   other. Not on the table rows, which change at every sort and page; and
+   nothing moves for whoever asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-banner,
+  .role-card,
+  .stat,
+  .card {
+    animation: panel-arrive 0.45s var(--ease) both;
+  }
+
+  :is(.role-cards, .summary) > :nth-child(2) {
+    animation-delay: 60ms;
+  }
+
+  :is(.role-cards, .summary) > :nth-child(3) {
+    animation-delay: 120ms;
+  }
+
+  :is(.role-cards, .summary) > :nth-child(4) {
+    animation-delay: 180ms;
+  }
+
+  :is(.role-cards, .summary) > :nth-child(5) {
+    animation-delay: 240ms;
+  }
+
+  :is(.role-cards, .summary) > :nth-child(6) {
+    animation-delay: 300ms;
   }
 }
 
-/* ---- link loading (components/link-pending.tsx) ---- */
+@keyframes panel-arrive {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+
+  html:has(.link-pending[data-pending]) .site-header::after {
+    animation: none;
+  }
+}
+
+/* ==== link loading (components/link-pending.tsx) ==== */
 
 /* never shown: it only tells the page that a link is loading */
 .link-pending {

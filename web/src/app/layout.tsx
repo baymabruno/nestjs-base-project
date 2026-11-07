@@ -1,7 +1,29 @@
 import type { Metadata } from "next";
+import { Chakra_Petch, JetBrains_Mono, Russo_One } from "next/font/google";
 import Link from "next/link";
+import { Hexagon } from "lucide-react";
 import { LinkPending } from "@/components/link-pending";
 import "./globals.css";
+
+// titles: wide and geometric, in the style of esports
+const heading = Russo_One({
+  weight: "400",
+  subsets: ["latin"],
+  variable: "--font-heading",
+});
+
+// texts: angular, but readable in long notes
+const body = Chakra_Petch({
+  weight: ["400", "500", "600", "700"],
+  subsets: ["latin"],
+  variable: "--font-body",
+});
+
+// numbers, labels and tables: digits of the same width
+const mono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+});
 
 export const metadata: Metadata = {
   title: { default: "Dota Metrics", template: "%s · Dota Metrics" },
@@ -13,10 +35,14 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="pt-BR">
+    <html
+      lang="pt-BR"
+      className={`${heading.variable} ${body.variable} ${mono.variable}`}
+    >
       <body>
         <header className="site-header">
           <Link href="/meta" className="brand">
+            <Hexagon className="brand-icon" aria-hidden="true" />
             Dota Metrics
             <LinkPending />
           </Link>
