@@ -251,7 +251,7 @@ export function TalentsCard({
         Talentos
         <SourceTag
           label={roleName ? "7d · função" : "7d · todas"}
-          detail={`Partidas ranqueadas Divine e Immortal da última semana${roleName ? ` jogando de ${roleName}` : ""} (STRATZ): a taxa de escolha de cada lado no nível e a win rate. Na árvore, a folha em laranja aponta o melhor lado, o de maior win rate.`}
+          detail={`Partidas ranqueadas da última semana${roleName ? ` jogando de ${roleName}` : ""} (STRATZ; Divine e Immortal juntos: o STRATZ não separa os dois nesses dados): a taxa de escolha de cada lado no nível e a win rate. Na árvore, a folha em laranja aponta o melhor lado, o de maior win rate.`}
         />
       </h2>
       {!talents.available ? (

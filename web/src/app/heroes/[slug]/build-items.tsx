@@ -94,7 +94,7 @@ export function BuildItems({
           Itens
           <SourceTag
             label="7d · função"
-            detail={`Jogando de ${roleName}, em partidas ranqueadas Divine e Immortal da última semana (STRATZ): os itens iniciais e os itens montados (sem componentes e consumíveis) mais comprados em cada fase, pelo minuto médio da primeira compra. Passe o mouse num item para ver os detalhes.`}
+            detail={`Jogando de ${roleName}, em partidas ranqueadas da última semana (STRATZ; Divine e Immortal juntos: o STRATZ não separa os dois nesses dados): os itens iniciais e os itens montados (sem componentes e consumíveis) mais comprados em cada fase, pelo minuto médio da primeira compra. Passe o mouse num item para ver os detalhes.`}
           />
         </h2>
         <div className="toggle" role="group" aria-label="Valor dos itens">

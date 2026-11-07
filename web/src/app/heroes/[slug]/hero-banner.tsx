@@ -111,7 +111,7 @@ function LanePanel({ lane, position }: { lane: HeroLane; position: Position }) {
       icon={<Route className="title-icon" aria-hidden="true" />}
       source={{
         label: "7d · função",
-        detail: `${integer(lane.matches)} rotas de ${ROLE_NAMES[position - 1]} em partidas ranqueadas Divine e Immortal da última semana (STRATZ)`,
+        detail: `${integer(lane.matches)} rotas de ${ROLE_NAMES[position - 1]} em partidas ranqueadas da última semana (STRATZ; Divine e Immortal juntos: o STRATZ não separa os dois nesses dados)`,
       }}
     >
       <div className="lane-bar" aria-hidden="true">
