@@ -120,7 +120,8 @@ export class RolesService {
       available: true,
       day: isoDay(day),
       matches: Math.round(matches),
-      heroes: scoreHeroes(stats),
+      // stretched among the heroes of the role, as Dota2ProTracker does
+      heroes: scoreHeroes(stats, { relative: true }),
     };
   }
 

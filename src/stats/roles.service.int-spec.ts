@@ -79,15 +79,17 @@ describe('RolesService', () => {
           localizedName: 'Anti-Mage',
           winRate: 0.56,
           pickRate: 1,
-          score: 85,
+          // stretched among the heroes of the role: the best at 99
+          score: 99,
           tier: 'S',
         }),
-        expect.objectContaining({ id: 2, winRate: 0.45, score: 15, tier: 'D' }),
+        expect.objectContaining({ id: 2, winRate: 0.45, score: 0, tier: 'D' }),
       ]);
     });
 
-    it('weights the win rate (70%) over the pick rate (30%)', async () => {
-      // hero 1 wins more (55%), hero 2 is picked more
+    it('counts the pick rate too, as Dota2ProTracker does', async () => {
+      // hero 1 wins more (55%), hero 2 is picked twice as much: the draft
+      // priority outweighs 5 points of win rate
       await store([
         { heroId: 1, matches: 1000, wins: 550 },
         { heroId: 2, matches: 3000, wins: 1500 },
@@ -99,8 +101,8 @@ describe('RolesService', () => {
       );
 
       expect(heroes.map((hero) => [hero.id, hero.score])).toEqual([
-        [1, 70],
-        [2, 30],
+        [2, 99],
+        [1, 0],
       ]);
     });
 
@@ -189,12 +191,12 @@ describe('RolesService', () => {
       expect((await service.getHeroes(query, now)).available).toBe(false);
     });
 
-    it('gives the middle score to a single hero', async () => {
+    it('gives the top score to a single hero, the best of its role', async () => {
       await store([{ heroId: 1, matches: 10, wins: 5 }]);
 
       const [hero] = (await service.getHeroes(query, now)).heroes;
 
-      expect(hero).toMatchObject({ score: 50, tier: 'B' });
+      expect(hero).toMatchObject({ score: 99, tier: 'S' });
     });
   });
 
@@ -237,7 +239,7 @@ describe('RolesService', () => {
         rank: 1,
         rankedHeroes: 2,
         // the best of the 2 carries: same pick rate, higher win rate
-        score: 85,
+        score: 99,
         tier: 'S',
       });
       // the worst mid in win rate and in pick rate

@@ -92,8 +92,9 @@ describe('MetaService', () => {
       pickRate: 1,
     });
     expect(result.heroes[0].winRateLow).toBeCloseTo(0.3006, 4);
-    // best adjusted win rate (70) and a tie in the pick rate (half of 30)
-    expect(result.heroes[0]).toMatchObject({ score: 85, tier: 'S' });
+    // the calibrated score: 75% in only 4 matches is pulled to 50%, and the
+    // pick rate of 100% gives the rest
+    expect(result.heroes[0]).toMatchObject({ score: 75, tier: 'A' });
   });
 
   it('leaves out the matches older than the window', async () => {
