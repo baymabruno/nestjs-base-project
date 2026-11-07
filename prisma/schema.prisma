@@ -301,6 +301,28 @@ model HeroTalentStat {
   @@map("hero_talent_stats")
 }
 
+// lane phase of each hero in each position (STRATZ, latest week): how the
+// lanes ended against the opponents, and the heroes it does best with (lane
+// partners) and against (lane opponents), best first
+model HeroLaneStat {
+  heroId        Int      @map("hero_id") @db.SmallInt
+  // 1 carry, 2 mid, 3 offlane, 4 support, 5 hard support
+  position      Int      @db.SmallInt
+  // lanes against an opponent: a lane with two opponents counts twice
+  matches       Int
+  stompWins     Int      @map("stomp_wins")
+  wins          Int
+  draws         Int
+  losses        Int
+  stompLosses   Int      @map("stomp_losses")
+  partners      Int[]    @db.SmallInt
+  strongAgainst Int[]    @map("strong_against") @db.SmallInt
+  updatedAt     DateTime @map("updated_at") @db.Timestamptz
+
+  @@id([heroId, position])
+  @@map("hero_lane_stats")
+}
+
 // ability names with the values filled in (STRATZ), e.g. "+200 Mana Void
 // Radius" instead of "+{s:bonus_mana_void_aoe_radius} Mana Void Radius"
 model AbilityDisplayName {

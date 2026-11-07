@@ -164,6 +164,7 @@ export class RolesService {
       _sum: { matches: true, wins: true },
     });
     const byPosition = new Map(rows.map((row) => [row.position, row._sum]));
+    const lanes = await this.lanesOf(heroId);
     const all = rows.reduce(
       (sum, row) => ({
         matches: sum.matches + (row._sum.matches ?? 0),
@@ -189,6 +190,7 @@ export class RolesService {
         rankedHeroes: ranking.heroes.length,
         score: ranked?.score ?? null,
         tier: ranked?.tier ?? null,
+        lane: lanes.get(position) ?? null,
       };
     });
     const mostPlayed = [...positions].sort((a, b) => b.matches - a.matches)[0];
@@ -200,5 +202,49 @@ export class RolesService {
       positions,
       mostPlayed: mostPlayed.matches > 0 ? mostPlayed.position : null,
     };
+  }
+
+  /**
+   * The lane phase of the hero in each position (STRATZ): the share of each
+   * result and the heroes of its partners and best matchups
+   */
+  private async lanesOf(heroId: number) {
+    const rows = await this.prisma.heroLaneStat.findMany({ where: { heroId } });
+    const ids = [
+      ...new Set(
+        rows.flatMap((row) => [...row.partners, ...row.strongAgainst]),
+      ),
+    ];
+    const heroes = new Map(
+      (
+        await this.prisma.hero.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, name: true, localizedName: true },
+        })
+      ).map((hero) => [hero.id, hero]),
+    );
+    const heroesOf = (list: number[]) =>
+      list.flatMap((id) => {
+        const hero = heroes.get(id);
+        return hero ? [hero] : [];
+      });
+    const share = (count: number, matches: number) => round(count / matches);
+    return new Map(
+      rows
+        .filter((row) => row.matches > 0)
+        .map((row) => [
+          row.position,
+          {
+            matches: row.matches,
+            stompWin: share(row.stompWins, row.matches),
+            win: share(row.wins, row.matches),
+            draw: share(row.draws, row.matches),
+            loss: share(row.losses, row.matches),
+            stompLoss: share(row.stompLosses, row.matches),
+            partners: heroesOf(row.partners),
+            strongAgainst: heroesOf(row.strongAgainst),
+          },
+        ]),
+    );
   }
 }

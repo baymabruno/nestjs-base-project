@@ -436,6 +436,32 @@ export const heroRolesQuerySchema = z
   .strictObject({ bracket: rolesQuerySchema.shape.bracket })
   .meta({ id: 'HeroRolesQuery' });
 
+const laneHeroSchema = z.object({
+  id: z.number(),
+  name: z.string(),
+  localizedName: z.string(),
+});
+
+// how the lanes of the hero in a role ended (STRATZ, latest week)
+const laneSchema = z
+  .object({
+    matches: z
+      .number()
+      .describe('Lanes against an opponent: a lane with two counts twice'),
+    stompWin: rate,
+    win: rate,
+    draw: rate,
+    loss: rate,
+    stompLoss: rate,
+    partners: z
+      .array(laneHeroSchema)
+      .describe('The lane partners the hero wins most with, best first'),
+    strongAgainst: z
+      .array(laneHeroSchema)
+      .describe('The lane opponents the hero beats most, best first'),
+  })
+  .meta({ id: 'HeroLane' });
+
 const roleTotalsSchema = z.object({
   matches: z.number(),
   wins: z.number(),
@@ -474,6 +500,9 @@ export const heroRolesSchema = z
               'Score in the role, as in /meta/roles (null without matches in the role)',
             ),
           tier: z.enum(['S', 'A', 'B', 'C', 'D']).nullable(),
+          lane: laneSchema
+            .nullable()
+            .describe('The lane phase in the role (null without lanes)'),
         }),
       )
       .describe('Positions 1 to 5'),

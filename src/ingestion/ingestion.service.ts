@@ -11,6 +11,7 @@ import {
 import { PublicMatch } from '../opendota/opendota.schemas.js';
 import { StatsService } from '../stats/stats.service.js';
 import { PositionStatsService } from '../stratz/position-stats.service.js';
+import { LaneStatsService } from '../stratz/lane-stats.service.js';
 import { RoleItemsService } from '../stratz/role-items.service.js';
 import { TalentStatsService } from '../stratz/talent-stats.service.js';
 import { SiteCacheService } from './site-cache.service.js';
@@ -59,6 +60,7 @@ export class IngestionService {
     private readonly positionStats: PositionStatsService,
     private readonly talentStats: TalentStatsService,
     private readonly roleItems: RoleItemsService,
+    private readonly lanes: LaneStatsService,
     private readonly siteCache: SiteCacheService,
     config: ConfigService<Env, true>,
   ) {
@@ -251,11 +253,13 @@ export class IngestionService {
     positions: number;
     talents: number;
     items: number;
+    lanes: number;
   }> {
     const positions = await this.positionStats.sync();
     const talents = await this.talentStats.sync();
     const items = await this.roleItems.sync();
-    return { positions, talents, items };
+    const lanes = await this.lanes.sync();
+    return { positions, talents, items, lanes };
   }
 
   /**

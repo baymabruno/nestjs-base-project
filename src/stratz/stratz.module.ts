@@ -1,5 +1,6 @@
 import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
+import { LaneStatsService } from './lane-stats.service.js';
 import { PositionStatsService } from './position-stats.service.js';
 import { RoleItemsService } from './role-items.service.js';
 import { StratzClient } from './stratz.client.js';
@@ -12,7 +13,13 @@ import { TalentStatsService } from './talent-stats.service.js';
     PositionStatsService,
     TalentStatsService,
     RoleItemsService,
+    LaneStatsService,
   ],
-  exports: [PositionStatsService, TalentStatsService, RoleItemsService],
+  exports: [
+    PositionStatsService,
+    TalentStatsService,
+    RoleItemsService,
+    LaneStatsService,
+  ],
 })
 export class StratzModule {}

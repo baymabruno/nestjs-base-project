@@ -28,7 +28,12 @@ export const ingestionRunSchema = z
     proMatches: count.describe('New pro matches'),
     publicMatches: count.describe('New public matches'),
     stratz: z
-      .object({ positions: z.number(), talents: z.number(), items: z.number() })
+      .object({
+        positions: z.number(),
+        talents: z.number(),
+        items: z.number(),
+        lanes: z.number(),
+      })
       .nullable()
       .describe(
         'STRATZ rows stored (every STRATZ_INTERVAL_HOURS); null: not due',

@@ -241,6 +241,8 @@ describe('RolesService', () => {
         // the best of the 2 carries: same pick rate, higher win rate
         score: 99,
         tier: 'S',
+        // no lane data in this test
+        lane: null,
       });
       // the worst mid in win rate and in pick rate
       expect(result.positions[1]).toMatchObject({
@@ -258,6 +260,52 @@ describe('RolesService', () => {
         rank: null,
         score: null,
       });
+    });
+
+    it('adds the lane phase of each role, with the partner heroes', async () => {
+      await store([{ heroId: 1, position: 1, matches: 900, wins: 500 }]);
+      await prisma.heroLaneStat.create({
+        data: {
+          heroId: 1,
+          position: 1,
+          matches: 200,
+          stompWins: 20,
+          wins: 60,
+          draws: 50,
+          losses: 50,
+          stompLosses: 20,
+          // hero 99 does not exist: left out
+          partners: [2, 99],
+          strongAgainst: [2],
+          updatedAt: now,
+        },
+      });
+
+      const { positions } = await service.getHeroRoles(1, {}, now);
+
+      expect(positions[0].lane).toEqual({
+        matches: 200,
+        stompWin: 0.1,
+        win: 0.3,
+        draw: 0.25,
+        loss: 0.25,
+        stompLoss: 0.1,
+        partners: [
+          {
+            id: 2,
+            name: expect.any(String),
+            localizedName: expect.any(String),
+          },
+        ],
+        strongAgainst: [
+          {
+            id: 2,
+            name: expect.any(String),
+            localizedName: expect.any(String),
+          },
+        ],
+      });
+      expect(positions[1].lane).toBeNull();
     });
 
     it('scores every role the hero played, even with few matches', async () => {

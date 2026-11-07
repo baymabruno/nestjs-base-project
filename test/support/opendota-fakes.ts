@@ -155,6 +155,7 @@ export const fakeStratz = (
   ({
     isConfigured: configured,
     getHeroPositionHours: async () => rows,
+    getLaneOutcomes: async () => [],
     getHeroTalents: async () => talents,
     getRoleItemTimings: async () => [
       {

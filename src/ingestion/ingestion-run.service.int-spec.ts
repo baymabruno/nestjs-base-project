@@ -19,6 +19,7 @@ import { OpenDotaClient } from '../opendota/opendota.client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StatsService } from '../stats/stats.service.js';
 import { PositionStatsService } from '../stratz/position-stats.service.js';
+import { LaneStatsService } from '../stratz/lane-stats.service.js';
 import { RoleItemsService } from '../stratz/role-items.service.js';
 import { TalentStatsService } from '../stratz/talent-stats.service.js';
 import { IngestionRunService } from './ingestion-run.service.js';
@@ -72,6 +73,7 @@ describe('IngestionRunService', () => {
       new PositionStatsService(prisma, fakeStratz()),
       new TalentStatsService(prisma, fakeStratz()),
       new RoleItemsService(prisma, fakeStratz()),
+      new LaneStatsService(prisma, fakeStratz()),
       new SiteCacheService(config),
       config,
     );
@@ -95,7 +97,7 @@ describe('IngestionRunService', () => {
       deleted: 0,
       proMatches: 1,
       publicMatches: 1,
-      stratz: { positions: 0, talents: 0, items: 2 },
+      stratz: { positions: 0, talents: 0, items: 2, lanes: 0 },
       details: 2,
       stats: true,
       errors: {},

@@ -186,6 +186,51 @@ describe('StratzClient', () => {
     });
   });
 
+  describe('getLaneOutcomes', () => {
+    it('requests the lanes against the opponents or with the partners', async () => {
+      answer = {
+        data: {
+          heroStats: {
+            h1p1: [
+              {
+                heroId2: 2,
+                matchCount: 40,
+                stompWinCount: 3,
+                winCount: 12,
+                drawCount: 10,
+                lossCount: 11,
+                stompLossCount: 4,
+                matchWinCount: 22,
+              },
+            ],
+            h1p2: null,
+          },
+        },
+      };
+
+      const rows = await createClient('token').getLaneOutcomes([1], true);
+
+      const { query } = JSON.parse(request?.data as string);
+      expect(query).toContain(
+        'h1p3: laneOutcome(heroId: 1, bracketBasicIds: [DIVINE_IMMORTAL], positionIds: [POSITION_3], isWith: true)',
+      );
+      expect(rows).toEqual([
+        {
+          heroId: 1,
+          position: 1,
+          heroId2: 2,
+          matches: 40,
+          stompWins: 3,
+          wins: 12,
+          draws: 10,
+          losses: 11,
+          stompLosses: 4,
+          matchWins: 22,
+        },
+      ]);
+    });
+  });
+
   describe('items by role', () => {
     it('returns the minute of the first purchase per position', async () => {
       answer = {

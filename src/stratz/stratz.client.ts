@@ -16,6 +16,19 @@ const hourRowSchema = z.object({
   matchCount: z.number().int(),
 });
 
+const laneRowSchema = z.object({
+  // the opponent (or the partner) in the lane
+  heroId2: z.number().int(),
+  matchCount: z.number().int(),
+  stompWinCount: z.number().int(),
+  winCount: z.number().int(),
+  drawCount: z.number().int(),
+  lossCount: z.number().int(),
+  stompLossCount: z.number().int(),
+  // matches won
+  matchWinCount: z.number().int(),
+});
+
 const talentRowSchema = z.object({
   abilityId: z.number().int(),
   matchCount: z.number().int(),
@@ -103,6 +116,21 @@ export interface HeroRoleItemCount {
 
 export interface HeroRoleItemTimingCount extends HeroRoleItemCount {
   minute: number;
+}
+
+export interface HeroLaneCount {
+  heroId: number;
+  position: number;
+  /** the opponent, or the partner (isWith) */
+  heroId2: number;
+  matches: number;
+  stompWins: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  stompLosses: number;
+  /** matches won */
+  matchWins: number;
 }
 
 export interface HeroPositionHour {
@@ -193,6 +221,36 @@ export class StratzClient {
         abilityId: row.abilityId,
         matches: row.matchCount,
         wins: row.winCount,
+      })),
+    );
+  }
+
+  /**
+   * How the lanes of every hero in each position ended (latest STRATZ week),
+   * against each opponent, or with each partner (isWith)
+   */
+  async getLaneOutcomes(
+    heroIds: number[],
+    isWith: boolean,
+  ): Promise<HeroLaneCount[]> {
+    const results = await this.perCombo(
+      combos(heroIds, POSITIONS),
+      (combo) =>
+        `laneOutcome(${comboArgs(combo)}, isWith: ${isWith}) ` +
+        `{ heroId2 matchCount stompWinCount winCount drawCount lossCount stompLossCount matchWinCount }`,
+      laneRowSchema,
+    );
+    return results.flatMap(({ combo, rows }) =>
+      rows.map((row) => ({
+        ...combo,
+        heroId2: row.heroId2,
+        matches: row.matchCount,
+        stompWins: row.stompWinCount,
+        wins: row.winCount,
+        draws: row.drawCount,
+        losses: row.lossCount,
+        stompLosses: row.stompLossCount,
+        matchWins: row.matchWinCount,
       })),
     );
   }

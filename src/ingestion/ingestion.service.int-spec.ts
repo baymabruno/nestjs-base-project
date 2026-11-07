@@ -22,6 +22,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StatsService } from '../stats/stats.service.js';
 import { PositionStatsService } from '../stratz/position-stats.service.js';
+import { LaneStatsService } from '../stratz/lane-stats.service.js';
 import { RoleItemsService } from '../stratz/role-items.service.js';
 import { TalentStatsService } from '../stratz/talent-stats.service.js';
 import { IngestionService } from './ingestion.service.js';
@@ -82,6 +83,7 @@ describe('IngestionService', () => {
         ]),
       ),
       new RoleItemsService(prisma, fakeStratz()),
+      new LaneStatsService(prisma, fakeStratz()),
       // without SITE_URL: no website to clear
       new SiteCacheService(new ConfigService({}) as ConfigService<Env, true>),
       new ConfigService(settings) as ConfigService<Env, true>,
@@ -303,6 +305,7 @@ describe('IngestionService', () => {
       talents: 1,
       // 1 item timing and 1 starting item
       items: 2,
+      lanes: 0,
     });
   });
 
