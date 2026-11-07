@@ -3,110 +3,86 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { Swords } from "lucide-react";
 import { LinkPending } from "@/components/link-pending";
 import type { Matchup } from "@/lib/api";
-import { heroImage, heroSlug, integer, percent } from "@/lib/format";
+import { heroIcon, heroSlug, integer, percent } from "@/lib/format";
+import { HeroPanel } from "./hero-panel";
 
-// heroes in each list
+// heroes on each side
 const SHOWN = 5;
 
 type View = "against" | "with";
 
-const VIEWS: { value: View; label: string; prefix: string }[] = [
-  { value: "against", label: "Contra", prefix: "Contra" },
-  { value: "with", label: "Com", prefix: "Com" },
+const VIEWS: { value: View; label: string }[] = [
+  { value: "against", label: "Contra" },
+  { value: "with", label: "Com" },
 ];
 
-/** The difference to the win rate of the hero: "+12,7 p.p." */
+/** The difference to the win rate of the hero, in points: "+7,3" */
 const delta = (value: number) =>
   `${value > 0 ? "+" : ""}${(value * 100).toLocaleString("pt-BR", {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
-  })} p.p.`;
-
-interface Ranked {
-  rank: number;
-  matchup: Matchup;
-}
+  })}`;
 
 /**
  * The best and the worst heroes by what the sample supports (the lowest and
- * the highest win rate of the Wilson interval), each with its place among all
- * of them; the worst list ends with the last place
+ * the highest win rate of the Wilson interval), each side in the order of the
+ * difference, from the best to the worst
  */
-function rank(matchups: Matchup[]): { best: Ranked[]; worst: Ranked[] } {
-  const total = matchups.length;
-  // with few heroes, the lists do not share any
-  const shown = Math.min(SHOWN, Math.floor(total / 2));
-  // chosen by what the sample supports, shown in the order of the difference
+function pick(matchups: Matchup[]): { best: Matchup[]; worst: Matchup[] } {
+  // with few heroes, the sides do not share any
+  const shown = Math.min(SHOWN, Math.floor(matchups.length / 2));
   const byDelta = (a: Matchup, b: Matchup) => b.delta - a.delta;
   const best = [...matchups]
     .sort((a, b) => b.winRateLow - a.winRateLow)
     .slice(0, shown)
-    .sort(byDelta)
-    .map((matchup, index) => ({ rank: index + 1, matchup }));
+    .sort(byDelta);
   const worst = [...matchups]
     .sort((a, b) => a.winRateHigh - b.winRateHigh)
     .slice(0, shown)
-    .sort(byDelta)
-    .map((matchup, index) => ({ rank: total - shown + index + 1, matchup }));
+    .sort(byDelta);
   return { best, worst };
 }
 
-function List({
-  title,
-  rows,
-  prefix,
-  tone,
-}: {
-  title: string;
-  rows: Ranked[];
-  prefix: string;
-  tone: "good" | "bad";
-}) {
+/**
+ * A side of the matchups: the icon of each hero and the win rate against (or
+ * with) it, in a bar and in numbers; the difference and the matches in the
+ * tooltip
+ */
+function Side({ heroes, word }: { heroes: Matchup[]; word: string }) {
   return (
-    <section className={`combat-list ${tone}`}>
-      <h3>{title}</h3>
-      {rows.length === 0 ? (
-        <p className="muted">Amostra insuficiente.</p>
-      ) : (
-        <ol>
-          {rows.map(({ rank, matchup }) => (
-            <li key={matchup.id}>
-              <Link
-                href={`/heroes/${heroSlug(matchup.name)}`}
-                title={`${percent(matchup.winRate)} de win rate em ${integer(matchup.matches)} partidas`}
-              >
-                <span className="combat-rank">{rank}</span>
-                <span className="combat-text">
-                  <strong>{matchup.localizedName}</strong>
-                  <span>
-                    {prefix}:{" "}
-                    <span className={matchup.delta >= 0 ? "good" : "bad"}>
-                      {delta(matchup.delta)}
-                    </span>
-                  </span>
-                </span>
-                <Image
-                  unoptimized
-                  src={heroImage(matchup.name)}
-                  alt=""
-                  width={72}
-                  height={40}
-                />
-                <LinkPending />
-              </Link>
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
+    <ol className="combat-side">
+      {heroes.map((matchup) => (
+        <li key={matchup.id}>
+          <Link
+            href={`/heroes/${heroSlug(matchup.name)}`}
+            title={`${matchup.localizedName}: ${delta(matchup.delta)} p.p. ${word} ele (${percent(matchup.winRate)} de win rate em ${integer(matchup.matches)} partidas)`}
+          >
+            <Image
+              unoptimized
+              src={heroIcon(matchup.name)}
+              alt={matchup.localizedName}
+              width={32}
+              height={32}
+            />
+            <span className="combat-bar" aria-hidden="true">
+              <span style={{ width: `${matchup.winRate * 100}%` }} />
+            </span>
+            <span className="combat-rate">{percent(matchup.winRate)}</span>
+            <LinkPending />
+          </Link>
+        </li>
+      ))}
+    </ol>
   );
 }
 
 /**
- * The matchups of the hero: the heroes it does best and worst against (or
- * with), by the difference to its win rate
+ * The matchups of the hero, a panel of the head: the 5 heroes it does best
+ * and the 5 it does worst against (or with), by the difference to its win
+ * rate
  */
 export function Combats({
   heroWinRate,
@@ -118,14 +94,19 @@ export function Combats({
   allies: Matchup[];
 }) {
   const [view, setView] = useState<View>("against");
-  const current = VIEWS.find((other) => other.value === view) ?? VIEWS[0];
-  const { best, worst } = rank(view === "against" ? enemies : allies);
+  const { best, worst } = pick(view === "against" ? enemies : allies);
   const word = view === "against" ? "contra" : "com";
 
   return (
-    <div className="card combats">
-      <div className="card-head">
-        <h2>Combates</h2>
+    <HeroPanel
+      title="Combates"
+      className="hero-panel-combats"
+      icon={<Swords className="title-icon" aria-hidden="true" />}
+      source={{
+        label: "24h · todas",
+        detail: `Todas as funções: partidas públicas Immortal das últimas 24 horas (OpenDota). Os heróis ${word} quem ele mais e menos vence, pelo que a amostra garante, comparados à win rate geral dele (${percent(heroWinRate)}). Passe o mouse num herói para ver a diferença, a win rate e as partidas.`,
+      }}
+      action={
         <div className="toggle" role="group" aria-label="Combates">
           {VIEWS.map((option) => (
             <button
@@ -138,27 +119,23 @@ export function Combats({
             </button>
           ))}
         </div>
-      </div>
-      <div className="combat-lists">
-        <List
-          title={`Melhor ${word}`}
-          rows={best}
-          prefix={current.prefix}
-          tone="good"
-        />
-        <List
-          title={`Pior ${word}`}
-          rows={worst}
-          prefix={current.prefix}
-          tone="bad"
-        />
-      </div>
-      <p className="hint combat-note">
-        A diferença, em pontos percentuais, entre a win rate {word} cada herói e
-        a win rate geral do herói ({percent(heroWinRate)}); o número é a posição
-        entre os heróis, pelo que a amostra garante. Passe o mouse num herói
-        para ver a win rate e as partidas.
-      </p>
-    </div>
+      }
+    >
+      {best.length === 0 ? (
+        <p className="muted combat-empty">Amostra insuficiente.</p>
+      ) : (
+        <div className="combat-row">
+          <div className="combat-group good">
+            <h3>Melhor {word}</h3>
+            <Side heroes={best} word={word} />
+          </div>
+          <span className="combat-divider" aria-hidden="true" />
+          <div className="combat-group bad">
+            <h3>Pior {word}</h3>
+            <Side heroes={worst} word={word} />
+          </div>
+        </div>
+      )}
+    </HeroPanel>
   );
 }

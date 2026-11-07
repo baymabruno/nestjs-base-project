@@ -7,7 +7,7 @@ import { AbilitiesCard, TalentsCard } from "./abilities";
 import { BuildItems } from "./build-items";
 import { Combats } from "./combats";
 import { HeroBanner } from "./hero-banner";
-import { ROLE_NAMES, RolesBar } from "./roles-bar";
+import { ROLE_NAMES, visibleRoles } from "./roles";
 import {
   ApiError,
   getHeroAbilities,
@@ -17,7 +17,7 @@ import {
   getHeroRoles,
   getMetaHeroes,
 } from "@/lib/api";
-import { parseFilters } from "@/lib/filters";
+import { filterHref, parseFilters } from "@/lib/filters";
 import { bracketLabel, heroImage, heroSlug } from "@/lib/format";
 
 const ATTRIBUTES: Record<string, string> = {
@@ -106,6 +106,14 @@ export default async function HeroPage({ params, searchParams }: Props) {
         </Link>{" "}
         / {listed.localizedName}
       </p>
+      {selected && roleItems && (
+        <nav className="section-nav" aria-label="Seções">
+          <a href="#visao-geral">Visão geral</a>
+          <a href="#itens">Itens</a>
+          <a href="#habilidades">Habilidades</a>
+          <a href="#talentos">Talentos</a>
+        </nav>
+      )}
       {roles.available && role ? (
         <>
           <HeroBanner
@@ -116,16 +124,21 @@ export default async function HeroPage({ params, searchParams }: Props) {
                 ? `${ATTRIBUTES[hero.primaryAttr] ?? hero.primaryAttr} · ${hero.roles.join(", ")}`
                 : null
             }
-            roleName={roleName ?? ""}
+            roles={visibleRoles(roles, role).map((option) => ({
+              role: option,
+              href: filterHref(path, filters, { role: option.position }),
+              current: option.position === role,
+            }))}
             role={selected}
             durations={hero?.durations ?? null}
+            combats={
+              <Combats
+                heroWinRate={matchups.hero.winRate}
+                enemies={matchups.enemies}
+                allies={matchups.allies}
+              />
+            }
             period={`Últimas 24 h · ${bracketLabel(filters.bracket)}`}
-          />
-          <RolesBar
-            roles={roles}
-            path={path}
-            filters={filters}
-            selected={role}
           />
         </>
       ) : (
@@ -149,24 +162,10 @@ export default async function HeroPage({ params, searchParams }: Props) {
           </div>
         </div>
       )}
-
-      {selected && (
-        <>
-          <p className="hint">
-            {roleName}, últimas 24 horas (STRATZ). O resumo, os talentos e os
-            itens são da função; builds e confrontos juntam todas as funções,
-            porque o OpenDota não informa a função do jogador.
-          </p>
-        </>
-      )}
       {!selected || !roleItems ? (
         <p className="notice">Ainda não há dados por função deste herói.</p>
       ) : (
         <>
-          <div className="grid-2">
-            <AbilitiesCard data={abilities} />
-            <TalentsCard data={abilities} roleName={roleName} />
-          </div>
           <BuildItems
             startingItems={roleItems.startingItems}
             timings={roleItems.timings.filter(
@@ -174,11 +173,10 @@ export default async function HeroPage({ params, searchParams }: Props) {
             )}
             roleName={roleName ?? ""}
           />
-          <Combats
-            heroWinRate={matchups.hero.winRate}
-            enemies={matchups.enemies}
-            allies={matchups.allies}
-          />
+          <div className="grid-2">
+            <AbilitiesCard data={abilities} />
+            <TalentsCard data={abilities} roleName={roleName} />
+          </div>
         </>
       )}
     </>

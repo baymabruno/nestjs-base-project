@@ -7,7 +7,11 @@ export const heroSlug = (name: string) => name.replace("npc_dota_hero_", "");
 export const heroImage = (name: string) =>
   `${STEAM_CDN}/apps/dota2/images/dota_react/heroes/${heroSlug(name)}.png`;
 
-/** Small square icon of the hero (32 x 32), on the Steam CDN */
+/**
+ * Small square icon of the hero (32 x 32, pixel art), on the Steam CDN: shown
+ * at 32 px, with `image-rendering: pixelated` (globals.css), so it is never
+ * blurred
+ */
 export const heroIcon = (name: string) =>
   `${STEAM_CDN}/apps/dota2/images/dota_react/heroes/icons/${heroSlug(name)}.png`;
 
