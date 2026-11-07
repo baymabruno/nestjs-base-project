@@ -45,7 +45,8 @@ function Card({ position, hero }: { position: Position; hero: RoleHero }) {
             </strong>
             <span className="role-card-label">Win rate</span>
           </div>
-          <div className="role-card-stat">
+          {/* hidden on a phone: the win rate alone */}
+          <div className="role-card-stat role-card-score">
             {/* the tier and the score in one tag, as in the hero table */}
             <span className={`hero-score tier-${hero.tier} role-card-tag`}>
               {hero.tier}

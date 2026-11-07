@@ -30,6 +30,8 @@ const tipOf = (item: RoleItem & { avgTime?: number }) =>
 
 interface Group {
   title: string;
+  /** the name in the phase tabs of a phone, when the title is too long */
+  tab?: string;
   range?: string;
   items: (RoleItem & { avgTime?: number })[];
 }
@@ -57,6 +59,7 @@ function groupsOf(starting: RoleItem[], items: RoleTimedItem[]): Group[] {
     { title: "Meio", range: "15:00–35:00", items: between(EARLY_END, MID_END) },
     {
       title: "Final de jogo",
+      tab: "Final",
       range: "35:00+",
       items: between(MID_END, Infinity),
     },
@@ -122,7 +125,7 @@ export function BuildItems({
             aria-selected={phase === index}
             onClick={() => setPhase(index)}
           >
-            {group.title}
+            {group.tab ?? group.title}
           </button>
         ))}
       </div>

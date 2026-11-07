@@ -1127,11 +1127,11 @@ table.compact td {
   }
 
   .role-card {
-    height: 120px;
+    height: 104px;
   }
 
   .role-card-text {
-    max-width: 70%;
+    max-width: 66%;
     padding: 10px 0 0 10px;
   }
 
@@ -1141,12 +1141,18 @@ table.compact td {
 
   .role-card-stats {
     gap: 14px;
-    margin-top: 4px;
+    margin-top: 6px;
+  }
+
+  /* a phone: the win rate alone, without its label nor the score */
+  .role-card-score,
+  .role-card-label {
+    display: none;
   }
 
   .role-card-rate {
-    font-size: 17px;
-    line-height: 24px;
+    font-size: 20px;
+    line-height: 26px;
   }
 
   .role-card-tag {
@@ -1161,8 +1167,8 @@ table.compact td {
 
   /* a narrow card: the hero goes to the edge, behind the numbers */
   .role-card-hero {
-    right: -26px;
-    opacity: 0.55;
+    right: -22px;
+    opacity: 0.75;
   }
 }
 
@@ -1689,8 +1695,20 @@ table.compact td {
     display: none;
   }
 
-  .item-group {
+  /* the phase picked in the tabs: aligned with them, without the mark and
+     the line of the timeline */
+  .build-items .item-strip {
     border-top: 0;
+  }
+
+  .build-items .item-group {
+    margin-top: 0;
+    padding: 12px 0 0;
+    border-top: 0;
+  }
+
+  .build-items .item-group::before {
+    display: none;
   }
 
   /* the shortcuts to the sections, stuck on top while the page scrolls */
@@ -2065,9 +2083,10 @@ table.compact td {
 /* the head of a panel: the title, and a control on the right */
 .hero-panel-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px 12px;
   min-height: 24px;
 }
 
@@ -2077,9 +2096,10 @@ table.compact td {
 }
 
 .hero-panel-head h2 {
-  flex: 1;
+  flex: 1 1 auto;
   gap: 8px;
-  min-width: 0;
+  /* the title never shrinks under the control: the control wraps below */
+  min-width: max-content;
   margin: 0;
   font-size: 13px;
   white-space: nowrap;
