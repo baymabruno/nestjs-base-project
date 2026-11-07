@@ -392,7 +392,11 @@ const abilitySchema = z.object({
 const talentOptionSchema = abilitySchema.omit({ isTalent: true }).extend({
   matches: z.number(),
   wins: z.number(),
-  pickRate: rate.describe('Share of the picks of the tier'),
+  pickRate: rate
+    .nullable()
+    .describe(
+      'Share of the picks of the tier; null when STRATZ has no data of a side (a talent new in the patch)',
+    ),
   winRate: rate.nullable().describe('Null without picks'),
 });
 

@@ -11,11 +11,13 @@ const TIER_LEVELS = [10, 15, 20, 25];
 const round = (value: number) => Math.round(value * 10000) / 10000;
 
 /**
- * Name to show: the STRATZ name has the values filled in; the OpenDota one
- * may still have placeholders ("+{s:bonus_damage} Damage"), shown as "?"
+ * Name to show: the STRATZ name has the values filled in. The OpenDota one
+ * may still have placeholders ("+{s:bonus_damage} Damage"): a talent new in
+ * the patch, whose value no source has yet. The value is left out, with its
+ * sign and unit ("Damage"), instead of a "?".
  */
 const displayName = (stratz: string | undefined, openDota: string | null) =>
-  stratz ?? openDota?.replace(/\{s:[^}]*\}/g, '?') ?? null;
+  stratz ?? (openDota?.replace(/[+-]?\{s:[^}]*\}\S*\s*/g, '').trim() || null);
 const ratio = (part: number, total: number) =>
   total > 0 ? round(part / total) : 0;
 
@@ -119,12 +121,16 @@ export class AbilitiesService {
             });
           if (options.length === 0) return [];
           const picks = options.reduce((sum, o) => sum + o.matches, 0);
+          // STRATZ does not know a talent new in the patch: its picks are not
+          // counted, and the other side would look picked in 100% of the
+          // matches. Without every side, the split of the picks is unknown.
+          const complete = options.every((o) => statById.has(o.id));
           return [
             {
               level: TIER_LEVELS[tier - 1],
               options: options.map((option) => ({
                 ...option,
-                pickRate: ratio(option.matches, picks),
+                pickRate: complete ? ratio(option.matches, picks) : null,
                 winRate: option.matches
                   ? ratio(option.wins, option.matches)
                   : null,

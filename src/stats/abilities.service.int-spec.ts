@@ -58,7 +58,8 @@ describe('AbilitiesService', () => {
     expect(result.talents.tiers[1].options[0]).toMatchObject({
       id: 6001,
       matches: 0,
-      pickRate: 0,
+      // no STRATZ data: the split of the picks is unknown
+      pickRate: null,
       winRate: null,
     });
   });
@@ -143,9 +144,16 @@ describe('AbilitiesService', () => {
     });
     expect(level15.options.map((option) => option.matches)).toEqual([50, 0]);
     expect(level15.options[0].displayName).toBe('+15% Mana Break Burn');
+    // STRATZ has no data of 6004 (new in the patch): no split of the picks,
+    // but the win rate of the side it knows
+    expect(level15.options.map((option) => option.pickRate)).toEqual([
+      null,
+      null,
+    ]);
+    expect(level15.options[0].winRate).toBe(0.6);
   });
 
-  it('shows the placeholders of an OpenDota name as "?"', async () => {
+  it('leaves out the placeholders of an OpenDota name', async () => {
     await prisma.ability.update({
       where: { id: 6004 },
       data: { displayName: '+{s:bonus_health} Health' },
@@ -153,7 +161,7 @@ describe('AbilitiesService', () => {
 
     const { talents } = await service.getHeroAbilities(1, {});
 
-    expect(talents.tiers[0].options[1].displayName).toBe('+? Health');
+    expect(talents.tiers[0].options[1].displayName).toBe('Health');
   });
 
   it('returns the talents of a position', async () => {
