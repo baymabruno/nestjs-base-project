@@ -1019,21 +1019,15 @@ table.compact td {
 /* ---- roles bar of the hero page ---- */
 
 .roles-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px 24px;
-  padding: 14px 16px;
   margin-bottom: 16px;
-  background: linear-gradient(90deg, #2a2216, var(--surface));
-  border: 1px solid var(--border);
-  border-radius: 12px;
 }
 
 .roles-bar-hero {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 12px 16px;
+  margin-bottom: 12px;
 }
 
 .roles-bar-hero img {
@@ -1049,69 +1043,206 @@ table.compact td {
   font-size: 13px;
 }
 
-.roles-bar-roles {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  flex: 1;
-  gap: 8px;
-  min-width: min(100%, 640px);
-}
-
-.role-column {
-  position: relative;
+/* every role together: a small link at the right of the hero */
+.roles-bar-all {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 2px;
-  padding: 10px 6px 8px;
+  margin-left: auto;
+  padding: 8px 14px;
+  color: inherit;
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
 }
 
-a.role-column {
-  color: inherit;
-  text-decoration: none;
-  border: 1px solid transparent;
-  transition: background 0.15s;
-}
-
-a.role-column:hover {
-  background: rgb(255 255 255 / 0.12);
-}
-
-.role-popular {
-  background: rgb(255 255 255 / 0.08);
-}
-
-.role-column.role-selected {
-  border-color: var(--accent);
-  background: rgb(255 255 255 / 0.14);
-}
-
-.role-badge {
-  position: absolute;
-  top: -16px;
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.role-name {
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.role-numbers {
+.roles-bar-all-numbers {
   display: flex;
   gap: 8px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
-.role-matches {
-  color: var(--accent);
+/* the roles, in the style of the Dota 2 client */
+.role-panels {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
 }
 
+.role-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  color: inherit;
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  transition: border-color 0.15s;
+}
+
+.role-panel:hover,
+.roles-bar-all:hover {
+  border-color: var(--muted);
+}
+
+.role-panel.role-selected,
+.roles-bar-all.role-selected {
+  border-color: var(--accent);
+}
+
+/* the same height with or without "Mais jogada": the bars line up */
+.role-panel-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 40px;
+}
+
+.role-panel-icon {
+  flex: none;
+  fill: none;
+  stroke: var(--role);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.role-panel-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* a long name ("Hard Support" on a phone) does not reach the score tag */
+.role-panel-name {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.role-panel-badge {
+  color: #3fa9f5;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.role-panel-tag {
+  margin-left: auto;
+  height: 22px;
+  border-radius: 4px;
+}
+
+/* a percentage and its bar */
+.role-panel-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.role-panel-bar-value {
+  width: 46px;
+}
+
+.role-panel-bar-track {
+  flex: 1;
+  height: 8px;
+  background: var(--surface-2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.role-panel-bar-track span {
+  display: block;
+  height: 100%;
+}
+
+.role-panel-bar.share .role-panel-bar-track span {
+  background: #3fa9f5;
+}
+
+.role-panel-bar.good .role-panel-bar-track span {
+  background: var(--good);
+}
+
+.role-panel-bar.bad .role-panel-bar-track span {
+  background: var(--bad);
+}
+
+/* the results of the lanes: stomp win, win, draw, loss, stomp loss */
+.role-panel-lane {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.role-panel-lane > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.role-panel-mark {
+  display: flex;
+  align-items: center;
+  height: 14px;
+  font-weight: 700;
+}
+
+.role-panel-mark svg {
+  fill: currentColor;
+}
+
+.role-panel-mark.good {
+  color: var(--good);
+}
+
+.role-panel-mark.even {
+  color: #eab308;
+}
+
+.role-panel-mark.bad {
+  color: var(--bad);
+}
+
+.role-panel-heroes {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.role-panel-heroes div {
+  display: flex;
+  gap: 6px;
+}
+
+.role-panel-heroes img {
+  border-radius: 3px;
+}
+
+.role-panel-empty {
+  margin: auto 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* the score of the hero in a role (summary of the hero page) */
 .role-score {
   display: inline-flex;
   align-items: baseline;
@@ -1124,26 +1255,25 @@ a.role-column:hover {
   font-size: 10px;
 }
 
-.role-share {
-  width: 70%;
-  height: 3px;
-  margin-top: 4px;
-  background: var(--border);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.role-share span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
+@media (max-width: 1100px) {
+  .role-panels {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 640px) {
-  .roles-bar-roles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    row-gap: 22px;
-    min-width: 100%;
+  /* one role per row */
+  .role-panels {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .role-panel {
+    padding: 10px;
+  }
+
+  .roles-bar-all {
+    margin-left: 0;
   }
 }
 

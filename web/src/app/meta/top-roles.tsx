@@ -1,7 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { LinkPending } from "@/components/link-pending";
-import type { MetaHeroes, Position, RoleHero, Roles } from "@/lib/api";
+import { RoleIcon } from "@/components/role-icon";
+import type { Position, RoleHero, Roles } from "@/lib/api";
 import { filterHref, type Filters } from "@/lib/filters";
 import {
   heroRender,
@@ -22,33 +23,6 @@ const ROLES: { value?: Position; label: string }[] = [
 const ROLE_NAMES = ["Carry", "Mid", "Offlane", "Support", "Hard Support"];
 // cards: 3 columns and 2 rows; on a phone, 2 columns and 3 rows
 const CARDS = 6;
-
-/** Icon of each role, drawn in the color of its card (globals.css) */
-function RoleIcon({ position }: { position: Position }) {
-  const paths: Record<Position, string> = {
-    // sword
-    1: "M5 19 19 5M14 5h5v5M7 13l4 4M4 20l3-3",
-    // bow and arrow
-    2: "M6 4c8 2 12 6 14 14M6 4l14 14M4 20 15 9M15 9h-4M15 9v4",
-    // shield with a bolt
-    3: "M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6zM13 7l-3 6h4l-3 5",
-    // hand with a flame
-    4: "M5 20h10l4-4M12 10c0-3 3-4 3-7 2 2 3 4 3 6a3 3 0 0 1-6 1zM5 16h7",
-    // hand with a leaf
-    5: "M5 20h10l4-4M5 16h7M13 11c0-4 3-7 7-7 0 4-3 7-7 7zM13 11l4-4",
-  };
-  return (
-    <svg
-      className="role-card-icon"
-      viewBox="0 0 24 24"
-      width="20"
-      height="20"
-      aria-hidden="true"
-    >
-      <path d={paths[position]} />
-    </svg>
-  );
-}
 
 function Card({ position, hero }: { position: Position; hero: RoleHero }) {
   return (
@@ -97,15 +71,10 @@ function Card({ position, hero }: { position: Position; hero: RoleHero }) {
 
 /**
  * "Todas": the best hero of each role, then the next best of any role (by
- * score, without a hero already shown) to fill the 6 cards. Each card shows
- * the score of the hero in every role, the one of the table below: the score
- * of a role is stretched (the best of the role is 99), so the best of each
- * role would all be 99.
+ * score, without a hero already shown) to fill the 6 cards; each card shows
+ * the score of the hero in the role of the card
  */
-function allRolesCards(byRole: Roles[], allHeroes: MetaHeroes) {
-  const overall = new Map(
-    allHeroes.heroes.map((hero) => [hero.id, { score: hero.score, tier: hero.tier }]),
-  );
+function allRolesCards(byRole: Roles[]) {
   const cards = byRole.flatMap((ranking, index) =>
     ranking.heroes[0]
       ? [{ position: (index + 1) as Position, hero: ranking.heroes[0] }]
@@ -118,10 +87,7 @@ function allRolesCards(byRole: Roles[], allHeroes: MetaHeroes) {
     )
     .filter((card) => !shown.has(card.hero.id))
     .sort((a, b) => b.hero.score - a.hero.score)[0];
-  return (next ? [...cards, next] : cards).map((card) => ({
-    ...card,
-    hero: { ...card.hero, ...overall.get(card.hero.id) },
-  }));
+  return next ? [...cards, next] : cards;
 }
 
 /**
@@ -133,22 +99,19 @@ export function TopRoles({
   filters,
   roles,
   byRole,
-  allHeroes,
 }: {
   filters: Filters;
   /** the role chosen (STRATZ) */
   roles: Roles | null;
   /** "Todas": every role, from carry to hard support */
   byRole: Roles[] | null;
-  /** every hero, in every role: the scores of the cards in "Todas" */
-  allHeroes: MetaHeroes;
 }) {
   const role = filters.role;
   const cards = role
     ? (roles?.heroes ?? [])
         .slice(0, CARDS)
         .map((hero) => ({ position: role, hero }))
-    : allRolesCards(byRole ?? [], allHeroes);
+    : allRolesCards(byRole ?? []);
   const available = role ? roles?.available : byRole?.some((r) => r.available);
 
   return (
@@ -202,9 +165,9 @@ export function TopRoles({
               <a href="https://stratz.com" target="_blank" rel="noreferrer">
                 STRATZ
               </a>
-              . A win rate é a da função; a nota é a do herói em todas as
-              funções, a mesma da tabela abaixo. Passe o mouse num cartão para
-              ver as partidas.
+              . A win rate e a nota são as do herói na função do cartão; a nota
+              é esticada entre os heróis da função (o melhor fica com 99).
+              Passe o mouse num cartão para ver as partidas.
             </p>
           )}
         </>

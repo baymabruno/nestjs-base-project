@@ -228,12 +228,7 @@ export default async function MetaPage({
         das últimas 24 horas.
       </p>
       {filters.source !== "pro" && (
-        <TopRoles
-          filters={filters}
-          roles={roles}
-          byRole={byRole}
-          allHeroes={data}
-        />
+        <TopRoles filters={filters} roles={roles} byRole={byRole} />
       )}
       {filters.role && roles?.available ? (
         <RoleSection filters={filters} roles={roles} allRoles={data} />

@@ -318,6 +318,28 @@ export interface HeroRoles {
   mostPlayed: Position | null;
 }
 
+/** A hero of the lane of another: a partner or an opponent */
+export interface LaneHero {
+  id: number;
+  name: string;
+  localizedName: string;
+}
+
+/** How the lanes of a hero in a role ended (STRATZ, latest week) */
+export interface HeroLane {
+  /** lanes against an opponent: a lane with two counts twice */
+  matches: number;
+  stompWin: number;
+  win: number;
+  draw: number;
+  loss: number;
+  stompLoss: number;
+  /** the lane partners the hero wins most with, best first */
+  partners: LaneHero[];
+  /** the lane opponents the hero beats most, best first */
+  strongAgainst: LaneHero[];
+}
+
 export interface HeroRole extends RoleTotals {
   position: Position;
   /** share of the matches of the hero */
@@ -329,9 +351,11 @@ export interface HeroRole extends RoleTotals {
   rankedHeroes: number;
   score: number | null;
   tier: Tier | null;
+  /** null without lanes in the role */
+  lane: HeroLane | null;
 }
 
-/** The hero in each role, on the latest STRATZ day (Divine and Immortal) */
+/** The hero in each role, in the last 24 hours of STRATZ */
 export function getHeroRoles(
   heroId: number,
   bracket?: Bracket,
