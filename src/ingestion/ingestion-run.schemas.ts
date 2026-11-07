@@ -21,9 +21,7 @@ export const ingestionRunSchema = z
     ok: z.boolean().describe('False when a step failed (see errors)'),
     startedAt: z.iso.datetime(),
     durationMs: z.number(),
-    gameData: z
-      .boolean()
-      .describe('Heroes, items and patches synced (once a day)'),
+    gameData: z.boolean().describe('Heroes, items and patches synced'),
     deleted: count.describe('Expired matches deleted'),
     proMatches: count.describe('New pro matches'),
     publicMatches: count.describe('New public matches'),
@@ -35,9 +33,7 @@ export const ingestionRunSchema = z
         lanes: z.number(),
       })
       .nullable()
-      .describe(
-        'STRATZ rows stored (every STRATZ_INTERVAL_HOURS); null: not due',
-      ),
+      .describe('STRATZ rows stored; null: STRATZ_API_TOKEN not set'),
     details: count.describe('Match details saved'),
     stats: z.boolean().describe('Statistics recalculated'),
     errors: z

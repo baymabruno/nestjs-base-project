@@ -28,7 +28,6 @@ import { SiteCacheService } from './site-cache.service.js';
 import { JobStateService } from './job-state.service.js';
 
 const now = new Date(NOW * 1000);
-const HOUR = 3600 * 1000;
 
 const config = new ConfigService({
   PUBLIC_MIN_RANK_TIER: 70,
@@ -110,20 +109,18 @@ describe('IngestionRunService', () => {
     expect(await jobs.tryLock('ingestion', 1000, now)).toBe(true);
   });
 
-  it('syncs the game data and STRATZ only after their intervals', async () => {
+  it('syncs the game data and STRATZ in every run, with no interval of its own', async () => {
     const { runs, syncStratz, syncGameData } = createService();
     await runs.run({ minutes: 15 }, now);
 
+    // a minute later: the scheduler decides how often
     const next = await runs.run(
       { minutes: 15 },
-      new Date(now.getTime() + HOUR),
+      new Date(now.getTime() + 60 * 1000),
     );
 
-    expect(next).toMatchObject({ gameData: false, stratz: null });
-    expect(syncGameData).toHaveBeenCalledTimes(1);
-    expect(syncStratz).toHaveBeenCalledTimes(1);
-
-    await runs.run({ minutes: 15 }, new Date(now.getTime() + 6 * HOUR));
+    expect(next).toMatchObject({ gameData: true, stratz: expect.any(Object) });
+    expect(syncGameData).toHaveBeenCalledTimes(2);
     expect(syncStratz).toHaveBeenCalledTimes(2);
   });
 

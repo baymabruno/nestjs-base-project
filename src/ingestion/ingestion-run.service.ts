@@ -2,27 +2,25 @@ import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Env } from '../config/env.validation.js';
 import { IngestionRun, IngestionRunQuery } from './ingestion-run.schemas.js';
-import { HOUR_MS, IngestionService } from './ingestion.service.js';
+import { IngestionService } from './ingestion.service.js';
 import { JobStateService } from './job-state.service.js';
 
 export const LOCK = 'ingestion';
 const GAME_DATA = 'game-data';
 const STRATZ = 'stratz';
-const DAY_MS = 24 * HOUR_MS;
 // the lock outlives the longest run, so it never expires while one runs
 const LOCK_MARGIN_MS = 2 * 60 * 1000;
 
 /**
- * One collection run, the work of the worker for a scheduler that calls
- * POST /api/v1/ingestion/run: game data (daily), cleanup, new matches, STRATZ
- * (every STRATZ_INTERVAL_HOURS), match details (until INGESTION_MAX_SECONDS)
- * and the statistics. A failed step is reported and the run goes on.
+ * One collection run, for a scheduler that calls GET /api/v1/ingestion/run
+ * (or ./setup.sh backfill): game data, cleanup, new matches, STRATZ, match
+ * details (until INGESTION_MAX_SECONDS) and the statistics, all of them in
+ * every run. A failed step is reported and the run goes on.
  */
 @Injectable()
 export class IngestionRunService {
   private readonly logger = new Logger(IngestionRunService.name);
   private readonly maxMs: number;
-  private readonly stratzIntervalMs: number;
 
   constructor(
     private readonly ingestion: IngestionService,
@@ -30,8 +28,6 @@ export class IngestionRunService {
     config: ConfigService<Env, true>,
   ) {
     this.maxMs = config.get('INGESTION_MAX_SECONDS', { infer: true }) * 1000;
-    this.stratzIntervalMs =
-      config.get('STRATZ_INTERVAL_HOURS', { infer: true }) * HOUR_MS;
   }
 
   async run(
@@ -61,22 +57,10 @@ export class IngestionRunService {
         return null;
       }
     };
-    // a job that runs only after its interval, and records when it ran
-    const whenDue = async <T>(
-      name: string,
-      intervalMs: number,
-      job: () => Promise<T>,
-    ): Promise<T | null> => {
-      if (!(await this.jobs.isDue(name, intervalMs, now))) return null;
-      return step(name, async () => {
-        const result = await job();
-        await this.jobs.markRun(name, now);
-        return result;
-      });
-    };
-
     try {
-      const gameData = await whenDue(GAME_DATA, DAY_MS, async () => {
+      // every step runs in every call: how often is up to the caller (the
+      // scheduler of the route), with no interval of its own
+      const gameData = await step(GAME_DATA, async () => {
         await this.ingestion.syncGameData();
         return true;
       });
@@ -90,9 +74,7 @@ export class IngestionRunService {
         this.ingestion.collectPublicMatchesSinceLast(now),
       );
       const stratz = this.ingestion.collectsPositionStats
-        ? await whenDue(STRATZ, this.stratzIntervalMs, () =>
-            this.ingestion.syncStratzStats(),
-          )
+        ? await step(STRATZ, () => this.ingestion.syncStratzStats())
         : null;
       const details = await step('details', () =>
         this.ingestion.fetchDetails(now, {
