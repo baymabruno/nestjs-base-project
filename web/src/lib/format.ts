@@ -19,6 +19,27 @@ export const heroRender = (name: string) =>
 export const itemImage = (name: string) =>
   `${STEAM_CDN}/apps/dota2/images/dota_react/items/${name.startsWith("recipe_") ? "recipe" : name}.png`;
 
+// upgraded boots: STRATZ gives them only the average minute of the purchase
+const BOOTS = new Set([
+  "power_treads",
+  "phase_boots",
+  "arcane_boots",
+  "tranquil_boots",
+  "travel_boots",
+  "travel_boots_2",
+  "guardian_greaves",
+  "boots_of_bearing",
+]);
+
+/** Whether the item is boots (the plain Boots of Speed included) */
+export const isBoots = (name: string) => name === "boots" || BOOTS.has(name);
+
+/** Whether the item is upgraded boots (not the plain Boots of Speed) */
+export const isUpgradedBoots = (name: string) => BOOTS.has(name);
+
+/** Icon of the talent tree of the Dota 2 client, on the Steam CDN */
+export const talentTreeIcon = `${STEAM_CDN}/apps/dota2/images/dota_react/icons/talents.svg`;
+
 /** Ability icon on the Steam CDN (talents have none) */
 export const abilityImage = (name: string) =>
   `${STEAM_CDN}/apps/dota2/images/dota_react/abilities/${name}.png`;

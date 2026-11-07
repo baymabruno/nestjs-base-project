@@ -4,14 +4,7 @@ import { LinkPending } from "@/components/link-pending";
 import { RoleIcon } from "@/components/role-icon";
 import type { HeroLane, HeroRole, HeroRoles, Position } from "@/lib/api";
 import { filterHref, type Filters } from "@/lib/filters";
-import {
-  bracketLabel,
-  heroIcon,
-  heroImage,
-  integer,
-  percent,
-  scoreLabel,
-} from "@/lib/format";
+import { heroIcon, integer, percent, scoreLabel } from "@/lib/format";
 
 export const ROLE_NAMES = [
   "Carry",
@@ -20,6 +13,10 @@ export const ROLE_NAMES = [
   "Support",
   "Hard Support",
 ];
+
+// roles shown: more than 100 matches, the cut of the scores (MIN_ROLE_MATCHES
+// of the API); the role selected is always shown
+const MIN_ROLE_MATCHES = 101;
 
 // the mid lanes alone: its card lists the opponents it beats, not partners
 const SOLO_LANE: Position = 2;
@@ -44,26 +41,31 @@ function Bar({
   );
 }
 
-/** A flag: a lane won (or lost) by far */
-function Flag() {
-  return (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-      <path d="M3 15V2h9l-2 3.5L12 9H4.5" />
-    </svg>
-  );
-}
-
+// how the lanes ended: the large wins and losses count as wins and losses
 const LANE_RESULTS: {
-  key: keyof Pick<HeroLane, "stompWin" | "win" | "draw" | "loss" | "stompLoss">;
   title: string;
-  mark: React.ReactNode;
+  mark: string;
   className: string;
+  value: (lane: HeroLane) => number;
 }[] = [
-  { key: "stompWin", title: "Vitória larga", mark: <Flag />, className: "good" },
-  { key: "win", title: "Vitória", mark: "V", className: "good" },
-  { key: "draw", title: "Empate", mark: "E", className: "even" },
-  { key: "loss", title: "Derrota", mark: "D", className: "bad" },
-  { key: "stompLoss", title: "Derrota larga", mark: <Flag />, className: "bad" },
+  {
+    title: "Vitória",
+    mark: "V",
+    className: "good",
+    value: (lane) => lane.stompWin + lane.win,
+  },
+  {
+    title: "Empate",
+    mark: "E",
+    className: "even",
+    value: (lane) => lane.draw,
+  },
+  {
+    title: "Derrota",
+    mark: "D",
+    className: "bad",
+    value: (lane) => lane.loss + lane.stompLoss,
+  },
 ];
 
 /** How the lanes ended, and the heroes of the lane */
@@ -77,11 +79,11 @@ function Lane({ lane, position }: { lane: HeroLane; position: Position }) {
         title={`Fase de rotas em ${integer(lane.matches)} rotas (STRATZ, última semana)`}
       >
         {LANE_RESULTS.map((result) => (
-          <div key={result.key} title={result.title}>
+          <div key={result.mark} title={result.title}>
             <span className={`role-panel-mark ${result.className}`}>
               {result.mark}
             </span>
-            <span>{percent(lane[result.key], 0)}</span>
+            <span>{percent(result.value(lane), 0)}</span>
           </div>
         ))}
       </div>
@@ -170,73 +172,35 @@ function RolePanel({
  * shows the page for that role; the most played one is the default.
  */
 export function RolesBar({
-  name,
-  localizedName,
   roles,
   path,
   filters,
   selected,
 }: {
-  name: string;
-  localizedName: string;
   roles: HeroRoles;
   path: string;
   filters: Filters;
-  /** the role shown (empty: all roles) */
-  selected: Position | undefined;
+  /** the role shown */
+  selected: Position;
 }) {
-  // all roles go in the URL, as the default of the page is a role
-  const href = (role: Position | undefined) =>
-    filterHref(path, filters, { role, allRoles: !role || undefined });
+  const href = (role: Position) => filterHref(path, filters, { role });
   return (
     <div className="roles-bar">
-      <div className="roles-bar-hero">
-        <Image
-          unoptimized
-          src={heroImage(name)}
-          alt=""
-          width={128}
-          height={72}
-          priority
-        />
-        <div>
-          <h1>{localizedName}</h1>
-          <p className="muted">
-            Últimas 24 h · {bracketLabel(filters.bracket)}
-          </p>
-        </div>
-        <Link
-          href={href(undefined)}
-          scroll={false}
-          className={`roles-bar-all${selected === undefined ? " role-selected" : ""}`}
-          aria-current={selected === undefined ? "page" : undefined}
-        >
-          <LinkPending />
-          <span>Todas as funções</span>
-          <span className="roles-bar-all-numbers">
-            <span
-              className={
-                roles.all.winRate !== null && roles.all.winRate >= 0.5
-                  ? "good"
-                  : "bad"
-              }
-            >
-              {percent(roles.all.winRate)}
-            </span>
-            <span className="muted">{integer(roles.all.matches)} partidas</span>
-          </span>
-        </Link>
-      </div>
       <nav className="role-panels" aria-label="Função">
-        {roles.positions.map((role) => (
-          <RolePanel
-            key={role.position}
-            role={role}
-            popular={role.position === roles.mostPlayed}
-            current={role.position === selected}
-            href={href(role.position)}
-          />
-        ))}
+        {roles.positions
+          .filter(
+            (role) =>
+              role.matches >= MIN_ROLE_MATCHES || role.position === selected,
+          )
+          .map((role) => (
+            <RolePanel
+              key={role.position}
+              role={role}
+              popular={role.position === roles.mostPlayed}
+              current={role.position === selected}
+              href={href(role.position)}
+            />
+          ))}
       </nav>
     </div>
   );

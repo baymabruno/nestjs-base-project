@@ -534,70 +534,6 @@ table.compact td {
   padding: 6px 8px;
 }
 
-.item-cell {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.item-cell img {
-  border-radius: 3px;
-}
-
-.item-list,
-.matchup-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.item-list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 4px 0;
-}
-
-.matchup-list li {
-  display: grid;
-  grid-template-columns: 1fr auto auto auto;
-  gap: 12px;
-  align-items: center;
-  padding: 4px 0;
-  border-top: 1px solid var(--border);
-  font-variant-numeric: tabular-nums;
-}
-
-.matchup-list li:first-child {
-  border-top: 0;
-}
-
-.matchup-list li > span {
-  text-align: right;
-  min-width: 5ch;
-}
-
-.timings {
-  display: flex;
-  gap: 4px;
-}
-
-.timing {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 46px;
-  padding: 2px 4px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  font-size: 13px;
-}
-
-.timing small {
-  color: var(--muted);
-  font-size: 10px;
-}
-
 /* ---- top heroes by role ---- */
 
 .section-title {
@@ -884,136 +820,476 @@ table.compact td {
   font-size: 9px;
 }
 
-/* ---- abilities and talents ---- */
+/* ---- abilities, talents and items of the hero page ---- */
 
-.summary + .card {
+.summary + .grid-2 {
   margin-bottom: 16px;
 }
 
-.build {
-  margin-bottom: 16px;
-}
-
-.build-stats {
-  margin: 2px 0 8px;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.build-stats strong {
+.hint-strong {
   color: var(--text);
 }
 
-.build-abilities {
+.card-head {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 8px;
 }
 
-.ability {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
+.card .card-head h2 {
   margin: 0;
 }
 
-.ability img,
-.ability-talent {
-  width: 44px;
-  height: 44px;
+/* abilities: the build in numbers and a grid of the levels */
+.skill-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.skill-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.skill-stats span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.skill-stats strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the note at the bottom: the card is as tall as the talents beside it */
+.skill-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.skill-card .skill-note {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.skill-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.skill-grid-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(10, 30px);
+  align-items: center;
+  gap: 5px;
+}
+
+.skill-grid-row > span:not(.skill-grid-name) {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.skill-grid-row > span.on {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.skill-grid-head > span,
+.skill-grid-head > span:not(.skill-grid-name) {
+  height: auto;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.skill-grid-head > span:first-child {
+  justify-self: start;
+}
+
+.skill-grid-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.skill-grid-name > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skill-grid-name img,
+.skill-talent {
+  flex: none;
+  width: 34px;
+  height: 34px;
   border-radius: 4px;
 }
 
-.ability-talent {
+.skill-talent {
   display: grid;
   place-items: center;
-  background: var(--surface-2);
   border: 1px solid var(--accent);
   color: var(--accent);
   font-weight: 700;
 }
 
-.ability figcaption {
+.skill-note {
+  margin: 12px 0 0;
+}
+
+/* talents: the two sides of each level and the split of the picks */
+.talent-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.talent-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.talent-sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.talent-side {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
   color: var(--muted);
+}
+
+.talent-side.left {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.talent-side.picked {
+  color: var(--text);
+}
+
+/* the best side to pick (the highest win rate), lit as in the client */
+.talent-side {
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+
+.talent-side.best {
+  background: rgb(240 140 50 / 0.1);
+  border-color: rgb(240 140 50 / 0.45);
+}
+
+.talent-side.best .talent-name {
+  color: #f5a35c;
+}
+
+.talent-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.talent-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
   font-size: 12px;
 }
 
-.talent-tree {
+.talent-side.left .talent-stats {
+  justify-content: flex-end;
+}
+
+.talent-pick {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.talent-win {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.talent-win.good {
+  color: var(--good);
+}
+
+.talent-win.bad {
+  color: var(--bad);
+}
+
+.talent-win.best {
+  font-weight: 700;
+}
+
+.talent-level {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* the talent tree: the leaf of the best side lit, as in the client */
+.tree-base {
+  fill: #6b7280;
+}
+
+.tree-lit {
+  fill: #f08c32;
+}
+
+.talent-tree-icon {
+  filter: drop-shadow(0 0 1px rgb(240 140 50 / 0.35));
+}
+
+.toggle {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+.toggle button {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.toggle button[aria-pressed="true"] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* the strip of the Dota 2 client: starting | early | mid | late */
+.item-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 12px;
+}
+
+/* each group in a block of its own */
+.item-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   overflow: hidden;
 }
 
-.talent-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
-  border-top: 1px solid var(--border);
-}
-
-.talent-row:first-child {
-  border-top: 0;
-}
-
-.talent {
-  padding: 10px 12px;
-  text-align: center;
-}
-
-.talent-chosen {
-  background: rgb(212 165 74 / 0.1);
-}
-
-.talent-name {
-  font-weight: 600;
-}
-
-.talent-stats {
-  color: var(--muted);
+.item-group header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  background: rgb(255 255 255 / 0.03);
+  border-bottom: 1px solid var(--border);
   font-size: 13px;
 }
 
-.talent-tag {
-  margin-top: 2px;
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.talent-level {
-  display: grid;
-  place-items: center;
+.item-group header span {
+  padding: 1px 8px;
+  border-radius: 999px;
   background: var(--bg);
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
-.talent-level span {
+.item-group ul {
   display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  color: var(--accent);
-  font-weight: 700;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px 6px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+}
+
+.item-group li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.item-group img {
+  width: 100%;
+  max-width: 44px;
+  height: auto;
+  aspect-ratio: 88 / 64;
+  border-radius: 3px;
+}
+
+.item-group p {
+  margin: 0;
+  padding: 12px;
 }
 
 @media (max-width: 640px) {
-  .talent-row {
-    grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+  .skill-grid-row {
+    grid-template-columns: 34px repeat(10, minmax(0, 1fr));
+    gap: 3px;
   }
 
-  .talent {
-    padding: 8px 6px;
-    font-size: 13px;
-  }
-
-  .talent-level span {
-    width: 30px;
+  .skill-grid-row > span:not(.skill-grid-name) {
     height: 30px;
+  }
+
+  /* the icon alone: the name is in the tooltip */
+  .skill-grid-name > span:last-child {
+    display: none;
+  }
+
+  .skill-grid-head > span:first-child {
+    visibility: hidden;
+  }
+
+  .talent-sides {
+    gap: 6px;
+  }
+
+  .talent-name {
     font-size: 12px;
   }
+}
+
+/* ---- matchups of the hero page, in the style of the Dota 2 client ---- */
+
+.combat-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+}
+
+.combat-list {
+  padding: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.combat-list h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.combat-list ol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.combat-list a {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 72px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+  background: linear-gradient(90deg, var(--bg), rgb(255 255 255 / 0.02));
+  border: 1px solid transparent;
+}
+
+/* the tone of the list: green for the best, red for the worst */
+.combat-list.good a {
+  background: linear-gradient(90deg, var(--bg), rgb(63 185 80 / 0.1));
+}
+
+.combat-list.bad a {
+  background: linear-gradient(90deg, var(--bg), rgb(248 81 73 / 0.1));
+}
+
+.combat-list a:hover {
+  border-color: var(--border);
+}
+
+.combat-rank {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.combat-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.combat-text strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.combat-list img {
+  border-radius: 4px;
+}
+
+.combat-note {
+  margin: 12px 0 0;
 }
 
 /* ---- roles bar of the hero page ---- */
@@ -1022,53 +1298,233 @@ table.compact td {
   margin-bottom: 16px;
 }
 
-.roles-bar-hero {
-  display: flex;
-  flex-wrap: wrap;
+/* head of the hero page: the hero in full body, the role and its charts */
+.hero-banner {
+  position: relative;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px 16px;
-  margin-bottom: 12px;
-}
-
-.roles-bar-hero img {
-  border-radius: var(--radius);
-}
-
-.roles-bar-hero h1 {
-  margin: 0;
-}
-
-.roles-bar-hero p {
-  margin: 0;
-  font-size: 13px;
-}
-
-/* every role together: a small link at the right of the hero */
-.roles-bar-all {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-left: auto;
-  padding: 8px 14px;
-  color: inherit;
-  text-decoration: none;
-  background: var(--surface);
+  gap: 24px;
+  margin-bottom: 16px;
+  padding: 0 24px 0 0;
+  background:
+    radial-gradient(ellipse at 15% 60%, rgb(212 165 74 / 0.14), transparent 60%),
+    linear-gradient(120deg, var(--surface-2), var(--surface) 60%);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+  overflow: hidden;
 }
 
-.roles-bar-all-numbers {
-  display: flex;
-  gap: 8px;
+.hero-banner-render {
+  align-self: end;
+  height: 240px;
+}
+
+.hero-banner-render img {
+  display: block;
+  width: 260px;
+  height: 260px;
+  margin: -6px 0 -14px -10px;
+  object-fit: cover;
+  object-position: top center;
+  filter: drop-shadow(0 8px 16px rgb(0 0 0 / 0.5));
+}
+
+.hero-banner-info {
+  min-width: 0;
+  padding: 20px 0;
+}
+
+.hero-banner-info h1 {
+  margin: 0;
+  font-size: 34px;
+  line-height: 1.1;
+}
+
+.hero-banner-subtitle {
+  margin: 4px 0 0;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.hero-banner-period {
+  margin: 2px 0 12px;
   font-size: 13px;
+}
+
+.hero-banner-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-weight: 600;
+}
+
+.hero-banner-icon {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: var(--role);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hero-banner-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+}
+
+.hero-banner-stats dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.hero-banner-stats dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-banner-charts {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 20px 0;
+}
+
+/* the win rate of the role in a ring */
+.gauge {
+  position: relative;
+  margin: 0;
+}
+
+.gauge svg {
+  display: block;
+}
+
+.gauge-track {
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 9;
+}
+
+.gauge-value {
+  fill: none;
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+
+.gauge-value.good {
+  stroke: var(--good);
+}
+
+.gauge-value.bad {
+  stroke: var(--bad);
+}
+
+.gauge-mark {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.gauge figcaption {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.gauge strong {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gauge span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* win rate by duration: bars from the 50% line */
+.duration-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 280px;
+  margin: 0;
+}
+
+.duration-chart figcaption {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.duration-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.duration-label {
+  color: var(--muted);
+}
+
+.duration-track {
+  position: relative;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--bg);
+}
+
+/* the 50% line */
+.duration-track::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: 50%;
+  width: 1px;
+  background: var(--muted);
+}
+
+.duration-track span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+}
+
+.duration-track span.good {
+  background: var(--good);
+}
+
+.duration-track span.bad {
+  background: var(--bad);
+}
+
+.duration-value {
+  text-align: right;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 /* the roles, in the style of the Dota 2 client */
 .role-panels {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 12px;
+}
+
+/* a hero of a single role: the card takes half of the row, not all of it */
+.role-panels:has(> :only-child) {
+  grid-template-columns: minmax(0, calc(50% - 6px));
 }
 
 .role-panel {
@@ -1084,13 +1540,11 @@ table.compact td {
   transition: border-color 0.15s;
 }
 
-.role-panel:hover,
-.roles-bar-all:hover {
+.role-panel:hover {
   border-color: var(--muted);
 }
 
-.role-panel.role-selected,
-.roles-bar-all.role-selected {
+.role-panel.role-selected {
   border-color: var(--accent);
 }
 
@@ -1177,10 +1631,10 @@ table.compact td {
   background: var(--bad);
 }
 
-/* the results of the lanes: stomp win, win, draw, loss, stomp loss */
+/* the results of the lanes: win, draw and loss */
 .role-panel-lane {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   text-align: center;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -1194,14 +1648,7 @@ table.compact td {
 }
 
 .role-panel-mark {
-  display: flex;
-  align-items: center;
-  height: 14px;
   font-weight: 700;
-}
-
-.role-panel-mark svg {
-  fill: currentColor;
 }
 
 .role-panel-mark.good {
@@ -1256,24 +1703,65 @@ table.compact td {
 }
 
 @media (max-width: 1100px) {
-  .role-panels {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* the charts below the hero and the numbers */
+  .hero-banner {
+    grid-template-columns: 200px minmax(0, 1fr);
+  }
+
+  .hero-banner-charts {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+    padding: 0 0 20px 24px;
   }
 }
 
 @media (max-width: 640px) {
+  .hero-banner {
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 12px;
+    padding-right: 12px;
+  }
+
+  .hero-banner-render {
+    height: 150px;
+  }
+
+  .hero-banner-render img {
+    width: 150px;
+    height: 150px;
+    margin: 0 0 0 -8px;
+  }
+
+  .hero-banner-info h1 {
+    font-size: 24px;
+  }
+
+  .hero-banner-stats {
+    gap: 6px 14px;
+  }
+
+  .hero-banner-stats dd {
+    font-size: 15px;
+  }
+
+  .hero-banner-charts {
+    justify-content: center;
+    padding: 0 12px 16px;
+  }
+
+  .duration-chart {
+    width: 100%;
+  }
+
   /* one role per row */
-  .role-panels {
+  .role-panels,
+  .role-panels:has(> :only-child) {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
   }
 
   .role-panel {
     padding: 10px;
-  }
-
-  .roles-bar-all {
-    margin-left: 0;
   }
 }
 
