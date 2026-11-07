@@ -281,7 +281,8 @@ export interface TalentOption {
   displayName: string | null;
   matches: number;
   wins: number;
-  pickRate: number;
+  /** null when STRATZ has no data of a side (a talent new in the patch) */
+  pickRate: number | null;
   winRate: number | null;
 }
 

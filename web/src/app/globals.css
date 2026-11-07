@@ -1470,6 +1470,11 @@ table.compact td {
   line-height: 1;
 }
 
+.talent-note {
+  margin: 12px 0 0;
+  font-size: 12px;
+}
+
 /* the talent tree: the leaf of the best side lit, as in the client */
 .tree-base {
   fill: #5a6a80;

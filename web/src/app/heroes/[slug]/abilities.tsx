@@ -155,13 +155,15 @@ function TalentSide({
     >
       <span className="talent-name">{option.displayName ?? option.name}</span>
       <span className="talent-stats">
-        <span className="talent-pick">
-          {percent(option.pickRate, 0)} escolha
-        </span>
+        {option.pickRate !== null && (
+          <span className="talent-pick">
+            {percent(option.pickRate, 0)} escolha
+          </span>
+        )}
         <span
           className={`talent-win${best ? " best" : ""} ${rate === null ? "" : rate < 0.5 ? "bad" : "good"}`}
         >
-          {rate === null ? "sem partidas" : `${percent(rate)} WR`}
+          {rate === null ? "sem dados" : `${percent(rate)} WR`}
         </span>
       </span>
     </div>
@@ -265,9 +267,14 @@ export function TalentsCard({
               const leftShare = total > 0 ? (left?.matches ?? 0) / total : 0.5;
               const leftRate = left?.winRate ?? null;
               const rightRate = right?.winRate ?? null;
+              // a side without data (a talent new in the patch): the sides
+              // cannot be compared
+              const complete = tier.options.every(
+                (option) => option.pickRate !== null,
+              );
               // the best side to pick: the highest win rate
               const best: "left" | "right" | null =
-                leftRate === null && rightRate === null
+                !complete || (leftRate === null && rightRate === null)
                   ? null
                   : (leftRate ?? -1) >= (rightRate ?? -1)
                     ? "left"
@@ -277,7 +284,11 @@ export function TalentsCard({
                   <div className="talent-sides">
                     <TalentSide
                       option={left}
-                      picked={total > 0 && leftShare >= 0.5}
+                      picked={
+                        complete
+                          ? total > 0 && leftShare >= 0.5
+                          : (left?.matches ?? 0) > 0
+                      }
                       best={best === "left"}
                       side="left"
                     />
@@ -290,7 +301,11 @@ export function TalentsCard({
                     </span>
                     <TalentSide
                       option={right}
-                      picked={total > 0 && leftShare < 0.5}
+                      picked={
+                        complete
+                          ? total > 0 && leftShare < 0.5
+                          : (right?.matches ?? 0) > 0
+                      }
                       best={best === "right"}
                       side="right"
                     />
@@ -299,6 +314,14 @@ export function TalentsCard({
               );
             })}
           </div>
+          {talents.tiers.some((tier) =>
+            tier.options.some((option) => option.pickRate === null),
+          ) && (
+            <p className="hint talent-note">
+              Talentos novos no patch ainda sem dados no STRATZ: nesses níveis,
+              sem a divisão das escolhas nem o melhor lado.
+            </p>
+          )}
         </>
       )}
     </div>
