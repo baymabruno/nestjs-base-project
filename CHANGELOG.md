@@ -41,6 +41,10 @@ As mudanças de cada versão do Dota Metrics. O formato segue o [Keep a Changelo
 - Em desenvolvimento, o site pode ser aberto pelo IP da máquina na rede local (por exemplo, pelo telefone): os endereços de rede local entram em `allowedDevOrigins`, e o JavaScript da página deixa de ser bloqueado.
 - Nas partidas coletadas, "Immortal" passa a ser o rank médio 75 ou mais: o OpenDota limita a média a 75, e o filtro Immortal não encontrava nenhuma partida pública.
 
+### Corrigido
+
+- Talentos novos no patch (por exemplo, os do Phantom Lancer): o STRATZ ainda não tem partidas nem o valor deles, e o outro lado do nível aparecia com 100% de escolha. Nesses níveis, a página deixa de mostrar a divisão das escolhas e o melhor lado, mantém a win rate do lado que tem dados e avisa embaixo da árvore; o nome aparece sem o valor ("Illusory Armaments Duration" no lugar de "+?s Illusory Armaments Duration"). Na rota `GET /api/v1/heroes/:heroId/abilities`, o `pickRate` desses níveis vem `null`.
+
 ## [0.1.0] - 2026-10-25
 
 Primeira versão em produção: o site no Firebase Hosting (https://dota-metrics.web.app), a API e o site no Cloud Run, o banco no Supabase e a coleta pela rota `POST /api/v1/ingestion/run`, chamada por um agendador.
