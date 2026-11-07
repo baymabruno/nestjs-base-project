@@ -121,8 +121,10 @@ const commonEnv = {
     .int()
     .positive()
     .default(5),
-  // minimum average rank of the public matches (tens: 7 Divine, 8 Immortal)
-  PUBLIC_MIN_RANK_TIER: z.coerce.number().int().min(10).max(80).default(70),
+  // minimum average rank of the public matches (tens: 7 Divine, 8 Immortal):
+  // 75, the highest average OpenDota reports, keeps only Immortal (Divine 5
+  // and Immortal), as the 7000+ MMR of Dota2ProTracker
+  PUBLIC_MIN_RANK_TIER: z.coerce.number().int().min(10).max(80).default(75),
   // minutes between the statistics updates
   STATS_INTERVAL_MINUTES: z.coerce.number().int().positive().default(15),
   // match details requested per minute, at most
