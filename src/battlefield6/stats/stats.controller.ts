@@ -3,6 +3,7 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiTags,
+  ApiServiceUnavailableResponse,
   ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -71,6 +72,10 @@ export class Battlefield6StatsController {
     standardSchema: playerSchema,
   })
   @ApiNotFoundResponse({ description: 'No player has the name' })
+  @ApiServiceUnavailableResponse({
+    description:
+      'GameTools did not answer: the name was queued and the next collection looks it up',
+  })
   @ApiTooManyRequestsResponse({ description: 'More than 10 searches a minute' })
   searchPlayer(
     @Query({ schema: playerSearchQuerySchema }) query: PlayerSearchQuery,

@@ -10,7 +10,7 @@ import {
   resetDatabase,
 } from '../../../test/support/database.js';
 import { Env } from '../../config/env.validation.js';
-import { Bf6Platform } from '../../generated/prisma/client.js';
+import { Bf6Platform, Bf6PlayerSource } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   GameToolsClient,
@@ -306,6 +306,23 @@ describe('DiscoveryService', () => {
   });
 
   describe('lookUpNames', () => {
+    it('adds a queued search with its source', async () => {
+      const gameTools = fakeGameTools({ byName: { JackFrags: profile(9n) } });
+      const discovery = service(gameTools);
+      await discovery.addNames(
+        ['JackFrags'],
+        Bf6Platform.PC,
+        now,
+        Bf6PlayerSource.SEARCH,
+      );
+
+      await discovery.lookUpNames({ limit: 10, deadline: later() }, now);
+
+      expect(
+        await prisma.bf6Player.findUniqueOrThrow({ where: { id: 9n } }),
+      ).toMatchObject({ source: 'SEARCH' });
+    });
+
     it('looks up the names: the found enter the sample with a check', async () => {
       const jack = profile(9n, [m433({ kills: 3, timeEquipped: 60 })], {
         userName: 'JackFrags',

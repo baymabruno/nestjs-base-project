@@ -45,9 +45,38 @@ describe('WeaponSpecsService', () => {
       reloadSeconds: 2.4,
       reloadEmptySeconds: 3,
       deploySeconds: 0.6,
+      hipSpread: 2.4,
+      hipSpreadPerShot: 0.65,
+      adsSpread: 0.05,
+      adsSpreadPerShot: 0.36,
+      recoil: 0.67,
+      recoilVariation: 41.4,
       ammo: '556x45mm NATO',
       version: '2.1.1.0 (13 OCT 2026)',
       updatedAt: now,
+    });
+  });
+
+  it('stores no spread or recoil a weapon does not have', async () => {
+    await new WeaponSpecsService(
+      prisma,
+      fakeSymgg({
+        ...symggData,
+        weapons: [
+          weaponSpec({ codename: 'hk433', displayname: 'M433', spread: {} }),
+        ],
+      }),
+    ).sync(now);
+
+    expect(
+      await prisma.bf6WeaponSpec.findUnique({ where: { id: 'hk433' } }),
+    ).toMatchObject({
+      hipSpread: null,
+      hipSpreadPerShot: null,
+      adsSpread: null,
+      adsSpreadPerShot: null,
+      recoil: null,
+      recoilVariation: null,
     });
   });
 

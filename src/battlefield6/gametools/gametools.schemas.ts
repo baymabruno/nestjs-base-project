@@ -22,6 +22,13 @@ export const weaponStatSchema = z.object({
   shotsHit: count,
   // seconds with the weapon equipped
   timeEquipped: count,
+  // kills without aiming (hip fire) and aiming down the sights: together,
+  // the kills of the weapon
+  hipfireKills: count,
+  scopedKills: count,
+  // kills of 2 or more in a row, and the lives (spawns) with the weapon
+  multiKills: count,
+  spawns: count,
 });
 export type WeaponStat = z.infer<typeof weaponStatSchema>;
 

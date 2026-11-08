@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   elr40,
@@ -12,7 +12,12 @@ import {
 } from '../../../test/support/database.js';
 import { Env } from '../../config/env.validation.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { GameToolsClient } from '../gametools/gametools.client.js';
+import {
+  GameToolsClient,
+  GameToolsRateLimitError,
+  GameToolsUnavailableError,
+} from '../gametools/gametools.client.js';
+import { DiscoveryService } from '../collection/discovery.service.js';
 import { PlayersService } from '../collection/players.service.js';
 import { PlayersQueryService } from './players-query.service.js';
 
@@ -41,7 +46,11 @@ describe('PlayersQueryService', () => {
       gameTools,
       new ConfigService({ BF6_REFRESH_HOURS: 24 }) as ConfigService<Env, true>,
     );
-    return { players, query: new PlayersQueryService(prisma, players) };
+    const discovery = new DiscoveryService(prisma, gameTools, players);
+    return {
+      players,
+      query: new PlayersQueryService(prisma, players, discovery),
+    };
   };
 
   describe('search', () => {
@@ -83,6 +92,51 @@ describe('PlayersQueryService', () => {
         services().query.search({ name: 'Nobody', platform: 'pc' }, now),
       ).rejects.toThrow(NotFoundException);
       expect(await prisma.bf6Player.count()).toBe(0);
+      // a name that does not exist is not queued either
+      expect(await prisma.bf6DiscoveryTask.count()).toBe(0);
+    });
+
+    it.each([
+      ['refuses', new GameToolsRateLimitError()],
+      ['fails', new GameToolsUnavailableError('down')],
+    ])(
+      'queues the name when GameTools %s: the next collection looks it up',
+      async (_case, failure) => {
+        const { query } = services(
+          fakeGameTools({
+            overrides: { findPlayer: vi.fn().mockRejectedValue(failure) },
+          }),
+        );
+
+        await expect(
+          query.search({ name: 'JackFrags', platform: 'psn' }, now),
+        ).rejects.toThrow(ServiceUnavailableException);
+        expect(await prisma.bf6DiscoveryTask.findMany()).toMatchObject([
+          {
+            kind: 'NAME',
+            term: 'JackFrags',
+            platform: 'PSN',
+            source: 'SEARCH',
+            status: 'PENDING',
+            nextAttemptAt: now,
+          },
+        ]);
+      },
+    );
+
+    it('lets other errors through without queueing', async () => {
+      const { query } = services(
+        fakeGameTools({
+          overrides: {
+            findPlayer: vi.fn().mockRejectedValue(new Error('bug')),
+          },
+        }),
+      );
+
+      await expect(
+        query.search({ name: 'JackFrags', platform: 'pc' }, now),
+      ).rejects.toThrow('bug');
+      expect(await prisma.bf6DiscoveryTask.count()).toBe(0);
     });
   });
 

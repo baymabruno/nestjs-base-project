@@ -7,16 +7,21 @@ import { PLATFORMS } from '../gametools/gametools.client.js';
 const rate = z.number().describe('From 0 to 1');
 const nullableRate = rate.nullable().describe('From 0 to 1; null: no shots');
 
-/** The windows of the meta, as in the URL */
-export const WINDOWS = ['24h', '7d'] as const;
+/**
+ * The windows of the meta, as in the URL: the totals of the sample (the
+ * current base) and the changes of the last 24 hours or 7 days
+ */
+export const WINDOWS = ['total', '24h', '7d'] as const;
 export type MetaWindow = (typeof WINDOWS)[number];
 
 export const windowQuerySchema = z
   .strictObject({
     window: z
       .enum(WINDOWS)
-      .default('7d')
-      .describe('The changes of the last 24 hours or 7 days'),
+      .default('total')
+      .describe(
+        'total: the totals of every player of the sample (since the start of their accounts); 24h or 7d: the changes of the last 24 hours or 7 days',
+      ),
   })
   .meta({ id: 'Battlefield6WindowQuery' });
 
@@ -56,6 +61,37 @@ const seasonSchema = z
 
 const tier = z.enum(['S', 'A', 'B', 'C', 'D']);
 
+const range = z
+  .enum(['short', 'medium', 'long'])
+  .describe('short (under 15 m), medium (15 to 49 m) or long (50 m on)');
+
+const rangeStat = z.object({
+  share: rate.describe(
+    'Share of the use of the weapon in this range: the kills without aiming are short range, those aiming count in the range of the weapon',
+  ),
+  usageRate: rate.describe(
+    'Share of the weapon in the time of all the weapons in this range',
+  ),
+  score: z
+    .number()
+    .nullable()
+    .describe(
+      '0 to 99 among the ranked weapons with at least 20% of their use in this range; null: not ranked here',
+    ),
+  tier: tier.nullable(),
+  ttk: z
+    .number()
+    .nullable()
+    .describe('Time to kill at the distance of the range: 10, 35 or 75 m'),
+});
+
+const weaponRanges = {
+  rangeClass: range.describe(
+    'The range of the weapon aiming: by its effective range (Sym.gg)',
+  ),
+  ranges: z.object({ short: rangeStat, medium: rangeStat, long: rangeStat }),
+};
+
 export const weaponSchema = z
   .object({
     id: z.string().describe('GameTools id, e.g. wp_ar_m433'),
@@ -93,6 +129,26 @@ export const weaponSchema = z
       .describe(
         'Time to kill at 10 meters with every bullet in the body (ms); null: shotguns or unknown',
       ),
+    hipfireRate: rate
+      .nullable()
+      .describe('Kills without aiming ÷ kills; null: no kills in the window'),
+    killsPerLife: z
+      .number()
+      .nullable()
+      .describe('Kills ÷ lives (spawns) with the weapon; null: unknown'),
+    multiKillRate: rate
+      .nullable()
+      .describe('Multikills (2 or more kills in a row) ÷ kills'),
+    indices: z
+      .object({
+        hipfire: z.number().nullable(),
+        precision: z.number().nullable(),
+        control: z.number().nullable(),
+      })
+      .describe(
+        'Handling, 0 to 100 among all the weapons (Sym.gg): spread without aiming and aiming, and recoil (control)',
+      ),
+    ...weaponRanges,
   })
   .meta({ id: 'Battlefield6Weapon' });
 
@@ -101,7 +157,9 @@ const windowInfo = {
   windowStart: z.iso
     .datetime()
     .nullable()
-    .describe('Start of the window: never before the start of the season'),
+    .describe(
+      'Start of the window: never before the start of the season (null for the totals)',
+    ),
   windowEnd: z.iso.datetime().nullable(),
   season: seasonSchema.nullable().describe('Null before the first collection'),
   specsVersion: z
@@ -116,7 +174,21 @@ export const weaponsSchema = z
     updatedAt: z.iso
       .datetime()
       .nullable()
-      .describe('When the meta was calculated'),
+      .describe('When the meta was calculated (null: no change in the window)'),
+    lastCollectionAt: z.iso
+      .datetime()
+      .nullable()
+      .describe('When the last collection finished (null: none yet)'),
+    sample: z
+      .object({
+        players: z.number().describe('Players in the sample (not gone)'),
+        checked: z
+          .number()
+          .describe(
+            'Players checked at least once: the changes come from the next check',
+          ),
+      })
+      .describe('The sample of players, with or without changes yet'),
     players: z.number().describe('Players active in the window'),
     minPlayers: z.number().describe('Players a weapon needs to be ranked'),
     minMinutes: z.number().describe('Minutes a weapon needs to be ranked'),
@@ -135,6 +207,15 @@ export const weaponDetailsSchema = z
     name: z.string(),
     type: z.string(),
     image: z.string().nullable(),
+    range: z.object({
+      effective: z
+        .number()
+        .nullable()
+        .describe(
+          'Farthest distance (m) with as few shots to kill as up close; null: unknown',
+        ),
+      class: range,
+    }),
     specs: z
       .object({
         class: z.string().describe('Sym.gg class, e.g. assaultrifle'),
@@ -150,8 +231,28 @@ export const weaponDetailsSchema = z
           .array(z.object({ meters: z.number(), damage: z.number() }))
           .describe('Damage of a bullet (a pellet) by distance'),
         ttk: z
-          .array(z.object({ meters: z.number(), ms: z.number().nullable() }))
-          .describe('Time to kill by distance (ms), every bullet in the body'),
+          .array(
+            z.object({
+              meters: z.number(),
+              ms: z.number().nullable(),
+              shots: z
+                .number()
+                .nullable()
+                .describe('Shots to kill (STK); null: shotguns'),
+            }),
+          )
+          .describe(
+            'Time and shots to kill by distance, every bullet in the body',
+          ),
+        indices: z
+          .object({
+            hipfire: z.number().nullable(),
+            precision: z.number().nullable(),
+            control: z.number().nullable(),
+          })
+          .describe(
+            '0 to 100 by the place among all the weapons: spread without aiming and aiming after 5 shots, and recoil',
+          ),
       })
       .nullable()
       .describe('Sym.gg attributes; null: unknown weapon'),
@@ -212,3 +313,7 @@ export type Battlefield6WeaponDetails = z.infer<typeof weaponDetailsSchema>;
 export type Battlefield6Player = z.infer<typeof playerSchema>;
 export type Battlefield6PlayerDetails = z.infer<typeof playerDetailsSchema>;
 export type PlayerWeapon = z.infer<typeof playerWeapon>;
+export type WeaponRanges = {
+  rangeClass: z.infer<typeof range>;
+  ranges: z.infer<typeof weaponRanges.ranges>;
+};

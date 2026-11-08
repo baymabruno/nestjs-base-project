@@ -102,6 +102,10 @@ describe('PlayersService', () => {
         shotsHit: 30,
         timeEquipped: 600,
         damage: 1500,
+        hipfireKills: 4,
+        scopedKills: 6,
+        multiKills: 1,
+        spawns: 8,
       }),
       elr40({ kills: 1, timeEquipped: 60 }),
     ]);
@@ -125,8 +129,8 @@ describe('PlayersService', () => {
         totalKillsSnapshot: 11n,
         failures: 0,
         weaponTotals: {
-          wp_ar_m433: [10, 2, 100, 30, 600, 1500],
-          wp_snp_cdx40: [1, 0, 0, 0, 60, 0],
+          wp_ar_m433: [10, 2, 100, 30, 600, 1500, 4, 6, 1, 8],
+          wp_snp_cdx40: [1, 0, 0, 0, 60, 0, 0, 0, 0, 0],
         },
       });
       expect(daysOf(stored.nextCheckAt)).toBeGreaterThanOrEqual(0.9);
@@ -147,6 +151,10 @@ describe('PlayersService', () => {
           shotsHit: 50,
           timeEquipped: 900,
           damage: 2400,
+          hipfireKills: 5,
+          scopedKills: 11,
+          multiKills: 3,
+          spawns: 13,
         }),
         elr40({ kills: 1, timeEquipped: 60 }),
       ]);
@@ -176,6 +184,16 @@ describe('PlayersService', () => {
           dShotsHit: 20,
           dSeconds: 300,
           dDamage: 900n,
+          // the kills without aiming and aiming, and their change
+          hipfireKills: 5,
+          scopedKills: 11,
+          dHipfireKills: 1,
+          dScopedKills: 5,
+          // the multikills and the lives, and their change
+          multiKills: 3,
+          spawns: 13,
+          dMultiKills: 2,
+          dSpawns: 5,
         }),
       ]);
       expect(await player(1n)).toMatchObject({
@@ -234,8 +252,8 @@ describe('PlayersService', () => {
         priorityTier: 'DAILY',
         lastActiveAt: at(24 * 30),
         weaponTotals: {
-          wp_ar_m433: [30, 0, 0, 0, 2000, 0],
-          wp_snp_cdx40: [1, 0, 0, 0, 60, 0],
+          wp_ar_m433: [30, 0, 0, 0, 2000, 0, 0, 0, 0, 0],
+          wp_snp_cdx40: [1, 0, 0, 0, 60, 0, 0, 0, 0, 0],
         },
       });
     });

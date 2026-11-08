@@ -31,6 +31,10 @@ interface Change {
   hit?: number;
   headshots?: number;
   damage?: number;
+  hipfire?: number;
+  scoped?: number;
+  multi?: number;
+  spawns?: number;
 }
 
 describe('MetaAggregationService', () => {
@@ -76,6 +80,10 @@ describe('MetaAggregationService', () => {
       hit = 0,
       headshots = 0,
       damage = 0,
+      hipfire = 0,
+      scoped = 0,
+      multi = 0,
+      spawns = 0,
     }: Change,
   ) => {
     await prisma.bf6Player.createMany({
@@ -107,6 +115,10 @@ describe('MetaAggregationService', () => {
         dShotsHit: hit,
         dSeconds: seconds,
         dDamage: BigInt(damage),
+        dHipfireKills: hipfire,
+        dScopedKills: scoped,
+        dMultiKills: multi,
+        dSpawns: spawns,
       },
     });
   };
@@ -143,6 +155,8 @@ describe('MetaAggregationService', () => {
     await twoPlayers();
 
     expect(await service().refresh(seasonStart, now)).toEqual({
+      // no player has totals: the changes only
+      TOTAL: 0,
       DAY: 2,
       WEEK: 2,
     });
@@ -177,6 +191,51 @@ describe('MetaAggregationService', () => {
     expect(e.kpm).toBeCloseTo(0.3);
     expect(e.accuracy).toBeCloseTo(0.8);
     expect(e.headshotRate).toBeCloseTo(4 / 6);
+  });
+
+  it('sums the kills without aiming and aiming of each weapon', async () => {
+    await change(1n, 'wp_ar_m433', 2, 24, {
+      kills: 10,
+      seconds: 600,
+      hipfire: 3,
+      scoped: 7,
+    });
+    await change(2n, 'wp_ar_m433', 3, 24, {
+      kills: 5,
+      seconds: 600,
+      hipfire: 4,
+      scoped: 1,
+    });
+
+    await service().refresh(seasonStart, now);
+
+    expect(await row('DAY', 'wp_ar_m433')).toMatchObject({
+      kills: 15,
+      hipfireKills: 7,
+      scopedKills: 8,
+    });
+  });
+
+  it('sums the multikills and the lives of each weapon', async () => {
+    await change(1n, 'wp_ar_m433', 2, 24, {
+      kills: 10,
+      seconds: 600,
+      multi: 2,
+      spawns: 9,
+    });
+    await change(2n, 'wp_ar_m433', 3, 24, {
+      kills: 5,
+      seconds: 600,
+      multi: 1,
+      spawns: 4,
+    });
+
+    await service().refresh(seasonStart, now);
+
+    expect(await row('DAY', 'wp_ar_m433')).toMatchObject({
+      multiKills: 3,
+      spawns: 13,
+    });
   });
 
   it('scores the ranked weapons from 0 to 99 by the formula of score.ts', async () => {
@@ -313,6 +372,7 @@ describe('MetaAggregationService', () => {
 
     await prisma.bf6PlayerWeaponSnapshot.deleteMany();
     expect(await aggregation.refresh(seasonStart, now)).toEqual({
+      TOTAL: 0,
       DAY: 0,
       WEEK: 0,
     });
@@ -358,5 +418,150 @@ describe('MetaAggregationService', () => {
     expect(week.minutes).toBeCloseTo((9100 - 6000) / 60);
     // the ELR-40 never changed: not in the meta
     expect(await row('WEEK', 'wp_snp_cdx40')).toBeUndefined();
+  });
+
+  describe('the totals of the sample (TOTAL)', () => {
+    type Totals = number[];
+    const withTotals = (
+      id: bigint,
+      weaponTotals: Record<string, Totals> | null,
+      priorityTier: 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'GONE' = 'DAILY',
+    ) =>
+      prisma.bf6Player.create({
+        data: {
+          id,
+          platform: Bf6Platform.PC,
+          source: Bf6PlayerSource.SEED,
+          priorityTier,
+          // SQL NULL: a monthly player keeps no totals
+          ...(weaponTotals && { weaponTotals }),
+        },
+      });
+
+    // [kills, headshots, fired, hit, seconds, damage, hipfire, scoped,
+    // multikills, lives]
+    const sample = async () => {
+      await withTotals(1n, {
+        wp_ar_m433: [100, 20, 1000, 300, 6000, 9000, 30, 70, 10, 80],
+        wp_snp_cdx40: [10, 5, 50, 40, 1200, 2000, 0, 10, 0, 8],
+      });
+      // totals stored before the newer values: 6 values, the others count 0
+      await withTotals(
+        2n,
+        { wp_ar_m433: [50, 5, 500, 100, 3000, 4000] },
+        'WEEKLY',
+      );
+      // not counted: a player gone and a monthly player without totals
+      await withTotals(
+        3n,
+        { wp_ar_m433: [999, 0, 9990, 999, 60000, 0, 0, 0, 0, 0] },
+        'GONE',
+      );
+      await withTotals(4n, null, 'MONTHLY');
+    };
+
+    it('aggregates the totals of every player of the sample', async () => {
+      await sample();
+
+      expect(await service().refreshTotal(now)).toBe(2);
+
+      const m = (await row('TOTAL', 'wp_ar_m433'))!;
+      expect(m).toMatchObject({
+        windowStart: now,
+        windowEnd: now,
+        computedAt: now,
+        players: 2,
+        samplePlayers: 2,
+        kills: 150,
+        headshotKills: 25,
+        shotsFired: 1500n,
+        shotsHit: 400n,
+        damage: 13000n,
+        // the 6-value totals add 0 to the newer values
+        hipfireKills: 30,
+        scopedKills: 70,
+        multiKills: 10,
+        spawns: 80,
+        // only the kills of the player whose lives are known (not the 50 of
+        // the 6-value totals): the base of the kills per life
+        lifeKills: 100,
+        pickRate: 1,
+        significant: true,
+      });
+      expect(m.minutes).toBeCloseTo(150);
+      expect(m.kpm).toBeCloseTo(1);
+      expect(m.usageRate).toBeCloseTo(9000 / 10200);
+      expect(m.accuracy).toBeCloseTo(400 / 1500);
+      expect(m.headshotRate).toBeCloseTo(25 / 150);
+
+      const elr = (await row('TOTAL', 'wp_snp_cdx40'))!;
+      expect(elr).toMatchObject({ players: 1, kills: 10, pickRate: 0.5 });
+      expect(elr.minutes).toBeCloseTo(20);
+    });
+
+    it('scores the weapons of the totals by the formula of score.ts', async () => {
+      await sample();
+
+      await service().refreshTotal(now);
+
+      const meanKpm = 160 / 170;
+      const raw = (usage: number, kills: number, minutes: number) =>
+        rawScore(usage * 100, adjustedKpm(kills, minutes, meanKpm), meanKpm);
+      // the M433: more use and a better rate than the ELR-40
+      expect(raw(9000 / 10200, 150, 150)).toBeGreaterThan(
+        raw(1200 / 10200, 10, 20),
+      );
+      expect(await row('TOTAL', 'wp_ar_m433')).toMatchObject({
+        score: 99,
+        tier: 'S',
+      });
+      expect(await row('TOTAL', 'wp_snp_cdx40')).toMatchObject({
+        score: 0,
+        tier: 'D',
+      });
+    });
+
+    it('leaves out what is not play', async () => {
+      await withTotals(1n, {
+        wp_ar_m433: [100, 0, 1000, 300, 6000, 0, 0, 0, 0, 0],
+        // no time equipped
+        wp_snp_cdx40: [5, 0, 10, 5, 0, 0, 0, 0, 0, 0],
+      });
+      // more hits than shots
+      await withTotals(2n, {
+        wp_ar_m433: [10, 0, 100, 200, 600, 0, 0, 0, 0, 0],
+      });
+      // more than 6 kills a minute
+      await withTotals(3n, {
+        wp_ar_m433: [700, 0, 7000, 1000, 600, 0, 0, 0, 0, 0],
+      });
+
+      expect(await service().refreshTotal(now)).toBe(1);
+      expect(await row('TOTAL', 'wp_ar_m433')).toMatchObject({
+        kills: 100,
+        samplePlayers: 1,
+      });
+    });
+
+    it('is a window of the refresh, replacing only its rows', async () => {
+      await sample();
+      await change(9n, 'wp_ar_m433', 2, 24, { kills: 5, seconds: 600 });
+      const aggregation = service();
+
+      expect(await aggregation.refresh(seasonStart, now)).toEqual({
+        TOTAL: 2,
+        DAY: 1,
+        WEEK: 1,
+      });
+
+      await prisma.bf6Player.updateMany({
+        where: { id: { in: [1n, 2n] } },
+        data: { priorityTier: 'GONE' },
+      });
+      expect(await aggregation.refreshTotal(now)).toBe(0);
+      expect(await meta('TOTAL')).toEqual([]);
+      // the windows of the changes stay
+      expect(await meta('DAY')).toHaveLength(1);
+    });
   });
 });

@@ -1,11 +1,21 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import {
   Bf6PlayerSource,
   type Bf6Player,
   type Bf6Weapon,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { DiscoveryService } from '../collection/discovery.service.js';
 import { PlayersService } from '../collection/players.service.js';
+import { platformOf } from '../collection/refresh-policy.js';
+import {
+  GameToolsRateLimitError,
+  GameToolsUnavailableError,
+} from '../gametools/gametools.client.js';
 import type { WeaponTotals } from '../collection/refresh-policy.js';
 import { weaponSlug } from '../weapons.js';
 import type {
@@ -29,23 +39,45 @@ export class PlayersQueryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly players: PlayersService,
+    private readonly discovery: DiscoveryService,
   ) {}
 
   /**
    * Finds a player by the exact name: a new player enters the sample (the
    * on-demand source), with the profile stored as the first check. 404 when
-   * no player has the name.
+   * no player has the name. When GameTools refuses or fails, the name goes to
+   * the discovery queue (looked up by the next collection) and the answer is
+   * 503: every player searched enters the sample.
    */
   async search(
     { name, platform }: PlayerSearchQuery,
     now = new Date(),
   ): Promise<Battlefield6Player> {
-    const found = await this.players.findByName(
-      name,
-      platform,
-      Bf6PlayerSource.SEARCH,
-      now,
-    );
+    let found: Awaited<ReturnType<PlayersService['findByName']>>;
+    try {
+      found = await this.players.findByName(
+        name,
+        platform,
+        Bf6PlayerSource.SEARCH,
+        now,
+      );
+    } catch (error) {
+      if (
+        !(error instanceof GameToolsRateLimitError) &&
+        !(error instanceof GameToolsUnavailableError)
+      ) {
+        throw error;
+      }
+      await this.discovery.addNames(
+        [name],
+        platformOf(platform),
+        now,
+        Bf6PlayerSource.SEARCH,
+      );
+      throw new ServiceUnavailableException(
+        'GameTools did not answer: the name was queued for the next collection',
+      );
+    }
     if (!found) throw new NotFoundException('Player not found');
     const player = await this.prisma.bf6Player.findUniqueOrThrow({
       where: { id: found.id },

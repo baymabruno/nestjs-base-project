@@ -111,7 +111,8 @@ describe('Battlefield6RunService', () => {
       seedNames: { lookups: 2, players: 1, notFound: ['Nobody'] },
       prefixScan: { players: 1, throttled: false },
       refresh: { active: 0, failed: 0 },
-      meta: { DAY: 0, WEEK: 0 },
+      // the totals of the checked players (the seed name had the M433)
+      meta: { TOTAL: 1, DAY: 0, WEEK: 0 },
       deleted: 0,
       queues: { discovery: { NAME: 0 } },
       errors: {},
@@ -156,7 +157,7 @@ describe('Battlefield6RunService', () => {
 
     expect(result).toMatchObject({
       refresh: { checked: 1, active: 1 },
-      meta: { DAY: 1, WEEK: 1 },
+      meta: { TOTAL: 1, DAY: 1, WEEK: 1 },
       serverOwners: null,
       prefixScan: null,
     });

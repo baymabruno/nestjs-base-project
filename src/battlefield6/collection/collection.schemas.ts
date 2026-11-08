@@ -53,9 +53,11 @@ export const battlefield6RunSchema = z
       .nullable()
       .describe('The refresh queue (null: the step failed)'),
     meta: z
-      .object({ DAY: z.number(), WEEK: z.number() })
+      .object({ TOTAL: z.number(), DAY: z.number(), WEEK: z.number() })
       .nullable()
-      .describe('Weapons in the meta of each window'),
+      .describe(
+        'Weapons in the meta of each window: the totals of the sample, the last 24 hours and 7 days',
+      ),
     deleted: count.describe('Changes older than the windows deleted'),
     queues: z
       .object({

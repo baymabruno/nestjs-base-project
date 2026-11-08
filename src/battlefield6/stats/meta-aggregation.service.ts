@@ -7,11 +7,12 @@ import { KPM_WEIGHT, PRIOR_MINUTES } from './score.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 
-/** Length of each window of the meta */
-export const WINDOW_MS: Record<Bf6MetaWindow, number> = {
+/** Length of each window of the changes */
+export const WINDOW_MS = {
   DAY: 24 * HOUR_MS,
   WEEK: 7 * 24 * HOUR_MS,
-};
+} as const;
+type ChangesWindow = keyof typeof WINDOW_MS;
 
 /**
  * A change counts in a window when its period (between two checks of the
@@ -29,9 +30,11 @@ const MIN_PLAYER_SECONDS = 180;
 const MAX_KPM = 6;
 
 /**
- * Rebuilds the meta of the weapons (bf6_weapon_meta_summary) for each window
- * from the changes between the checks of the players
- * (bf6_player_weapon_snapshots). See docs/BATTLEFIELD-6.md.
+ * Rebuilds the meta of the weapons (bf6_weapon_meta_summary) for each window:
+ * the totals of every player of the sample (TOTAL, the current base: it has
+ * numbers from the first check on) and the changes between the checks of the
+ * last 24 hours and 7 days (bf6_player_weapon_snapshots). See
+ * docs/CALCULOS.md.
  */
 @Injectable()
 export class MetaAggregationService {
@@ -52,9 +55,60 @@ export class MetaAggregationService {
     now = new Date(),
   ): Promise<Record<Bf6MetaWindow, number>> {
     return {
+      TOTAL: await this.refreshTotal(now),
       DAY: await this.refreshWindow(Bf6MetaWindow.DAY, seasonStart, now),
       WEEK: await this.refreshWindow(Bf6MetaWindow.WEEK, seasonStart, now),
     };
+  }
+
+  /**
+   * The current base: the totals of each weapon of every player of the
+   * sample with them (weapon_totals: the daily and weekly players), since
+   * the start of their accounts. Replaces its rows in one transaction.
+   */
+  async refreshTotal(now = new Date()): Promise<number> {
+    const [, inserted] = await this.prisma.$transaction([
+      this.prisma.bf6WeaponMetaSummary.deleteMany({
+        where: { window: Bf6MetaWindow.TOTAL },
+      }),
+      this.prisma.$executeRaw(
+        this.query(
+          'total',
+          now,
+          now,
+          Prisma.sql`
+per_player AS (
+  -- the totals of each player with each weapon (missing values of totals
+  -- stored before them count 0)
+  SELECT player_id, weapon_id, kills, headshot_kills, shots_fired, shots_hit,
+         seconds, damage, hipfire_kills, scoped_kills, multi_kills, spawns
+  FROM (
+    SELECT p.id AS player_id, t.key AS weapon_id,
+           (t.value->>0)::bigint AS kills,
+           (t.value->>1)::bigint AS headshot_kills,
+           (t.value->>2)::bigint AS shots_fired,
+           (t.value->>3)::bigint AS shots_hit,
+           (t.value->>4)::bigint AS seconds,
+           (t.value->>5)::bigint AS damage,
+           COALESCE((t.value->>6)::bigint, 0) AS hipfire_kills,
+           COALESCE((t.value->>7)::bigint, 0) AS scoped_kills,
+           COALESCE((t.value->>8)::bigint, 0) AS multi_kills,
+           COALESCE((t.value->>9)::bigint, 0) AS spawns
+    FROM bf6_players p
+    CROSS JOIN LATERAL jsonb_each(p.weapon_totals) AS t(key, value)
+    WHERE p.priority_tier <> 'GONE'
+      AND jsonb_typeof(p.weapon_totals) = 'object'
+  ) totals
+  -- leaves out what is not play: no time, more hits than shots, an
+  -- impossible kill rate
+  WHERE seconds > 0
+    AND shots_hit <= shots_fired
+    AND kills <= seconds / 60.0 * ${MAX_KPM}
+),`,
+        ),
+      ),
+    ]);
+    return inserted;
   }
 
   /**
@@ -62,46 +116,31 @@ export class MetaAggregationService {
    * start of the season. Replaces its rows in one transaction.
    */
   async refreshWindow(
-    window: Bf6MetaWindow,
+    window: ChangesWindow,
     seasonStart: Date,
     now = new Date(),
   ): Promise<number> {
     const start = new Date(
       Math.max(now.getTime() - WINDOW_MS[window], seasonStart.getTime()),
     );
+    const maxSeconds = (WINDOW_MS[window] + SLACK_MS) / 1000;
     const [, inserted] = await this.prisma.$transaction([
       this.prisma.bf6WeaponMetaSummary.deleteMany({ where: { window } }),
       this.prisma.$executeRaw(
-        this.query(window, start, now, seasonStart, WINDOW_MS[window]),
-      ),
-    ]);
-    return inserted;
-  }
-
-  /**
-   * The aggregation query. The changes of a player-weapon whose periods are
-   * inside the window add up to (totals now − totals at the start of the
-   * window): the comparison of the snapshot now with the one 24 hours or
-   * 7 days ago, without keeping every snapshot.
-   */
-  private query(
-    window: Bf6MetaWindow,
-    start: Date,
-    end: Date,
-    seasonStart: Date,
-    lengthMs: number,
-  ): Prisma.Sql {
-    const windowValue = window === Bf6MetaWindow.DAY ? '24h' : '7d';
-    const maxSeconds = (lengthMs + SLACK_MS) / 1000;
-    return Prisma.sql`
-WITH changes AS (
+        this.query(
+          window === 'DAY' ? '24h' : '7d',
+          start,
+          now,
+          Prisma.sql`
+changes AS (
   -- the changes checked in the window whose period started in it (a player
   -- checked weekly does not count in the last 24 hours), never before the
   -- start of the season
   SELECT s.player_id, s.weapon_id, s.d_kills, s.d_headshot_kills,
-         s.d_shots_fired, s.d_shots_hit, s.d_seconds, s.d_damage
+         s.d_shots_fired, s.d_shots_hit, s.d_seconds, s.d_damage,
+         s.d_hipfire_kills, s.d_scoped_kills, s.d_multi_kills, s.d_spawns
   FROM bf6_player_weapon_snapshots s
-  WHERE s.taken_at > ${start} AND s.taken_at <= ${end}
+  WHERE s.taken_at > ${start} AND s.taken_at <= ${now}
     AND s.period_start >= ${new Date(start.getTime() - SLACK_MS)}
     AND s.period_start >= ${seasonStart}
 ),
@@ -113,7 +152,11 @@ per_player AS (
          SUM(d_shots_fired)::bigint AS shots_fired,
          SUM(d_shots_hit)::bigint AS shots_hit,
          SUM(d_seconds)::bigint AS seconds,
-         SUM(d_damage)::bigint AS damage
+         SUM(d_damage)::bigint AS damage,
+         SUM(d_hipfire_kills)::bigint AS hipfire_kills,
+         SUM(d_scoped_kills)::bigint AS scoped_kills,
+         SUM(d_multi_kills)::bigint AS multi_kills,
+         SUM(d_spawns)::bigint AS spawns
   FROM changes
   GROUP BY player_id, weapon_id
   -- leaves out what is not play: no time, more time than the window, more
@@ -122,7 +165,28 @@ per_player AS (
      AND SUM(d_seconds) <= ${maxSeconds}
      AND SUM(d_shots_hit) <= SUM(d_shots_fired)
      AND SUM(d_kills) <= SUM(d_seconds) / 60.0 * ${MAX_KPM}
-),
+),`,
+        ),
+      ),
+    ]);
+    return inserted;
+  }
+
+  /**
+   * The aggregation query, after the CTE per_player (one row per player and
+   * weapon: the changes in a window, or the totals). For a window, the
+   * changes of a player-weapon whose periods are inside it add up to (totals
+   * now − totals at the start of the window): the comparison of the snapshot
+   * now with the one 24 hours or 7 days ago, without keeping every snapshot.
+   */
+  private query(
+    windowValue: '24h' | '7d' | 'total',
+    start: Date,
+    end: Date,
+    perPlayer: Prisma.Sql,
+  ): Prisma.Sql {
+    return Prisma.sql`
+WITH ${perPlayer}
 sample AS (
   -- the players with any change in the window and the totals of all weapons
   SELECT COUNT(DISTINCT player_id) AS players,
@@ -139,7 +203,14 @@ per_weapon AS (
          SUM(shots_fired) AS shots_fired,
          SUM(shots_hit) AS shots_hit,
          SUM(seconds) AS seconds,
-         SUM(damage) AS damage
+         SUM(damage) AS damage,
+         SUM(hipfire_kills) AS hipfire_kills,
+         SUM(scoped_kills) AS scoped_kills,
+         -- the lives and multikills only of the players that have them (the
+         -- totals stored before them count 0): with their own kills
+         SUM(multi_kills) FILTER (WHERE spawns > 0) AS multi_kills,
+         SUM(spawns) AS spawns,
+         SUM(kills) FILTER (WHERE spawns > 0) AS life_kills
   FROM per_player
   GROUP BY weapon_id
 ),
@@ -182,13 +253,15 @@ scored AS (
 )
 INSERT INTO bf6_weapon_meta_summary (
   "window", weapon_id, window_start, window_end, players, sample_players,
-  minutes, kills, headshot_kills, shots_fired, shots_hit, damage, pick_rate,
+  minutes, kills, headshot_kills, hipfire_kills, scoped_kills, multi_kills,
+  spawns, life_kills, shots_fired, shots_hit, damage, pick_rate,
   usage_rate, kpm, adjusted_kpm, accuracy, headshot_rate, significant, score,
   tier, computed_at
 )
 SELECT ${windowValue}::bf6_meta_window, weapon_id, ${start}, ${end},
-       players, sample_players, minutes, kills, headshot_kills, shots_fired,
-       shots_hit, damage, COALESCE(pick_rate, 0), COALESCE(usage_rate, 0),
+       players, sample_players, minutes, kills, headshot_kills, hipfire_kills,
+       scoped_kills, COALESCE(multi_kills, 0), spawns, COALESCE(life_kills, 0),
+       shots_fired, shots_hit, damage, COALESCE(pick_rate, 0), COALESCE(usage_rate, 0),
        COALESCE(kpm, 0), COALESCE(adjusted_kpm, 0), accuracy, headshot_rate,
        significant, score,
        CASE WHEN score >= 80 THEN 'S' WHEN score >= 61 THEN 'A'

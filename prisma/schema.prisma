@@ -448,6 +448,12 @@ model Bf6PlayerWeaponSnapshot {
   // time with the weapon equipped
   seconds       Int
   damage        BigInt
+  // kills without aiming (hip fire) and aiming down the sights
+  hipfireKills  Int       @default(0) @map("hipfire_kills")
+  scopedKills   Int       @default(0) @map("scoped_kills")
+  // kills of 2 or more in a row, and the lives (spawns) with the weapon
+  multiKills    Int       @default(0) @map("multi_kills")
+  spawns        Int       @default(0)
   // change since the previous check
   dKills        Int       @map("d_kills")
   dHeadshots    Int       @map("d_headshot_kills")
@@ -455,6 +461,10 @@ model Bf6PlayerWeaponSnapshot {
   dShotsHit     Int       @map("d_shots_hit")
   dSeconds      Int       @map("d_seconds")
   dDamage       BigInt    @map("d_damage")
+  dHipfireKills Int       @default(0) @map("d_hipfire_kills")
+  dScopedKills  Int       @default(0) @map("d_scoped_kills")
+  dMultiKills   Int       @default(0) @map("d_multi_kills")
+  dSpawns       Int       @default(0) @map("d_spawns")
   player        Bf6Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
 
   @@id([playerId, weaponId, takenAt])
@@ -462,11 +472,13 @@ model Bf6PlayerWeaponSnapshot {
   @@map("bf6_player_weapon_snapshots")
 }
 
-// windows of the meta: the changes of the last day and of the last week,
-// never before the start of the current season
+// windows of the meta: the totals of the sample (the current base, every
+// season), and the changes of the last day and of the last week (never
+// before the start of the current season)
 enum Bf6MetaWindow {
-  DAY  @map("24h")
-  WEEK @map("7d")
+  DAY   @map("24h")
+  WEEK  @map("7d")
+  TOTAL @map("total")
 
   @@map("bf6_meta_window")
 }
@@ -485,6 +497,14 @@ model Bf6WeaponMetaSummary {
   minutes       Float
   kills         Int
   headshotKills Int           @map("headshot_kills")
+  // kills without aiming and aiming: how the weapon is used
+  hipfireKills  Int           @default(0) @map("hipfire_kills")
+  scopedKills   Int           @default(0) @map("scoped_kills")
+  multiKills    Int           @default(0) @map("multi_kills")
+  spawns        Int           @default(0)
+  // kills of the players whose lives are known (totals stored before the
+  // lives have none): the base of the kills per life and the multikill rate
+  lifeKills     Int           @default(0) @map("life_kills")
   shotsFired    BigInt        @map("shots_fired")
   shotsHit      BigInt        @map("shots_hit")
   damage        BigInt
@@ -607,6 +627,15 @@ model Bf6WeaponSpec {
   reloadSeconds      Float?   @map("reload_seconds")
   reloadEmptySeconds Float?   @map("reload_empty_seconds")
   deploySeconds      Float?   @map("deploy_seconds")
+  // spread (degrees) standing still, at the first shot and added by each
+  // shot, without aiming (hip) and aiming (ads)
+  hipSpread          Float?   @map("hip_spread")
+  hipSpreadPerShot   Float?   @map("hip_spread_per_shot")
+  adsSpread          Float?   @map("ads_spread")
+  adsSpreadPerShot   Float?   @map("ads_spread_per_shot")
+  // recoil of a shot aiming, and its sideways variation (degrees)
+  recoil             Float?
+  recoilVariation    Float?   @map("recoil_variation")
   ammo               String?
   // version of the Sym.gg data
   version            String

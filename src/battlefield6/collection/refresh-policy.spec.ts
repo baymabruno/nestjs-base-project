@@ -39,8 +39,12 @@ describe('weaponChanges', () => {
       shotsHit: 30,
       timeEquipped: 600,
       damage: 1500,
+      hipfireKills: 3,
+      scopedKills: 7,
+      multiKills: 2,
+      spawns: 12,
     }),
-    elr40({ kills: 1, timeEquipped: 60 }),
+    elr40({ kills: 1, timeEquipped: 60, scopedKills: 1, spawns: 2 }),
   ];
 
   it('takes only the baseline on the first check', () => {
@@ -48,15 +52,15 @@ describe('weaponChanges', () => {
 
     expect(changes).toEqual([]);
     expect(totals).toEqual({
-      wp_ar_m433: [10, 2, 100, 30, 600, 1500],
-      wp_snp_cdx40: [1, 0, 0, 0, 60, 0],
+      wp_ar_m433: [10, 2, 100, 30, 600, 1500, 3, 7, 2, 12],
+      wp_snp_cdx40: [1, 0, 0, 0, 60, 0, 0, 1, 0, 2],
     });
   });
 
   it('gives the change of each weapon since the previous check', () => {
     const previous: Record<string, WeaponTotals> = {
-      wp_ar_m433: [4, 1, 40, 10, 300, 500],
-      wp_snp_cdx40: [1, 0, 0, 0, 60, 0],
+      wp_ar_m433: [4, 1, 40, 10, 300, 500, 1, 3, 1, 5],
+      wp_snp_cdx40: [1, 0, 0, 0, 60, 0, 0, 1, 0, 2],
     };
 
     const { changes } = weaponChanges(previous, weapons);
@@ -64,28 +68,58 @@ describe('weaponChanges', () => {
     // the ELR-40 did not change: left out
     expect(changes).toHaveLength(1);
     expect(changes[0].weapon.id).toBe('wp_ar_m433');
-    expect(changes[0].totals).toEqual([10, 2, 100, 30, 600, 1500]);
-    expect(changes[0].delta).toEqual([6, 1, 60, 20, 300, 1000]);
+    expect(changes[0].totals).toEqual([10, 2, 100, 30, 600, 1500, 3, 7, 2, 12]);
+    // kills without aiming and aiming, multikills and lives change too
+    expect(changes[0].delta).toEqual([6, 1, 60, 20, 300, 1000, 2, 4, 1, 7]);
   });
 
   it('counts a weapon new in the profile from 0', () => {
     const { changes } = weaponChanges(
-      { wp_ar_m433: [10, 2, 100, 30, 600, 1500] },
+      { wp_ar_m433: [10, 2, 100, 30, 600, 1500, 3, 7, 2, 12] },
       weapons,
     );
 
     expect(changes.map((change) => change.weapon.id)).toEqual(['wp_snp_cdx40']);
-    expect(changes[0].delta).toEqual([1, 0, 0, 0, 60, 0]);
+    expect(changes[0].delta).toEqual([1, 0, 0, 0, 60, 0, 0, 1, 0, 2]);
   });
 
   it('skips a total that went down (a reset), keeping it as the base', () => {
     const { totals, changes } = weaponChanges(
-      { wp_ar_m433: [20, 2, 100, 30, 600, 1500] },
+      { wp_ar_m433: [20, 2, 100, 30, 600, 1500, 3, 7, 2, 12] },
       [weapons[0]],
     );
 
     expect(changes).toEqual([]);
     expect(totals.wp_ar_m433[0]).toBe(10);
+  });
+
+  it('counts no change of the values the stored totals did not have yet', () => {
+    // totals stored before the kills without aiming and aiming: 6 values
+    const stored = [4, 1, 40, 10, 300, 500] as unknown as WeaponTotals;
+
+    const { changes } = weaponChanges({ wp_ar_m433: stored }, [weapons[0]]);
+
+    // no lifetime spike: the new values start at 0 change
+    expect(changes[0].delta).toEqual([6, 1, 60, 20, 300, 1000, 0, 0, 0, 0]);
+    expect(changes[0].totals).toEqual([10, 2, 100, 30, 600, 1500, 3, 7, 2, 12]);
+  });
+
+  it('counts no change of the multikills and lives missing in 8-value totals', () => {
+    // totals stored before the multikills and the lives: 8 values
+    const stored = [4, 1, 40, 10, 300, 500, 1, 3] as unknown as WeaponTotals;
+
+    const { changes } = weaponChanges({ wp_ar_m433: stored }, [weapons[0]]);
+
+    expect(changes[0].delta).toEqual([6, 1, 60, 20, 300, 1000, 2, 4, 0, 0]);
+  });
+
+  it('keeps as a change a weapon that only gained lives', () => {
+    const { changes } = weaponChanges(
+      { wp_ar_m433: [10, 2, 100, 30, 600, 1500, 3, 7, 2, 10] },
+      [weapons[0]],
+    );
+
+    expect(changes[0].delta).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
   });
 
   it('rounds the totals', () => {

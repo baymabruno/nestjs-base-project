@@ -103,11 +103,15 @@ export class DiscoveryService {
     return count;
   }
 
-  /** Queues exact names of the seed list; returns the new ones */
+  /**
+   * Queues exact names: the seed list, or a search of the website that
+   * GameTools could not answer. Returns the new ones.
+   */
   async addNames(
     names: string[],
     platform: Bf6Platform,
     now = new Date(),
+    source: Bf6PlayerSource = Bf6PlayerSource.SEED,
   ): Promise<number> {
     if (names.length === 0) return 0;
     const { count } = await this.prisma.bf6DiscoveryTask.createMany({
@@ -115,7 +119,7 @@ export class DiscoveryService {
         kind: Bf6DiscoveryKind.NAME,
         term,
         platform,
-        source: Bf6PlayerSource.SEED,
+        source,
         nextAttemptAt: now,
       })),
       skipDuplicates: true,
@@ -188,8 +192,9 @@ export class DiscoveryService {
   }
 
   /**
-   * Looks up the names of the seed list, up to limit or until the deadline:
-   * a player found enters the sample with the first check
+   * Looks up the queued names (the seed list and the searches that failed),
+   * up to limit or until the deadline: a player found enters the sample with
+   * the first check and the source of the task
    */
   async lookUpNames(
     { limit, deadline }: { limit: number; deadline: number },
@@ -208,7 +213,7 @@ export class DiscoveryService {
         const found = await this.players.findByName(
           task.term,
           LOOKUP_PLATFORM[task.platform],
-          Bf6PlayerSource.SEED,
+          task.source,
           now,
         );
         if (!found) result.notFound.push(task.term);

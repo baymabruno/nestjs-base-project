@@ -23,6 +23,18 @@ export const weaponSpecSchema = z.object({
     ReloadEmpty: optionalNumber,
   }),
   deploy: z.object({ DeployTime: optionalNumber }),
+  // spread and recoil (degrees); absent in a weapon, the indices leave it out
+  spread: z
+    .object({
+      HIPStandBaseMin: optionalNumber,
+      HIPBaseSpreadInc: optionalNumber,
+      ADSStandBaseMin: optionalNumber,
+      ADSBaseSpreadInc: optionalNumber,
+      ADSRecoilAmount: optionalNumber,
+      ADSRecoilDirectionVariation: optionalNumber,
+    })
+    .partial()
+    .catch({}),
   ammo: z.string().nullish(),
 });
 export type WeaponSpec = z.infer<typeof weaponSpecSchema>;

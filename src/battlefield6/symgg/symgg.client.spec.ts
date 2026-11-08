@@ -19,7 +19,16 @@ const hk433 = {
   reload: { ReloadLeft: 2.384, ReloadEmpty: 'N/A', ReloadThrs: 0.59 },
   deploy: { DeployTime: 0.633334 },
   damage: { dmgs: [25, 25, 20], dists: [0, 21, 21] },
-  spread: { HIPStandBaseMin: 2.4 },
+  spread: {
+    HIPStandBaseMin: 2.4,
+    HIPBaseSpreadInc: 0.65,
+    ADSStandBaseMin: 0.05,
+    ADSBaseSpreadInc: 0.36,
+    ADSRecoilAmount: 0.67,
+    ADSRecoilDirectionVariation: 41.4,
+    // the fields not used are dropped
+    HIPStandBaseMax: 7,
+  },
 };
 
 describe('SymggClient', () => {
@@ -75,9 +84,26 @@ describe('SymggClient', () => {
         // "N/A" becomes null
         reload: { ReloadLeft: 2.384, ReloadEmpty: null },
         deploy: { DeployTime: 0.633334 },
+        spread: {
+          HIPStandBaseMin: 2.4,
+          HIPBaseSpreadInc: 0.65,
+          ADSStandBaseMin: 0.05,
+          ADSBaseSpreadInc: 0.36,
+          ADSRecoilAmount: 0.67,
+          ADSRecoilDirectionVariation: 41.4,
+        },
         ammo: '556x45mm NATO',
       },
     ]);
+  });
+
+  it('keeps a weapon without spread data, with none', async () => {
+    const { spread: _spread, ...withoutSpread } = hk433;
+    data = { info: { version: '2.1.1.0' }, hk433: withoutSpread };
+
+    const { weapons } = await createClient().getData();
+
+    expect(weapons[0].spread).toEqual({});
   });
 
   it('skips a weapon in an unexpected format, keeping the others', async () => {

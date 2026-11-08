@@ -46,6 +46,13 @@ describe('WeaponsService', () => {
       kills: number;
       damage: bigint;
       accuracy: number | null;
+      adjustedKpm: number;
+      hipfireKills: number;
+      scopedKills: number;
+      multiKills: number;
+      spawns: number;
+      lifeKills: number;
+      windowStart: Date;
     }> = {},
   ) => ({
     window,
@@ -148,9 +155,44 @@ describe('WeaponsService', () => {
       season: null,
       specsVersion: null,
       updatedAt: null,
+      lastCollectionAt: null,
+      sample: { players: 0, checked: 0 },
       players: 0,
       minPlayers: 20,
       minMinutes: 300,
+      weapons: [],
+    });
+  });
+
+  it('tells the sample and the last collection before any change', async () => {
+    const collectedAt = new Date('2026-11-08T17:20:00Z');
+    await prisma.jobState.create({
+      data: { name: 'battlefield-6', lastRunAt: collectedAt },
+    });
+    await prisma.bf6Player.createMany({
+      data: [
+        {
+          id: 1n,
+          platform: 'PC',
+          source: 'SERVER_OWNER',
+          lastCheckedAt: collectedAt,
+        },
+        {
+          id: 2n,
+          platform: 'PC',
+          source: 'SERVER_OWNER',
+          lastCheckedAt: collectedAt,
+        },
+        { id: 3n, platform: 'PSN', source: 'SEARCH' },
+        { id: 4n, platform: 'PC', source: 'SEED', priorityTier: 'GONE' },
+      ],
+    });
+
+    expect(await weapons.getWeapons('7d')).toMatchObject({
+      updatedAt: null,
+      lastCollectionAt: collectedAt.toISOString(),
+      sample: { players: 3, checked: 2 },
+      players: 0,
       weapons: [],
     });
   });
@@ -202,13 +244,110 @@ describe('WeaponsService', () => {
       magSize: 31,
       // 4 bullets of 25 at 830.769 RPM
       ttk: 217,
+      // no kills without aiming or aiming stored: all in its range
+      hipfireRate: null,
+      rangeClass: 'medium',
+      // no lives or multikills stored
+      killsPerLife: null,
+      multiKillRate: null,
+      // no spread data in the Sym.gg sheet of the seed
+      indices: { hipfire: null, precision: null, control: null },
+      ranges: {
+        short: { share: 0, usageRate: 0, score: null, tier: null, ttk: 217 },
+        // the time of the medium range: 600 + 50 + 80 minutes; the only
+        // ranked weapon in it, in the middle
+        medium: {
+          share: 1,
+          usageRate: 0.8219,
+          score: 50,
+          tier: 'B',
+          ttk: 289,
+        },
+        long: { share: 0, usageRate: 0, score: null, tier: null, ttk: 361 },
+      },
     });
-    // without Sym.gg data
+    // without Sym.gg data: the range of the type
     expect(result.weapons[0]).toMatchObject({
       rpm: null,
       magSize: null,
       ttk: null,
+      rangeClass: 'long',
+      ranges: { long: { share: 1, usageRate: 1, score: 50, ttk: null } },
     });
+  });
+
+  it('reads the totals of the sample by default, without a start', async () => {
+    await seed();
+    await prisma.bf6WeaponMetaSummary.create({
+      data: summary('TOTAL', 'wp_ar_m433', {
+        windowStart: now,
+        // 300 kills, 240 of them by the players whose lives are known
+        kills: 300,
+        lifeKills: 240,
+        multiKills: 24,
+        spawns: 160,
+      }),
+    });
+
+    const total = await weapons.getWeapons('total');
+
+    expect(total).toMatchObject({ window: 'total', windowStart: null });
+    expect(total.weapons).toHaveLength(1);
+    // the kills per life and the multikills only of those players
+    expect(total.weapons[0]).toMatchObject({
+      id: 'wp_ar_m433',
+      killsPerLife: 1.5,
+      multiKillRate: 0.1,
+    });
+  });
+
+  it('gives the handling indices of each weapon of the list', async () => {
+    await seed();
+    await prisma.bf6WeaponSpec.update({
+      where: { id: 'hk433' },
+      data: {
+        hipSpread: 1,
+        hipSpreadPerShot: 0.5,
+        adsSpread: 0.1,
+        adsSpreadPerShot: 0.1,
+        recoil: 0.5,
+        recoilVariation: 20,
+      },
+    });
+    // a worse weapon in every index, not in the catalog
+    await prisma.bf6WeaponSpec.create({
+      data: {
+        id: 'worse',
+        name: 'Worse',
+        class: 'mg',
+        rpm: 600,
+        damages: [25],
+        distances: [0],
+        pellets: 1,
+        magSize: 100,
+        velocity: 600,
+        hipSpread: 4,
+        hipSpreadPerShot: 1,
+        adsSpread: 0.5,
+        adsSpreadPerShot: 0.5,
+        recoil: 1.5,
+        recoilVariation: 40,
+        version: '2.1.1.0 (13 OCT 2026)',
+        updatedAt: now,
+      },
+    });
+
+    const day = await weapons.getWeapons('24h');
+
+    expect(
+      day.weapons.find((weapon) => weapon.id === 'wp_ar_m433'),
+    ).toMatchObject({
+      indices: { hipfire: 100, precision: 100, control: 100 },
+    });
+    // without Sym.gg data: no indices
+    expect(
+      day.weapons.find((weapon) => weapon.id === 'wp_snp_cdx40')!.indices,
+    ).toEqual({ hipfire: null, precision: null, control: null });
   });
 
   it('reads each window apart, leaving out weapons gone from the catalog', async () => {
@@ -256,7 +395,132 @@ describe('WeaponsService', () => {
     expect(damage[3]).toEqual({ meters: 30, damage: 20 });
     expect(damage[8]).toEqual({ meters: 100, damage: 16.7 });
     // 5 bullets of 20 at 830.769 RPM
-    expect(ttk[3]).toEqual({ meters: 30, ms: 289 });
+    expect(ttk[3]).toEqual({ meters: 30, ms: 289, shots: 5 });
+    // the same shots up to 20 m: a medium range weapon
+    expect(byId.range).toEqual({ effective: 20, class: 'medium' });
+    // no spread data: no indices
+    expect(byId.specs!.indices).toEqual({
+      hipfire: null,
+      precision: null,
+      control: null,
+    });
+  });
+
+  it('splits the use by range: hip fire short, aiming the range of the weapon', async () => {
+    await seed();
+    await prisma.bf6WeaponMetaSummary.deleteMany();
+    await prisma.bf6WeaponMetaSummary.createMany({
+      data: [
+        // M433 (medium): a quarter of the kills without aiming
+        summary('DAY', 'wp_ar_m433', {
+          minutes: 400,
+          kills: 200,
+          hipfireKills: 50,
+          scopedKills: 150,
+        }),
+        // ELR-40 (long, by the type): all aiming
+        summary('DAY', 'wp_snp_cdx40', {
+          minutes: 600,
+          kills: 300,
+          scopedKills: 300,
+        }),
+        // Mk 24 (medium, by the type): mostly without aiming, better KPM
+        summary('DAY', 'wp_ar_mk24', {
+          minutes: 200,
+          kills: 200,
+          adjustedKpm: 0.9,
+          hipfireKills: 180,
+          scopedKills: 20,
+        }),
+        // not ranked anywhere
+        summary('DAY', 'wp_ar_b36', {
+          significant: false,
+          minutes: 100,
+          hipfireKills: 10,
+          scopedKills: 90,
+        }),
+      ],
+    });
+
+    const byId = new Map(
+      (await weapons.getWeapons('24h')).weapons.map((weapon) => [
+        weapon.id,
+        weapon,
+      ]),
+    );
+    const m433 = byId.get('wp_ar_m433')!;
+    const mk24 = byId.get('wp_ar_mk24')!;
+    const b36 = byId.get('wp_ar_b36')!;
+    const elr = byId.get('wp_snp_cdx40')!;
+
+    expect(m433.hipfireRate).toBe(0.25);
+    expect(m433.ranges.short.share).toBe(0.25);
+    expect(m433.ranges.medium.share).toBe(0.75);
+    // short range time: 100 (M433) + 180 (Mk 24) + 10 (B36A4) minutes
+    expect(m433.ranges.short.usageRate).toBe(0.3448);
+    expect(mk24.ranges.short.usageRate).toBe(0.6207);
+    // medium range time: 300 + 20 + 90
+    expect(m433.ranges.medium.usageRate).toBe(0.7317);
+    expect(elr.ranges.long).toMatchObject({ share: 1, usageRate: 1 });
+
+    // short: M433 (25%) and Mk 24 (90%) are ranked, the best at 99
+    expect(mk24.ranges.short).toMatchObject({ score: 99, tier: 'S' });
+    expect(m433.ranges.short).toMatchObject({ score: 0, tier: 'D' });
+    // medium: Mk 24 has only 10% of its use there
+    expect(mk24.ranges.medium.score).toBeNull();
+    expect(m433.ranges.medium.score).toBe(50);
+    // B36A4 is not significant: no score in any range
+    for (const range of ['short', 'medium', 'long'] as const) {
+      expect(b36.ranges[range].score).toBeNull();
+      expect(b36.ranges[range].tier).toBeNull();
+    }
+  });
+
+  it('ranks the handling of a weapon among all the weapons', async () => {
+    await seed();
+    const spec = (id: string, hip: number, ads: number, recoil: number) => ({
+      id,
+      name: id,
+      class: 'assaultrifle',
+      rpm: 600,
+      damages: [25],
+      distances: [0],
+      pellets: 1,
+      magSize: 30,
+      velocity: 600,
+      version: 'v',
+      updatedAt: now,
+      hipSpread: hip,
+      hipSpreadPerShot: 0.5,
+      adsSpread: ads,
+      adsSpreadPerShot: 0.1,
+      recoil,
+      recoilVariation: 20,
+    });
+    await prisma.bf6WeaponSpec.update({
+      where: { id: 'hk433' },
+      data: {
+        hipSpread: 2,
+        hipSpreadPerShot: 0.5,
+        adsSpread: 0.05,
+        adsSpreadPerShot: 0.1,
+        recoil: 0.6,
+        recoilVariation: 20,
+      },
+    });
+    await prisma.bf6WeaponSpec.createMany({
+      data: [
+        // better hipfire and control, worse precision
+        spec('a', 1, 0.2, 0.3),
+        // worse hipfire, better precision and control
+        spec('b', 3, 0.01, 0.4),
+      ],
+    });
+
+    const { specs } = await weapons.getWeapon('m433', '24h');
+
+    // hipfire: the middle; precision: the middle; control: the worst
+    expect(specs!.indices).toEqual({ hipfire: 50, precision: 50, control: 0 });
   });
 
   it('gives a weapon nobody used in the window, without its meta', async () => {

@@ -46,6 +46,7 @@ import { WeaponSpecsService } from './weapon-specs.service.js';
   ],
   exports: [
     PlayersService,
+    DiscoveryService,
     SeasonsService,
     MetaAggregationService,
     Battlefield6RunService,

@@ -59,12 +59,14 @@ describe('Battlefield 6 (e2e)', () => {
         .expect(200)
         .expect((res) =>
           expect(res.body).toEqual({
-            window: '7d',
+            window: 'total',
             windowStart: null,
             windowEnd: null,
             season: null,
             specsVersion: null,
             updatedAt: null,
+            lastCollectionAt: null,
+            sample: { players: 0, checked: 0 },
             players: 0,
             minPlayers: 20,
             minMinutes: 300,
@@ -73,8 +75,13 @@ describe('Battlefield 6 (e2e)', () => {
         );
     });
 
-    it('accepts only the windows of 24 hours and 7 days', async () => {
+    it('accepts only the totals and the windows of 24 hours and 7 days', async () => {
+      await request(server())
+        .get(`${API}/weapons?window=total`)
+        .expect(200)
+        .expect((res) => expect(res.body.window).toBe('total'));
       await request(server()).get(`${API}/weapons?window=24h`).expect(200);
+      await request(server()).get(`${API}/weapons?window=7d`).expect(200);
       await request(server()).get(`${API}/weapons?window=30d`).expect(400);
       await request(server()).get(`${API}/weapons?minMinutes=1`).expect(400);
     });

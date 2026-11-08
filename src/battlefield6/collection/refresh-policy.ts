@@ -30,7 +30,14 @@ export type WeaponTotals = [
   shotsHit: number,
   seconds: number,
   damage: number,
+  hipfireKills: number,
+  scopedKills: number,
+  multiKills: number,
+  spawns: number,
 ];
+
+// totals stored before the newer values have fewer (6 or 8 values)
+const TOTALS_LENGTH = 10;
 
 export interface WeaponChange {
   weapon: WeaponStat;
@@ -45,13 +52,18 @@ const totalsOf = (weapon: WeaponStat): WeaponTotals => [
   Math.round(weapon.shotsHit),
   Math.round(weapon.timeEquipped),
   Math.round(weapon.damage),
+  Math.round(weapon.hipfireKills),
+  Math.round(weapon.scopedKills),
+  Math.round(weapon.multiKills),
+  Math.round(weapon.spawns),
 ];
 
 /**
  * The totals of each weapon now and the changes since the previous check.
  * The first check (no previous totals) is only the baseline: no changes. A
  * weapon missing before had 0. A total that went down (a reset of the
- * profile) is not a change: the new totals become the base.
+ * profile) is not a change: the new totals become the base. Totals stored
+ * before a value existed (shorter) count no change of that value.
  */
 export function weaponChanges(
   previous: Record<string, WeaponTotals> | null,
@@ -63,9 +75,11 @@ export function weaponChanges(
     const now = totalsOf(weapon);
     totals[weapon.id] = now;
     if (!previous) continue;
-    const before = previous[weapon.id] ?? [0, 0, 0, 0, 0, 0];
+    const stored = previous[weapon.id];
+    const before = stored ?? new Array<number>(TOTALS_LENGTH).fill(0);
     const delta = now.map(
-      (value, index) => value - before[index],
+      // a value the stored totals did not have yet: no change
+      (value, index) => value - (before[index] ?? value),
     ) as WeaponTotals;
     if (delta.some((value) => value < 0)) continue;
     if (delta.every((value) => value === 0)) continue;

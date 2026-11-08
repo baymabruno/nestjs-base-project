@@ -23,6 +23,10 @@ export const weaponStat = (
   shotsFired: 0,
   shotsHit: 0,
   timeEquipped: 0,
+  hipfireKills: 0,
+  scopedKills: 0,
+  multiKills: 0,
+  spawns: 0,
   ...overrides,
 });
 
@@ -146,6 +150,14 @@ export const weaponSpec = (
   velocity: 630,
   reload: { ReloadLeft: 2.4, ReloadEmpty: 3 },
   deploy: { DeployTime: 0.6 },
+  spread: {
+    HIPStandBaseMin: 2.4,
+    HIPBaseSpreadInc: 0.65,
+    ADSStandBaseMin: 0.05,
+    ADSBaseSpreadInc: 0.36,
+    ADSRecoilAmount: 0.67,
+    ADSRecoilDirectionVariation: 41.4,
+  },
   ammo: '556x45mm NATO',
   ...overrides,
 });
