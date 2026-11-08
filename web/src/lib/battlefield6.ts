@@ -14,10 +14,53 @@ export interface Season {
 
 /** The windows of the meta: the changes of the last 24 hours or 7 days */
 export const WINDOWS = [
+  { value: "total", label: "Base atual" },
   { value: "24h", label: "24 horas" },
   { value: "7d", label: "7 dias" },
 ] as const;
+
+/** The period of a window in a sentence: "nos últimos 7 dias" */
+export const windowPhrase = (window: MetaWindow) =>
+  window === "total"
+    ? "no total das contas"
+    : window === "24h"
+      ? "nas últimas 24 horas"
+      : "nos últimos 7 dias";
+
+/** The period of a window in a label: "Últimos 7 dias" */
+export const windowName = (window: MetaWindow) =>
+  window === "total"
+    ? "Total das contas"
+    : window === "24h"
+      ? "Últimas 24 h"
+      : "Últimos 7 dias";
+
+/** The window of the page when the URL has none */
+export const DEFAULT_WINDOW = "total";
 export type MetaWindow = (typeof WINDOWS)[number]["value"];
+
+/** The ranges: short under 15 m, medium 15 to 49 m, long from 50 m */
+export const RANGES = [
+  { value: "short", label: "Curto", meters: 10, hint: "até 15 m" },
+  { value: "medium", label: "Médio", meters: 35, hint: "15 a 50 m" },
+  { value: "long", label: "Longo", meters: 75, hint: "50 m ou mais" },
+] as const;
+export type Range = (typeof RANGES)[number]["value"];
+
+export const rangeLabel = (range: Range) =>
+  RANGES.find((item) => item.value === range)!.label;
+
+export interface RangeStat {
+  /** share of the use of the weapon in this range */
+  share: number;
+  /** share of the weapon in the time of all the weapons in this range */
+  usageRate: number;
+  /** 0 to 99 among the weapons ranked in this range; null: not ranked */
+  score: number | null;
+  tier: Tier | null;
+  /** time to kill at the distance of the range (ms) */
+  ttk: number | null;
+}
 
 export interface Weapon {
   /** GameTools id, e.g. wp_ar_m433 */
@@ -52,6 +95,22 @@ export interface Weapon {
   magSize: number | null;
   /** time to kill at 10 meters (ms); null: shotguns or unknown */
   ttk: number | null;
+  /** kills without aiming ÷ kills; null: no kills */
+  hipfireRate?: number | null;
+  /** the range of the weapon aiming (its effective range) */
+  rangeClass?: Range;
+  /** missing in an answer cached before the ranges existed */
+  ranges?: Record<Range, RangeStat>;
+  /** kills ÷ lives with the weapon; null: unknown */
+  killsPerLife?: number | null;
+  /** multikills ÷ kills */
+  multiKillRate?: number | null;
+  /** handling, 0 to 100 among all the weapons */
+  indices?: {
+    hipfire: number | null;
+    precision: number | null;
+    control: number | null;
+  };
 }
 
 interface WindowInfo {
@@ -65,8 +124,15 @@ interface WindowInfo {
 }
 
 export interface Weapons extends WindowInfo {
-  /** when the meta was calculated */
+  /** when the meta was calculated (null: no change in the window) */
   updatedAt: string | null;
+  /**
+   * when the last collection finished (null: none yet); missing in an answer
+   * cached before the field existed
+   */
+  lastCollectionAt?: string | null;
+  /** players in the sample, and those checked at least once (idem) */
+  sample?: { players: number; checked: number };
   /** players active in the window */
   players: number;
   /** players and minutes a weapon needs to be ranked */
@@ -82,6 +148,8 @@ export interface WeaponDetails extends WindowInfo {
   name: string;
   type: string;
   image: string | null;
+  /** farthest distance with as few shots to kill as up close */
+  range?: { effective: number | null; class: Range };
   specs: {
     class: string;
     rpm: number;
@@ -93,7 +161,14 @@ export interface WeaponDetails extends WindowInfo {
     deploySeconds: number | null;
     ammo: string | null;
     damage: { meters: number; damage: number }[];
-    ttk: { meters: number; ms: number | null }[];
+    /** shots: shots to kill (STK); null for shotguns */
+    ttk: { meters: number; ms: number | null; shots?: number | null }[];
+    /** 0 to 100 by the place among all the weapons */
+    indices?: {
+      hipfire: number | null;
+      precision: number | null;
+      control: number | null;
+    };
   } | null;
 }
 
@@ -160,12 +235,20 @@ export async function getWeapon(
   }
 }
 
-/** The window of the URL (?window=24h), 7 days by default */
+/** The range of the URL (?range=short); none: all the ranges */
+export const parseRange = (
+  value: string | string[] | undefined,
+): Range | undefined => {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return RANGES.find((item) => item.value === raw)?.value;
+};
+
+/** The window of the URL (?window=24h); the current base by default */
 export const parseWindow = (
   value: string | string[] | undefined,
 ): MetaWindow => {
   const raw = Array.isArray(value) ? value[0] : value;
-  return raw === "24h" ? "24h" : "7d";
+  return WINDOWS.find((item) => item.value === raw)?.value ?? DEFAULT_WINDOW;
 };
 
 /** A player of the sample; null when it is not in it */
@@ -184,12 +267,14 @@ export async function getPlayer(id: string): Promise<PlayerDetails | null> {
 /**
  * Finds a player by the exact name (the API stores the profile: the player
  * enters the sample). Never cached: each search is a lookup. Null when no
- * player has the name; "limited" after too many searches.
+ * player has the name; "limited" after too many searches; "queued" when
+ * GameTools did not answer and the API queued the name for the next
+ * collection.
  */
 export async function searchPlayer(
   name: string,
   platform: Platform,
-): Promise<Player | null | "limited"> {
+): Promise<Player | null | "limited" | "queued"> {
   const path = `${BASE}/players/search?${query({ name, platform })}`;
   let response: Response;
   try {
@@ -199,6 +284,7 @@ export async function searchPlayer(
   }
   if (response.status === 404) return null;
   if (response.status === 429) return "limited";
+  if (response.status === 503) return "queued";
   if (!response.ok) {
     throw new ApiError(`API answered ${response.status} for ${path}`);
   }

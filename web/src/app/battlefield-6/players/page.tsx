@@ -37,15 +37,17 @@ export default async function PlayersPage({ searchParams }: Props) {
       found = undefined;
     }
     // outside the try: redirect works by throwing
-    if (found && found !== "limited") {
+    if (found && found !== "limited" && found !== "queued") {
       redirect(`/battlefield-6/players/${found.id}`);
     }
     message =
       found === "limited"
         ? "Muitas buscas seguidas. Espere um minuto e tente de novo."
         : found === null
-          ? `Nenhum jogador com o nome "${name}" nessa plataforma. O nome precisa ser exato (no PC, o nome da conta EA).`
-          : "Não foi possível buscar agora. Tente de novo em alguns instantes.";
+          ? `Jogador não encontrado: nenhum jogador com o nome "${name}" nessa plataforma. O nome precisa ser exato (no PC, o nome da conta EA).`
+          : found === "queued"
+            ? `A GameTools não respondeu agora. O nome "${name}" entrou na fila e será procurado na próxima coleta: se o jogador existir, ele entra na amostra.`
+            : "Não foi possível buscar agora. Tente de novo em alguns instantes.";
   }
 
   return (

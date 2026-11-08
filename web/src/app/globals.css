@@ -2802,16 +2802,33 @@ html:has(.link-pending[data-pending]) * {
   color: var(--text);
 }
 
-.damage-table td {
-  position: relative;
+.damage-table,
+.player-weapons {
+  width: 100%;
+}
+
+.damage-table th:not(.text-left),
+.damage-table td:not(.text-left) {
+  text-align: right;
 }
 
 /* the damage at each distance, as a bar behind the number */
+.damage-cell {
+  position: relative;
+  width: 50%;
+}
+
 .damage-bar {
   position: absolute;
-  inset: 4px auto 4px 0;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
   background: var(--accent-glow);
   pointer-events: none;
+}
+
+.damage-value {
+  position: relative;
 }
 
 @media (max-width: 640px) {
@@ -2837,4 +2854,78 @@ html:has(.link-pending[data-pending]) * {
 /* weapons without a score (small sample in the window) */
 .weapon-table tr.unranked td {
   opacity: 0.6;
+}
+
+/* ==== Battlefield 6: ranges and handling ==== */
+
+.range-short {
+  --range: #00d4ff;
+}
+
+.range-medium {
+  --range: #f5b942;
+}
+
+.range-long {
+  --range: #b47cff;
+}
+
+/* the share of each range in one bar */
+.range-bar {
+  display: flex;
+  height: 10px;
+  margin: 4px 0 12px;
+  background: var(--surface-2);
+}
+
+.range-bar > span {
+  background: var(--range);
+}
+
+.range-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  background: var(--range);
+}
+
+.weapon-indices {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0 0;
+}
+
+.weapon-indices dt {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.weapon-indices dd {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 4px 0 0;
+  font-family: var(--mono);
+}
+
+.index-track {
+  flex: 1;
+  height: 6px;
+  background: var(--surface-2);
+}
+
+.index-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.weapon-indices strong {
+  min-width: 3ch;
+  text-align: right;
+  color: var(--text);
 }

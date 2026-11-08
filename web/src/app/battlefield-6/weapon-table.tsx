@@ -4,7 +4,15 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { LinkPending } from "@/components/link-pending";
-import { typeLabel, type MetaWindow, type Weapon } from "@/lib/battlefield6";
+import {
+  DEFAULT_WINDOW,
+  RANGES,
+  rangeLabel,
+  typeLabel,
+  type MetaWindow,
+  type Range,
+  type Weapon,
+} from "@/lib/battlefield6";
 import { decimal, integer, percent, ttkLabel } from "@/lib/format";
 import { sortRows, toggleSort, type SortRule } from "@/lib/sorting";
 import { matchesName } from "@/lib/table-view";
@@ -16,16 +24,31 @@ type SortKey =
   | "kpm"
   | "accuracy"
   | "headshotRate"
-  | "rpm"
+  | "kills"
+  | "killsPerLife"
+  | "control"
   | "ttk"
-  | "minutes";
+  | "minutes"
+  | "hipfireRate"
+  | "range";
 
-const COLUMNS: { key: SortKey; label: string; title: string }[] = [
-  { key: "weapon", label: "Arma", title: "Nota (0 a 99) e tier, a arma e o tipo" },
+/** The columns; in a range tab, the usage and the TTK are of that range */
+const columnsOf = (
+  range?: Range,
+): { key: SortKey; label: string; title: string }[] => [
+  {
+    key: "weapon",
+    label: "Arma",
+    title: range
+      ? `Nota no alcance ${rangeLabel(range).toLowerCase()} (0 a 99) e tier, a arma e o tipo`
+      : "Nota (0 a 99) e tier, a arma e o tipo",
+  },
   {
     key: "usageRate",
     label: "Uso",
-    title: "Parcela do tempo equipado de todas as armas da amostra",
+    title: range
+      ? "Parcela da arma no tempo de todas as armas neste alcance"
+      : "Parcela do tempo equipado de todas as armas da amostra",
   },
   {
     key: "pickRate",
@@ -33,19 +56,41 @@ const COLUMNS: { key: SortKey; label: string; title: string }[] = [
     title:
       "Jogadores que usaram a arma por 3 minutos ou mais / jogadores ativos na janela",
   },
+  { key: "kills", label: "Kills", title: "Kills com a arma, somando os jogadores" },
   { key: "kpm", label: "KPM", title: "Kills por minuto com a arma equipada" },
+  {
+    key: "killsPerLife",
+    label: "Kills/vida",
+    title: "Kills por vida (spawn) com a arma",
+  },
   { key: "accuracy", label: "Precisão", title: "Tiros acertados / disparados" },
   {
     key: "headshotRate",
     label: "Headshot",
     title: "Kills com tiro na cabeça / kills",
   },
-  { key: "rpm", label: "RPM", title: "Cadência de tiro (Sym.gg)" },
+  {
+    key: "hipfireRate",
+    label: "Sem mirar",
+    title: "Kills sem mirar / kills: quanto a arma é usada de perto",
+  },
+  {
+    key: "range",
+    label: "Alcance",
+    title:
+      "Alcance da arma mirando, pelo alcance efetivo (Sym.gg): curto até 15 m, médio de 15 a 50 m, longo a partir de 50 m",
+  },
+  {
+    key: "control",
+    label: "Controle",
+    title:
+      "Índice de recuo, 0 a 100 entre todas as armas (Sym.gg, sem acessórios): maior é mais fácil de controlar",
+  },
   {
     key: "ttk",
-    label: "TTK 10 m",
+    label: `TTK ${range ? RANGES.find((item) => item.value === range)!.meters : 10} m`,
     title:
-      "Tempo para abater a 10 metros, todos os tiros no corpo (Sym.gg); menor é melhor",
+      "Tempo para abater na distância, todos os tiros no corpo (Sym.gg); menor é melhor",
   },
   {
     key: "minutes",
@@ -54,8 +99,22 @@ const COLUMNS: { key: SortKey; label: string; title: string }[] = [
   },
 ];
 
+const RANGE_ORDER: Record<Range, number> = { short: 0, medium: 1, long: 2 };
+
 const valueOf = (weapon: Weapon, key: SortKey): number | string | null =>
-  key === "weapon" ? weapon.name : weapon[key];
+  key === "weapon"
+    ? weapon.name
+    : key === "range"
+      ? weapon.rangeClass
+        ? RANGE_ORDER[weapon.rangeClass]
+        : null
+      : key === "hipfireRate"
+        ? (weapon.hipfireRate ?? null)
+        : key === "killsPerLife"
+          ? (weapon.killsPerLife ?? null)
+          : key === "control"
+            ? (weapon.indices?.control ?? null)
+            : weapon[key];
 
 /**
  * Weapons of the Battlefield 6 page, with multi-column sorting; the ones
@@ -64,11 +123,15 @@ const valueOf = (weapon: Weapon, key: SortKey): number | string | null =>
 export function WeaponTable({
   weapons,
   window,
+  range,
 }: {
   weapons: Weapon[];
   window: MetaWindow;
+  /** a range tab: the score, the usage and the TTK of that range */
+  range?: Range;
 }) {
-  const query = window === "7d" ? "" : `?window=${window}`;
+  const COLUMNS = columnsOf(range);
+  const query = window === DEFAULT_WINDOW ? "" : `?window=${window}`;
   // empty: the order of the API (score, highest first)
   const [rules, setRules] = useState<SortRule<SortKey>[]>([]);
   const [search, setSearch] = useState("");
@@ -185,10 +248,18 @@ export function WeaponTable({
                 <td title={`${integer(weapon.players)} jogadores`}>
                   {percent(weapon.pickRate, 0)}
                 </td>
+                <td>{integer(weapon.kills)}</td>
                 <td>{decimal(weapon.kpm)}</td>
+                <td>
+                  {weapon.killsPerLife === null || weapon.killsPerLife === undefined
+                    ? "–"
+                    : decimal(weapon.killsPerLife)}
+                </td>
                 <td>{percent(weapon.accuracy)}</td>
                 <td>{percent(weapon.headshotRate, 0)}</td>
-                <td>{weapon.rpm === null ? "–" : integer(weapon.rpm)}</td>
+                <td>{percent(weapon.hipfireRate ?? null, 0)}</td>
+                <td>{weapon.rangeClass ? rangeLabel(weapon.rangeClass) : "–"}</td>
+                <td>{weapon.indices?.control ?? "–"}</td>
                 <td>{ttkLabel(weapon.ttk)}</td>
                 <td>{integer(weapon.minutes)}</td>
               </tr>

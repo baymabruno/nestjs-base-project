@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 function WeaponsTable({ weapons }: { weapons: PlayerWeapon[] }) {
   return (
     <div className="table-wrap">
-      <table className="hero-table weapon-table">
+      <table className="weapon-table player-weapons">
         <thead>
           <tr>
             <th className="text-left">Arma</th>

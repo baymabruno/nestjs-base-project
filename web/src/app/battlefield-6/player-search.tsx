@@ -1,4 +1,3 @@
-import { Search } from "lucide-react";
 import { PLATFORMS } from "@/lib/battlefield6";
 
 /**
@@ -18,7 +17,6 @@ export function PlayerSearch({
       action="/battlefield-6/players"
       role="search"
     >
-      <Search className="title-icon" aria-hidden="true" />
       <input
         className="table-search"
         type="search"

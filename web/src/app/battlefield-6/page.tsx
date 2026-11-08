@@ -5,12 +5,17 @@ import { ListOrdered, Trophy } from "lucide-react";
 import { LinkPending } from "@/components/link-pending";
 import { ApiError } from "@/lib/api";
 import {
+  windowName,
+  DEFAULT_WINDOW,
   getWeapons,
+  parseRange,
   parseWindow,
+  RANGES,
   typeLabel,
   WEAPON_TYPES,
   WINDOWS,
   type MetaWindow,
+  type Range,
   type Weapon,
   type Weapons,
 } from "@/lib/battlefield6";
@@ -33,25 +38,50 @@ const day = (iso: string) =>
     new Date(iso),
   );
 
-/** The page with the window and the type: the defaults stay out of the URL */
-const pageHref = (window: MetaWindow, type?: string) => {
+interface PageState {
+  window: MetaWindow;
+  type?: string;
+  range?: Range;
+}
+
+/** The page with the window, the range and the type: defaults stay out */
+const pageHref = ({ window, type, range }: PageState) => {
   const params = new URLSearchParams();
-  if (window !== "7d") params.set("window", window);
+  if (window !== DEFAULT_WINDOW) params.set("window", window);
+  if (range) params.set("range", range);
   if (type) params.set("type", type);
   const search = params.toString();
   return search ? `/battlefield-6?${search}` : "/battlefield-6";
 };
 
-function Tabs({ window, type }: { window: MetaWindow; type?: string }) {
+function Tabs(state: PageState) {
   const types = [{ value: undefined, label: "Todas" }, ...WEAPON_TYPES];
+  const ranges = [
+    { value: undefined, label: "Geral", hint: "todas as distâncias" },
+    ...RANGES,
+  ];
   return (
     <>
       <nav className="role-tabs window-tabs" aria-label="Período">
         {WINDOWS.map((tab) => (
           <Link
             key={tab.value}
-            href={pageHref(tab.value, type)}
-            aria-selected={tab.value === window}
+            href={pageHref({ ...state, window: tab.value })}
+            aria-selected={tab.value === state.window}
+            scroll={false}
+          >
+            {tab.label}
+            <LinkPending />
+          </Link>
+        ))}
+      </nav>
+      <nav className="role-tabs window-tabs" aria-label="Alcance">
+        {ranges.map((tab) => (
+          <Link
+            key={tab.label}
+            href={pageHref({ ...state, range: tab.value })}
+            aria-selected={tab.value === state.range}
+            title={tab.hint}
             scroll={false}
           >
             {tab.label}
@@ -63,8 +93,8 @@ function Tabs({ window, type }: { window: MetaWindow; type?: string }) {
         {types.map((tab) => (
           <Link
             key={tab.label}
-            href={pageHref(window, tab.value)}
-            aria-selected={tab.value === type}
+            href={pageHref({ ...state, type: tab.value })}
+            aria-selected={tab.value === state.type}
             scroll={false}
           >
             {tab.label}
@@ -76,6 +106,27 @@ function Tabs({ window, type }: { window: MetaWindow; type?: string }) {
   );
 }
 
+/**
+ * The weapons ranked in a range: the score, the usage and the TTK of that
+ * range, highest score first
+ */
+const inRange = (weapons: Weapon[], range: Range): Weapon[] =>
+  weapons
+    .flatMap((weapon) => {
+      const stat = weapon.ranges?.[range];
+      if (!stat || stat.score === null) return [];
+      return [
+        {
+          ...weapon,
+          score: stat.score,
+          tier: stat.tier,
+          usageRate: stat.usageRate,
+          ttk: stat.ttk,
+        },
+      ];
+    })
+    .sort((a, b) => b.score! - a.score! || b.minutes - a.minutes);
+
 function TopWeapons({
   weapons,
   window,
@@ -85,7 +136,7 @@ function TopWeapons({
 }) {
   const ranked = weapons.filter((weapon) => weapon.score !== null);
   if (ranked.length === 0) return null;
-  const query = window === "7d" ? "" : `?window=${window}`;
+  const query = window === DEFAULT_WINDOW ? "" : `?window=${window}`;
   return (
     <>
       <h2 className="section-title">
@@ -137,14 +188,17 @@ function Legend({ data }: { data: Weapons }) {
     <dl className="legend">
       <dt>Período</dt>
       <dd>
-        O que os jogadores da amostra fizeram{" "}
-        {data.window === "24h" ? "nas últimas 24 horas" : "nos últimos 7 dias"}
-        {data.season ? `, sem passar do início da temporada ${data.season.number} (${day(data.season.startedAt)})` : ""}
-        . Cada jogador é verificado de tempos em tempos, e os números são a
-        diferença entre duas verificações: o desempenho recente, e não o
-        acumulado da conta. Um jogador verificado só uma vez por semana não
-        entra na janela de 24 horas, porque não dá para saber o que ele fez
-        nesse dia.
+        <strong>Base atual</strong> (padrão): os totais de cada arma de todos
+        os jogadores da amostra, desde o começo das contas. Tem números desde a
+        primeira coleta, mas mistura temporadas e versões antigas das armas.{" "}
+        <strong>24 horas e 7 dias</strong>: o desempenho recente, a diferença
+        entre duas verificações de cada jogador, sem passar do início da
+        temporada
+        {data.season
+          ? ` ${data.season.number} (${day(data.season.startedAt)})`
+          : ""}
+        . Um jogador verificado só uma vez por semana não entra na janela de 24
+        horas, porque não dá para saber o que ele fez nesse dia.
       </dd>
       <dt>Amostra</dt>
       <dd>
@@ -166,6 +220,19 @@ function Legend({ data }: { data: Weapons }) {
         armas com pelo menos {integer(data.minPlayers)} jogadores e{" "}
         {integer(data.minMinutes)} minutos na janela; as outras ficam no fim da
         tabela, sem nota.
+      </dd>
+      <dt>Alcance</dt>
+      <dd>
+        Como cada arma é usada: os kills sem mirar contam como curto alcance, e
+        os kills mirando contam no alcance em que a arma rende, pelo alcance
+        efetivo (a maior distância em que ela ainda abate com o mesmo número de
+        tiros que de perto, nos dados do Sym.gg): curto até 15 m, médio de 15 a
+        50 m, longo a partir de 50 m. O tempo de uso da arma se divide entre os
+        alcances na mesma proporção. Nas abas de alcance, o uso é a parcela da
+        arma no tempo de todas as armas naquele alcance, a nota usa a mesma
+        conta da nota geral com esse uso, e só entram as armas com nota que
+        têm pelo menos 20% do uso no alcance. O TTK é o da distância do
+        alcance: 10, 35 ou 75 metros.
       </dd>
       <dt>Pick rate e uso</dt>
       <dd>
@@ -195,6 +262,8 @@ function Legend({ data }: { data: Weapons }) {
 export default async function Battlefield6Page({ searchParams }: Props) {
   const params = await searchParams;
   const window = parseWindow(params.window);
+  const range = parseRange(params.range);
+  const rangeInfo = RANGES.find((item) => item.value === range);
   const rawType = Array.isArray(params.type) ? params.type[0] : params.type;
   const selected = WEAPON_TYPES.find((item) => item.value === rawType);
 
@@ -214,22 +283,31 @@ export default async function Battlefield6Page({ searchParams }: Props) {
     );
   }
 
-  const weapons = selected
+  const ofType = selected
     ? data.weapons.filter((weapon) => weapon.type === selected.type)
     : data.weapons;
+  // a range tab: the weapons ranked in that range, by its score
+  const weapons = range ? inRange(ofType, range) : ofType;
   const stats = [
     {
       label: "Período",
-      value: window === "24h" ? "Últimas 24 h" : "Últimos 7 dias",
+      value: windowName(window),
     },
-    { label: "Jogadores ativos", value: integer(data.players) },
+    ...(rangeInfo
+      ? [{ label: "Alcance", value: `${rangeInfo.label} (${rangeInfo.hint})` }]
+      : []),
+    { label: "Jogadores na amostra", value: integer(data.sample?.players ?? 0) },
+    {
+      label: window === DEFAULT_WINDOW ? "Jogadores com totais" : "Ativos na janela",
+      value: integer(data.players),
+    },
     {
       label: "Armas com nota",
       value: integer(weapons.filter((weapon) => weapon.score !== null).length),
     },
     {
-      label: "Atualizado",
-      value: data.updatedAt ? dateTime(data.updatedAt) : "–",
+      label: "Última coleta",
+      value: data.lastCollectionAt ? dateTime(data.lastCollectionAt) : "–",
     },
   ];
 
@@ -244,11 +322,12 @@ export default async function Battlefield6Page({ searchParams }: Props) {
         de jogadores.
       </p>
       <PlayerSearch />
-      <Tabs window={window} type={selected?.value} />
+      <Tabs window={window} type={selected?.value} range={range} />
       <TopWeapons weapons={weapons} window={window} />
       <h2 className="section-title">
         <ListOrdered className="title-icon" aria-hidden="true" />
         {selected ? selected.label : "Todas as armas"}
+        {rangeInfo ? ` · alcance ${rangeInfo.label.toLowerCase()}` : ""}
       </h2>
       <div className="summary">
         {stats.map((stat) => (
@@ -260,16 +339,19 @@ export default async function Battlefield6Page({ searchParams }: Props) {
       </div>
       {weapons.length > 0 ? (
         <WeaponTable
-          key={`${window}-${selected?.value ?? "all"}`}
+          key={`${window}-${range ?? "all"}-${selected?.value ?? "all"}`}
           weapons={weapons}
           window={window}
+          range={range}
         />
       ) : (
         <p className="notice">
-          {data.updatedAt
+          {data.updatedAt && range
+            ? "Nenhuma destas armas tem nota neste alcance na janela: pelo menos 20% do uso nele e amostra suficiente."
+            : data.updatedAt
             ? "Nenhum jogador da amostra usou estas armas na janela."
-            : data.season
-              ? "Ainda não há variações na janela: cada jogador precisa ser verificado duas vezes, com partidas entre as verificações."
+            : data.lastCollectionAt && window !== DEFAULT_WINDOW
+              ? `A amostra tem ${integer(data.sample?.players ?? 0)} jogadores, ${integer(data.sample?.checked ?? 0)} já verificados uma vez (a última coleta foi em ${dateTime(data.lastCollectionAt)}). A primeira verificação só registra o total de cada um: os números aparecem na seguinte, cerca de 24 horas depois, para quem tiver jogado nesse intervalo. Enquanto isso, a aba Base atual mostra os totais da amostra.`
               : "A primeira coleta ainda não aconteceu."}
         </p>
       )}

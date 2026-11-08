@@ -5,10 +5,15 @@ import { notFound } from "next/navigation";
 import { LinkPending } from "@/components/link-pending";
 import { ApiError } from "@/lib/api";
 import {
+  windowPhrase,
+  DEFAULT_WINDOW,
   getWeapon,
   parseWindow,
+  rangeLabel,
+  RANGES,
   typeLabel,
   WINDOWS,
+  type Weapon,
   type WeaponDetails,
 } from "@/lib/battlefield6";
 import { decimal, integer, percent, ttkLabel } from "@/lib/format";
@@ -21,7 +26,7 @@ type Props = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   try {
-    return { title: (await getWeapon(slug, "7d"))?.name ?? "Arma" };
+    return { title: (await getWeapon(slug, DEFAULT_WINDOW))?.name ?? "Arma" };
   } catch {
     return { title: "Arma" };
   }
@@ -29,6 +34,135 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 const seconds = (value: number | null) =>
   value === null ? "–" : `${decimal(value)} s`;
+
+const INDICES = [
+  {
+    key: "hipfire",
+    label: "Hipfire",
+    title: "Dispersão sem mirar depois de 5 tiros: quanto menor, maior o índice",
+  },
+  {
+    key: "precision",
+    label: "Precisão",
+    title: "Dispersão mirando depois de 5 tiros: quanto menor, maior o índice",
+  },
+  {
+    key: "control",
+    label: "Controle",
+    title: "Recuo de um tiro mirando, com a variação lateral: quanto menor, maior o índice",
+  },
+] as const;
+
+/** Hipfire, precision and control: 0 to 100 among all the weapons */
+function Indices({
+  indices,
+}: {
+  indices: NonNullable<NonNullable<WeaponDetails["specs"]>["indices"]>;
+}) {
+  return (
+    <dl className="weapon-indices">
+      {INDICES.map(({ key, label, title }) => {
+        const value = indices[key];
+        return (
+          <div key={key} title={title}>
+            <dt>{label}</dt>
+            <dd>
+              <span className="index-track" aria-hidden="true">
+                <span
+                  className="index-fill"
+                  style={{ width: `${value ?? 0}%` }}
+                />
+              </span>
+              <strong>{value ?? "–"}</strong>
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+/**
+ * How the weapon is used: the share of each range (the kills without aiming
+ * are short; those aiming, the range of the weapon) and its score in each
+ */
+function Usage({
+  weapon,
+  effective,
+}: {
+  weapon: Weapon;
+  effective: number | null;
+}) {
+  if (!weapon.ranges) return null;
+  const ranges = weapon.ranges;
+  return (
+    <section className="card">
+      <h2>Como é usada</h2>
+      <div className="range-bar" aria-hidden="true">
+        {RANGES.map((range) =>
+          ranges[range.value].share > 0 ? (
+            <span
+              key={range.value}
+              className={`range-${range.value}`}
+              style={{ width: `${ranges[range.value].share * 100}%` }}
+            />
+          ) : null,
+        )}
+      </div>
+      <div className="table-wrap">
+        <table className="damage-table">
+          <thead>
+            <tr>
+              <th className="text-left">Alcance</th>
+              <th title="Parcela do uso da arma neste alcance">Uso da arma</th>
+              <th title="Parcela da arma no tempo de todas as armas neste alcance">
+                Uso no alcance
+              </th>
+              <th title="Nota entre as armas com nota que têm pelo menos 20% do uso no alcance">
+                Nota
+              </th>
+              <th>TTK</th>
+            </tr>
+          </thead>
+          <tbody>
+            {RANGES.map((range) => {
+              const stat = ranges[range.value];
+              return (
+                <tr key={range.value}>
+                  <td className="text-left">
+                    <span className={`range-dot range-${range.value}`} />
+                    {range.label} <small className="muted">({range.hint})</small>
+                  </td>
+                  <td>{percent(stat.share, 0)}</td>
+                  <td>{percent(stat.usageRate)}</td>
+                  <td>
+                    {stat.score === null || !stat.tier ? (
+                      "–"
+                    ) : (
+                      <span className={`hero-score tier-${stat.tier}`}>
+                        {stat.tier}
+                        <strong>{stat.score}</strong>
+                      </span>
+                    )}
+                  </td>
+                  <td title={`a ${range.meters} m`}>{ttkLabel(stat.ttk)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="hint">
+        {weapon.hipfireRate === null || weapon.hipfireRate === undefined
+          ? "Sem kills na janela: o uso fica todo no alcance da arma."
+          : `${percent(weapon.hipfireRate, 0)} dos kills foram sem mirar (curto alcance); os mirando contam no alcance ${weapon.rangeClass ? rangeLabel(weapon.rangeClass).toLowerCase() : ""} da arma`}
+        {effective !== null
+          ? `, que mantém o mesmo número de tiros para abater até ${effective} m.`
+          : "."}
+      </p>
+    </section>
+  );
+}
 
 function Specs({ specs }: { specs: NonNullable<WeaponDetails["specs"]> }) {
   const rows = [
@@ -56,15 +190,21 @@ function Specs({ specs }: { specs: NonNullable<WeaponDetails["specs"]> }) {
             </div>
           ))}
         </dl>
+        {specs.indices && <Indices indices={specs.indices} />}
+        <p className="hint">
+          Índices de 0 a 100 pela posição entre todas as armas: 100 é a melhor.
+          Dados do Sym.gg, sem acessórios.
+        </p>
       </section>
       <section className="card">
         <h2>Dano e TTK por distância</h2>
         <div className="table-wrap">
-          <table className="hero-table damage-table">
+          <table className="damage-table">
             <thead>
               <tr>
                 <th className="text-left">Distância</th>
                 <th>Dano{specs.pellets > 1 ? " por chumbo" : ""}</th>
+                <th title="Tiros no corpo para abater">STK</th>
                 <th>TTK</th>
               </tr>
             </thead>
@@ -74,17 +214,18 @@ function Specs({ specs }: { specs: NonNullable<WeaponDetails["specs"]> }) {
                 return (
                   <tr key={point.meters}>
                     <td className="text-left">{point.meters} m</td>
-                    <td>
+                    <td className="damage-cell">
                       <span
                         className="damage-bar"
                         style={{ width: `${(point.damage / maxDamage) * 100}%` }}
                         aria-hidden="true"
                       />
-                      {decimal(point.damage, point.damage % 1 ? 1 : 0)}
+                      <span className="damage-value">
+                        {decimal(point.damage, point.damage % 1 ? 1 : 0)}
+                      </span>
                     </td>
-                    <td>
-                      {ttkLabel(ttk?.ms)}
-                    </td>
+                    <td>{ttk?.shots ?? "–"}</td>
+                    <td>{ttkLabel(ttk?.ms)}</td>
                   </tr>
                 );
               })}
@@ -92,8 +233,8 @@ function Specs({ specs }: { specs: NonNullable<WeaponDetails["specs"]> }) {
           </table>
         </div>
         <p className="hint">
-          TTK: tempo para abater um soldado com vida cheia, com todos os tiros no
-          corpo.{" "}
+          STK e TTK: tiros e tempo para abater um soldado com vida cheia, com
+          todos os tiros no corpo.{" "}
           {specs.pellets > 1
             ? "Escopetas não têm TTK: o dano depende de quantos chumbos acertam."
             : ""}
@@ -133,6 +274,14 @@ export default async function WeaponPage({ params, searchParams }: Props) {
     { label: "Kills", value: integer(weapon.kills) },
     { label: "KPM", value: decimal(weapon.kpm) },
     { label: "KPM ajustado", value: decimal(weapon.adjustedKpm) },
+    {
+      label: "Kills por vida",
+      value:
+        weapon.killsPerLife === null || weapon.killsPerLife === undefined
+          ? "–"
+          : decimal(weapon.killsPerLife),
+    },
+    { label: "Multikills", value: percent(weapon.multiKillRate ?? null) },
     { label: "Dano por minuto", value: integer(weapon.dpm) },
     { label: "Precisão", value: percent(weapon.accuracy) },
     { label: "Headshot", value: percent(weapon.headshotRate) },
@@ -167,7 +316,7 @@ export default async function WeaponPage({ params, searchParams }: Props) {
           <Link
             key={tab.value}
             href={
-              tab.value === "7d"
+              tab.value === DEFAULT_WINDOW
                 ? `/battlefield-6/weapons/${slug}`
                 : `/battlefield-6/weapons/${slug}?window=${tab.value}`
             }
@@ -191,8 +340,11 @@ export default async function WeaponPage({ params, searchParams }: Props) {
       ) : (
         <p className="notice">
           Nenhum jogador da amostra usou esta arma{" "}
-          {window === "24h" ? "nas últimas 24 horas" : "nos últimos 7 dias"}.
+          {windowPhrase(window)}.
         </p>
+      )}
+      {weapon && (
+        <Usage weapon={weapon} effective={data.range?.effective ?? null} />
       )}
       {specs ? (
         <Specs specs={specs} />
@@ -201,7 +353,7 @@ export default async function WeaponPage({ params, searchParams }: Props) {
       )}
       <p className="hint">
         Uso e kills: o que os jogadores da amostra fizeram{" "}
-        {window === "24h" ? "nas últimas 24 horas" : "nos últimos 7 dias"}{" "}
+        {windowPhrase(window)}{" "}
         (GameTools Network). Atributos: Sym.gg
         {data.specsVersion ? `, versão ${data.specsVersion}` : ""}.
       </p>
