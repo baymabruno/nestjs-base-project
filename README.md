@@ -10,6 +10,7 @@ Guias:
 - [Desenvolvimento](docs/DESENVOLVIMENTO.md): rodar na sua máquina
 - [Produção](docs/CLOUD-RUN.md): publicar no Google Cloud
 - [Configuração](docs/CONFIGURACAO.md): as variáveis do `.env`
+- [Os cálculos](docs/CALCULOS.md): cada número dos dois jogos, com as fórmulas e exemplos
 - [Ranking do Dota 2](docs/RANKING.md): como a nota e a ordem dos heróis são calculadas
 - [Battlefield 6](docs/BATTLEFIELD-6.md): a arquitetura da coleta (descoberta, filas, controle de vazão) e o cálculo do meta
 

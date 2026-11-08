@@ -6,6 +6,17 @@ As mudanças de cada versão do Game Metrics (antes Dota Metrics). O formato seg
 
 ### Adicionado
 
+- Battlefield 6 com a **base atual**: a página abre com o meta calculado pelos totais de cada arma de todos os jogadores da amostra (janela `total`, agora a padrão em `GET /api/v1/battlefield-6/weapons`). Há números desde a primeira coleta, sem esperar a segunda verificação de cada jogador. As abas de 24 horas e 7 dias continuam com o desempenho recente.
+- A coleta passa a guardar as vidas (spawns) e os multikills de cada arma. A tabela ganha as colunas Kills, Kills por vida e Controle (o índice de recuo); a coluna RPM fica só na página da arma, que ganha os kills por vida e a taxa de multikills.
+- Battlefield 6 por alcance:
+  - Cada arma ganha um perfil de curto, médio e longo alcance: os kills sem mirar contam como curto, e os kills mirando contam no alcance efetivo da arma (a maior distância em que ela abate com o mesmo número de tiros que de perto, pelo Sym.gg).
+  - A página ganha as abas Geral, Curto, Médio e Longo, com a melhor arma de cada alcance pela porcentagem de uso nele e pelo KPM ajustado. Só entram as armas com nota e pelo menos 20% do uso no alcance.
+  - A tabela ganha as colunas "Sem mirar" e "Alcance". A página da arma ganha a seção "Como é usada" e a coluna de STK na tabela de dano.
+  - Índices de 0 a 100 de hipfire, precisão e controle, pela dispersão e pelo recuo do Sym.gg.
+  - A coleta passa a guardar os kills sem mirar e mirando de cada arma, e o Sym.gg passa a trazer a dispersão e o recuo (migration `20261108180000_bf6_range_and_spread`, que só acrescenta colunas). Os cálculos estão em `docs/CALCULOS.md`.
+- A busca de jogador que a GameTools não consegue responder põe o nome na fila de descoberta, e a próxima coleta o procura. Um nome que não existe continua aparecendo como não encontrado.
+- A página do Battlefield 6 mostra o tamanho da amostra e a hora da última coleta, também antes de haver variações.
+- `docs/CALCULOS.md`: cada número dos dois jogos, com as fórmulas e exemplos.
 - Battlefield 6, num módulo próprio (`src/battlefield6`), com o meta das armas em `/battlefield-6`. A arquitetura está em `docs/BATTLEFIELD-6.md`:
   - **Desempenho recente, não acumulado:** a coleta verifica os perfis de uma amostra de jogadores na GameTools Network e guarda só as armas cujos totais mudaram desde a verificação anterior, com a variação (`bf6_player_weapon_snapshots`, 8 dias de histórico). O meta é a soma dessas variações nas últimas 24 horas ou 7 dias, o mesmo que comparar o snapshot atual com o do começo da janela, nunca antes do início da temporada.
   - **Meta consolidado:** `bf6_weapon_meta_summary`, reconstruída por uma query SQL no fim de cada coleta, traz por janela a pick rate, o uso, os kills por minuto (e o ajustado para amostras pequenas), a precisão, a taxa de headshot, a nota e o tier. Ficam de fora os valores impossíveis e as armas com menos de 20 jogadores ou 300 minutos na janela (`BF6_META_MIN_PLAYERS` e `BF6_META_MIN_MINUTES`). Os atributos (cadência, dano por distância, TTK) vêm do Sym.gg.
