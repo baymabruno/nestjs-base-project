@@ -160,6 +160,15 @@ export function WeaponTable({
       </div>
       <div className="table-wrap">
         <table className="hero-table weapon-table">
+          <colgroup>
+            <col className="col-rank" />
+            {COLUMNS.map((column) => (
+              <col
+                key={column.key}
+                className={column.key === "weapon" ? "col-hero" : "col-number"}
+              />
+            ))}
+          </colgroup>
           <thead>
             <tr>
               <th className="rank">#</th>
@@ -227,7 +236,8 @@ export function WeaponTable({
                         <strong>{weapon.score}</strong>
                       </span>
                     )}
-                    {weapon.image && (
+                    {/* without an image, the empty space keeps the name aligned */}
+                    {weapon.image ? (
                       <Image
                         unoptimized
                         src={weapon.image}
@@ -236,6 +246,8 @@ export function WeaponTable({
                         height={36}
                         className="weapon-thumb"
                       />
+                    ) : (
+                      <span className="weapon-thumb" aria-hidden="true" />
                     )}
                     <span className="weapon-name">
                       {weapon.name}

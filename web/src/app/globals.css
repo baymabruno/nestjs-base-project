@@ -2851,6 +2851,40 @@ html:has(.link-pending[data-pending]) * {
   margin-bottom: 8px;
 }
 
+/* the weapon table: the score, the image and the name in the first column,
+   12 number columns (narrower than the hero table's 7); below this width the
+   table scrolls sideways */
+.weapon-table {
+  --hero-width: 280px;
+  --number-width: 88px;
+  min-width: calc(
+    var(--rank-width) + var(--hero-width) + 12 * var(--number-width)
+  );
+}
+
+.weapon-table th:not(.rank),
+.weapon-table td:not(.rank) {
+  padding-inline: 8px;
+}
+
+.weapon-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .weapon-table {
+    /* the score and the name (the image is hidden) */
+    --hero-width: 190px;
+    --number-width: 88px;
+    width: calc(
+      var(--rank-width) + var(--hero-width) + 12 * var(--number-width)
+    );
+    min-width: 0;
+  }
+}
+
 /* weapons without a score (small sample in the window) */
 .weapon-table tr.unranked td {
   opacity: 0.6;
