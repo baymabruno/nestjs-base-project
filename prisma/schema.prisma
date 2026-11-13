@@ -606,6 +606,35 @@ model Bf6Weapon {
   @@map("bf6_weapons")
 }
 
+// recommended loadouts of each weapon (Pick 100: at most 100 points), made by
+// the loadout optimizer from the BF6-Weapon-Analyzer attachment data and the
+// meta of the weapon; texts in Portuguese
+model Bf6WeaponLoadout {
+  // GameTools id, e.g. wp_crb_m4a1
+  weaponId    String   @map("weapon_id")
+  // principal or alternativa
+  kind        String
+  // order on the page
+  position    Int      @db.SmallInt
+  title       String
+  // e.g. "Meta geral · curto alcance"
+  focus       String
+  totalPoints Int      @map("total_points") @db.SmallInt
+  // magazine of the build; null: unknown
+  magSize     Int?     @map("mag_size") @db.SmallInt
+  // levels gained by the build (positive is better): recoil, ads, hipfire,
+  // range, magazine, mobility
+  impact      Json
+  // [{ slot, name, original, points, impact, why }] in the order of the page
+  attachments Json
+  // origin of the attachment data
+  source      String
+  generatedAt DateTime @map("generated_at") @db.Timestamptz
+
+  @@id([weaponId, kind])
+  @@map("bf6_weapon_loadouts")
+}
+
 // base attributes of each weapon (Sym.gg data, synced by the collection)
 model Bf6WeaponSpec {
   // Sym.gg codename, e.g. hk433

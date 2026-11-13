@@ -531,6 +531,62 @@ describe('WeaponsService', () => {
     expect(result).toMatchObject({ name: 'ELR-40', weapon: null, specs: null });
   });
 
+  it('gives the loadouts of the weapon in their order (none for the others)', async () => {
+    await seed();
+    const loadout = (kind: string, position: number) => ({
+      weaponId: 'wp_ar_m433',
+      kind,
+      position,
+      title: `Build ${kind}`,
+      focus: 'Meta geral · curto alcance',
+      totalPoints: 100,
+      magSize: 30,
+      impact: { recoil: 2 },
+      attachments: [
+        {
+          slot: 'Boca',
+          name: 'Compensador',
+          original: 'Compensator',
+          points: 10,
+          impact: { recoil: 2 },
+          why: 'Tira 2 níveis de recuo.',
+        },
+      ],
+      source: 'test',
+      generatedAt: now,
+    });
+    await prisma.bf6WeaponLoadout.createMany({
+      data: [loadout('alternativa', 1), loadout('principal', 0)],
+    });
+
+    const { loadouts } = await weapons.getWeapon('m433', '24h');
+    const other = await weapons.getWeapon('elr-40', '24h');
+
+    expect(loadouts.map((item) => item.kind)).toEqual([
+      'principal',
+      'alternativa',
+    ]);
+    expect(loadouts[0]).toEqual({
+      kind: 'principal',
+      title: 'Build principal',
+      focus: 'Meta geral · curto alcance',
+      totalPoints: 100,
+      magSize: 30,
+      impact: { recoil: 2 },
+      attachments: [
+        {
+          slot: 'Boca',
+          name: 'Compensador',
+          original: 'Compensator',
+          points: 10,
+          impact: { recoil: 2 },
+          why: 'Tira 2 níveis de recuo.',
+        },
+      ],
+    });
+    expect(other.loadouts).toEqual([]);
+  });
+
   it('answers 404 for a weapon never seen', async () => {
     await seed();
 

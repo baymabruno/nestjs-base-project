@@ -25,6 +25,7 @@ import {
 } from './ranges.js';
 import { rawScore, stretchScores, tierOf } from './score.js';
 import type {
+  Battlefield6Loadout,
   Battlefield6Weapon,
   Battlefield6WeaponDetails,
   Battlefield6Weapons,
@@ -150,11 +151,15 @@ export class WeaponsService {
     if (!entry) throw new NotFoundException('Weapon not found');
     const { weapon, spec } = entry;
     // the ranges compare the weapon with the others of the window
-    const [rows, specList] = await Promise.all([
+    const [rows, specList, loadouts] = await Promise.all([
       this.prisma.bf6WeaponMetaSummary.findMany({
         where: { window: WINDOW[window] },
       }),
       this.prisma.bf6WeaponSpec.findMany(),
+      this.prisma.bf6WeaponLoadout.findMany({
+        where: { weaponId: weapon.id },
+        orderBy: { position: 'asc' },
+      }),
     ]);
     const row = rows.find((other) => other.weaponId === weapon.id);
     const ranges = this.ranges(rows, catalog);
@@ -194,6 +199,15 @@ export class WeaponsService {
             indices,
           }
         : null,
+      loadouts: loadouts.map((loadout) => ({
+        kind: loadout.kind,
+        title: loadout.title,
+        focus: loadout.focus,
+        totalPoints: loadout.totalPoints,
+        magSize: loadout.magSize,
+        impact: loadout.impact as Battlefield6Loadout['impact'],
+        attachments: loadout.attachments as Battlefield6Loadout['attachments'],
+      })),
     };
   }
 

@@ -198,6 +198,38 @@ export const weaponsSchema = z
   })
   .meta({ id: 'Battlefield6Weapons' });
 
+const levels = z
+  .object({
+    recoil: z.number().optional(),
+    ads: z.number().optional(),
+    hipfire: z.number().optional(),
+    range: z.number().optional(),
+    magazine: z.number().optional(),
+    mobility: z.number().optional(),
+  })
+  .describe('Levels gained (positive is better)');
+
+export const loadoutSchema = z
+  .object({
+    kind: z.string().describe('principal or alternativa'),
+    title: z.string(),
+    focus: z.string().describe('e.g. "Meta geral · curto alcance"'),
+    totalPoints: z.number().describe('At most 100 (Pick 100)'),
+    magSize: z.number().nullable(),
+    impact: levels,
+    attachments: z.array(
+      z.object({
+        slot: z.string(),
+        name: z.string().describe('Name in Portuguese'),
+        original: z.string().optional().describe('Name in the game'),
+        points: z.number(),
+        impact: levels,
+        why: z.string().describe('Reason of the choice, in Portuguese'),
+      }),
+    ),
+  })
+  .meta({ id: 'Battlefield6Loadout' });
+
 export const weaponDetailsSchema = z
   .object({
     ...windowInfo,
@@ -256,6 +288,9 @@ export const weaponDetailsSchema = z
       })
       .nullable()
       .describe('Sym.gg attributes; null: unknown weapon'),
+    loadouts: z
+      .array(loadoutSchema)
+      .describe('Recommended builds (at most 2); empty: none yet'),
   })
   .meta({ id: 'Battlefield6WeaponDetails' });
 
@@ -310,6 +345,7 @@ export type PlayerSearchQuery = z.infer<typeof playerSearchQuerySchema>;
 export type Battlefield6Weapon = z.infer<typeof weaponSchema>;
 export type Battlefield6Weapons = z.infer<typeof weaponsSchema>;
 export type Battlefield6WeaponDetails = z.infer<typeof weaponDetailsSchema>;
+export type Battlefield6Loadout = z.infer<typeof loadoutSchema>;
 export type Battlefield6Player = z.infer<typeof playerSchema>;
 export type Battlefield6PlayerDetails = z.infer<typeof playerDetailsSchema>;
 export type PlayerWeapon = z.infer<typeof playerWeapon>;
