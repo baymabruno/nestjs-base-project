@@ -15,7 +15,10 @@ import {
 } from "@/lib/battlefield6";
 import { decimal, integer, percent, ttkLabel } from "@/lib/format";
 import { sortRows, toggleSort, type SortRule } from "@/lib/sorting";
-import { matchesName } from "@/lib/table-view";
+import { matchesName, pageButtons } from "@/lib/table-view";
+
+// weapons per page
+const PAGE_SIZE = 10;
 
 type SortKey =
   | "weapon"
@@ -135,6 +138,7 @@ export function WeaponTable({
   // empty: the order of the API (score, highest first)
   const [rules, setRules] = useState<SortRule<SortKey>[]>([]);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
 
   const sorted = useMemo(
     () => sortRows(weapons, rules, valueOf),
@@ -145,6 +149,11 @@ export function WeaponTable({
     [sorted],
   );
   const found = sorted.filter((weapon) => matchesName(weapon.name, search));
+  const pages = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
+  // a page beyond the end (fewer weapons than before) shows the last one
+  const current = Math.min(page, pages - 1);
+  const first = current * PAGE_SIZE;
+  const visible = found.slice(first, first + PAGE_SIZE);
 
   return (
     <>
@@ -155,7 +164,10 @@ export function WeaponTable({
           placeholder="Buscar arma"
           aria-label="Buscar arma pelo nome"
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(0);
+          }}
         />
       </div>
       <div className="table-wrap">
@@ -192,9 +204,11 @@ export function WeaponTable({
                   >
                     <button
                       type="button"
-                      onClick={() =>
-                        setRules((rules) => toggleSort(rules, column.key))
-                      }
+                      onClick={() => {
+                        setRules((rules) => toggleSort(rules, column.key));
+                        // a new order starts again at the first page
+                        setPage(0);
+                      }}
                     >
                       {column.label}
                       {rule && (
@@ -210,7 +224,7 @@ export function WeaponTable({
             </tr>
           </thead>
           <tbody>
-            {found.map((weapon) => (
+            {visible.map((weapon) => (
               <tr
                 key={weapon.id}
                 className={weapon.score === null ? "unranked" : undefined}
@@ -281,6 +295,45 @@ export function WeaponTable({
       </div>
       {found.length === 0 && (
         <p className="notice">Nenhuma arma com &quot;{search}&quot; no nome.</p>
+      )}
+      {pages > 1 && (
+        <nav className="pagination" aria-label="Páginas da tabela">
+          <button
+            type="button"
+            disabled={current === 0}
+            onClick={() => setPage(current - 1)}
+            aria-label="Página anterior"
+          >
+            ‹<span className="pagination-text"> Anterior</span>
+          </button>
+          {pageButtons(current, pages).map((number, index) =>
+            number === "gap" ? (
+              <span key={`gap-${index}`} className="pagination-gap">
+                …
+              </span>
+            ) : (
+              <button
+                key={number}
+                type="button"
+                aria-current={number === current ? "page" : undefined}
+                onClick={() => setPage(number)}
+              >
+                {number + 1}
+              </button>
+            ),
+          )}
+          <button
+            type="button"
+            disabled={current === pages - 1}
+            onClick={() => setPage(current + 1)}
+            aria-label="Próxima página"
+          >
+            <span className="pagination-text">Próxima </span>›
+          </button>
+          <span className="pagination-count">
+            {first + 1}–{first + visible.length} de {found.length} armas
+          </span>
+        </nav>
       )}
     </>
   );
