@@ -7,12 +7,26 @@ O meta do momento em dois jogos, cada um num módulo próprio, com o mesmo banco
 
 Guias:
 
+- [Comandos](docs/COMANDOS.md): subir local, publicar e atualizar os dados de produção (`local`, `deploy` e `import`)
 - [Desenvolvimento](docs/DESENVOLVIMENTO.md): rodar na sua máquina
 - [Produção](docs/CLOUD-RUN.md): publicar no Google Cloud
 - [Configuração](docs/CONFIGURACAO.md): as variáveis do `.env`
 - [Os cálculos](docs/CALCULOS.md): cada número dos dois jogos, com as fórmulas e exemplos
+- [Builds recomendadas](docs/BUILDS.md): como o site monta a melhor build (Pick 100) de cada arma do Battlefield 6
 - [Ranking do Dota 2](docs/RANKING.md): como a nota e a ordem dos heróis são calculadas
 - [Battlefield 6](docs/BATTLEFIELD-6.md): a arquitetura da coleta (descoberta, filas, controle de vazão) e o cálculo do meta
+
+## Comandos
+
+Na raiz do projeto, com o Docker ligado:
+
+| Comando | O que faz |
+|---|---|
+| `./setup.sh local` | Sobe a aplicação na sua máquina: site em http://localhost:3002 e API em http://localhost:3000. Na primeira vez, instala (cria o `.env` e a imagem) |
+| `./setup.sh deploy` | Publica a API e o site no Cloud Run: as imagens no Cloud Build, as migrations daqui no banco de produção e os dois serviços. Precisa do `gcloud` logado e do `.env.production`. Pede confirmação |
+| `./setup.sh import [jogo]` | Atualiza os dados de produção daqui: as migrations e uma coleta de cada jogo (`dota2`, `battlefield-6` ou `all`, o padrão) no banco do `.env.production`, limpando o cache do site no fim. Pede confirmação |
+
+A coleta do Battlefield 6 roda até 55 minutos. Para uma mais curta, passe o tempo em segundos: `BF6_MAX_SECONDS=600 ./setup.sh import battlefield-6`. O passo a passo de cada comando está em [Comandos](docs/COMANDOS.md).
 
 ## Como funciona
 

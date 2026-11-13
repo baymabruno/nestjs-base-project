@@ -239,6 +239,10 @@ TTK = (balas − 1) × 60.000 ÷ cadência (RPM), em milissegundos
 
 A tabela mostra o TTK a 10 metros, e a página da arma mostra de 0 a 150 metros.
 
+### Builds recomendadas (Pick 100)
+
+Cada arma tem até 2 builds de no máximo 100 pontos: a principal, para o alcance em que a arma é usada, e uma alternativa. Os pesos de cada atributo (recuo, mira, hipfire, velocidade da bala, pente, mobilidade) vêm de como a arma é usada de verdade. Cada acessório vale a soma dos seus efeitos, em níveis do jogo, vezes esses pesos. A build é a combinação de maior valor que cabe em 100 pontos, achada de forma exata. O passo a passo, com exemplos, está em [Builds recomendadas](BUILDS.md).
+
 ### A ordem
 
 A tabela começa pelas armas com nota, da maior para a menor, e depois as sem nota, pelos minutos de uso. Clicando nos títulos, a tabela é ordenada pelas colunas, como no Dota 2.
