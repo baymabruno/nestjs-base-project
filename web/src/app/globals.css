@@ -2929,3 +2929,399 @@ html:has(.link-pending[data-pending]) * {
   text-align: right;
   color: var(--text);
 }
+
+/* ==== Battlefield 6: recommended loadouts ==== */
+
+
+
+
+
+
+
+
+
+
+
+
+.loadout-item-head {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.loadout-cost {
+  color: var(--accent);
+}
+
+.loadout-name {
+  display: block;
+  margin: 2px 0 4px;
+  font-family: var(--heading);
+  font-weight: 400;
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+
+.impact-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.impact-chip {
+  padding: 1px 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+  border: 1px solid currentColor;
+}
+
+.loadout-why {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* the name of the attachment in the game (English), under the Portuguese one */
+.loadout-original {
+  display: block;
+  margin: -2px 0 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* the loadout as on the customization screen of the game */
+.loadout-stage-card {
+  background:
+    radial-gradient(ellipse at 45% 50%, rgb(0 212 255 / 0.08), transparent 60%),
+    var(--surface);
+}
+
+.stage-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.stage-kicker {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.loadout-stage-card .stage-weapon {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 32px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.stage-points {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.stage-segments {
+  display: flex;
+  gap: 3px;
+}
+
+.stage-segments > span {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--border-strong);
+  transform: skewX(-20deg);
+}
+
+.stage-segments > span.on {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.stage-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stage-tabs button {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  text-align: left;
+  font: inherit;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.stage-tabs button strong {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.stage-tabs button small {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.stage-tabs button.active {
+  border-color: var(--accent);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.stage-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.stage {
+  position: relative;
+  aspect-ratio: 2 / 1;
+  min-height: 320px;
+}
+
+.stage-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.stage-lines line {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.stage-lines .used line {
+  stroke: color-mix(in srgb, var(--text) 45%, transparent);
+}
+
+.stage-lines .selected line {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.stage-weapon-image {
+  position: absolute;
+  left: 20%;
+  top: 20%;
+  width: 60%;
+  height: 60%;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 18px rgb(0 0 0 / 0.6));
+  pointer-events: none;
+}
+
+.stage-slot {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  transform: translate(-50%, -50%);
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  width: 104px;
+  min-height: 62px;
+  padding: 5px 7px 6px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+
+.stage-slot:hover {
+  border-color: var(--text-2);
+}
+
+.stage-slot.selected {
+  border-color: var(--accent);
+  background: #002834;
+  box-shadow: 0 0 0 1px var(--accent), 0 0 18px var(--accent-glow);
+}
+
+.stage-slot.empty {
+  place-items: center;
+  align-content: center;
+  border-style: dashed;
+  color: var(--dim);
+  background: var(--bg);
+  cursor: default;
+}
+
+.stage-plus {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.stage-cost {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--accent);
+}
+
+.stage-slot-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.stage-slot-name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.stage-stats {
+  align-self: end;
+  display: grid;
+  gap: 14px;
+}
+
+.stage-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: start;
+  gap: 4px 18px;
+  margin: 0;
+}
+
+.stage-numbers dt,
+.stage-bars dt {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.stage-numbers dd {
+  margin: 0;
+  font-family: var(--heading);
+  font-size: 26px;
+}
+
+.stage-bars {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.stage-bars > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 8px;
+}
+
+.stage-bars dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.stage-bar {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 4px;
+  background: var(--surface-2);
+}
+
+/* zero, in the middle */
+.stage-bar::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--border-strong);
+}
+
+.stage-bar > span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.stage-bar > span.good {
+  background: var(--good);
+}
+
+.stage-bar > span.bad {
+  background: var(--bad);
+}
+
+.stage-scale {
+  margin: 0;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.stage-detail {
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-left: 2px solid var(--accent);
+}
+
+@media (max-width: 900px) {
+  .stage-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* on a phone, the image on top and the slots in a grid under it */
+@media (max-width: 640px) {
+  .stage {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    aspect-ratio: auto;
+    min-height: 0;
+  }
+
+  .stage-lines {
+    display: none;
+  }
+
+  .stage-weapon-image {
+    position: static;
+    grid-column: 1 / -1;
+    width: 100%;
+    height: auto;
+  }
+
+  .stage-slot {
+    position: static;
+    width: auto;
+    transform: none;
+  }
+}

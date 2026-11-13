@@ -142,6 +142,38 @@ export interface Weapons extends WindowInfo {
   weapons: Weapon[];
 }
 
+/** Levels gained by a build or an attachment (positive is better) */
+export type LoadoutAttribute =
+  | "recoil"
+  | "ads"
+  | "hipfire"
+  | "range"
+  | "magazine"
+  | "mobility";
+export type LoadoutImpact = Partial<Record<LoadoutAttribute, number>>;
+
+/** A recommended build (Pick 100: at most 100 points) */
+export interface Loadout {
+  /** principal or alternativa */
+  kind: string;
+  title: string;
+  focus: string;
+  totalPoints: number;
+  /** magazine of the build (null: unknown) */
+  magSize: number | null;
+  impact: LoadoutImpact;
+  attachments: {
+    slot: string;
+    /** the name in Portuguese */
+    name: string;
+    /** the name in the game (English) */
+    original?: string;
+    points: number;
+    impact: LoadoutImpact;
+    why: string;
+  }[];
+}
+
 export interface WeaponDetails extends WindowInfo {
   /** null: nobody used it in the window */
   weapon: Weapon | null;
@@ -170,6 +202,8 @@ export interface WeaponDetails extends WindowInfo {
       control: number | null;
     };
   } | null;
+  /** the recommended builds; missing in an answer cached before they existed */
+  loadouts?: Loadout[];
 }
 
 export type PriorityTier = "NEW" | "DAILY" | "WEEKLY" | "MONTHLY" | "GONE";

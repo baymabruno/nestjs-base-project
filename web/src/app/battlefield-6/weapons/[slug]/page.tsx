@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Loadouts } from "./loadouts";
 import { LinkPending } from "@/components/link-pending";
 import { ApiError } from "@/lib/api";
 import {
@@ -346,6 +347,16 @@ export default async function WeaponPage({ params, searchParams }: Props) {
       {weapon && (
         <Usage weapon={weapon} effective={data.range?.effective ?? null} />
       )}
+      <Loadouts
+        loadouts={data.loadouts}
+        weapon={{
+          name: data.name,
+          image: data.image,
+          damage: specs?.damage[0]?.damage ?? null,
+          rpm: specs?.rpm ?? null,
+          magSize: specs?.magSize ?? null,
+        }}
+      />
       {specs ? (
         <Specs specs={specs} />
       ) : (
