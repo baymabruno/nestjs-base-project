@@ -2,6 +2,19 @@
 #
 # Installs and runs the application with Docker.
 #
+# The three everyday commands:
+#
+#   ./setup.sh local            start the app on this machine (installs it the
+#                               first time): site, API and database in Docker
+#   ./setup.sh deploy           publish the API and the site in Cloud Run, with
+#                               the migrations run from here on the production
+#                               database (.env.production)
+#   ./setup.sh import [game]    update the production data from here: the
+#                               migrations, then one collection of each game
+#                               (dota2, battlefield-6 or all, the default), in
+#                               the database of .env.production; the site cache
+#                               is cleared at the end
+#
 # Usage: ./setup.sh <command> [dev|prod]
 #
 #   install   check requirements, create .env, build the image and start the app
@@ -52,7 +65,8 @@ fail() {
 }
 
 usage() {
-  sed -n '3,25p' "$0" | sed 's/^# \{0,1\}//'
+  # the comment block at the top of this file
+  awk 'NR > 2 && /^#/ { sub(/^# ?/, ""); print; next } NR > 2 { exit }' "$0"
   exit 1
 }
 
@@ -110,6 +124,16 @@ if [ "$COMMAND" = "rename" ]; then
   RENAME_TO="$2"
   ENVIRONMENT="dev"
 fi
+
+# deploy and import work on production from this machine, with the
+# development image; the second argument of import is the game
+case "$COMMAND" in
+  local | deploy) ENVIRONMENT="dev" ;;
+  import)
+    IMPORT_GAME="${2:-all}"
+    ENVIRONMENT="dev"
+    ;;
+esac
 
 case "$ENVIRONMENT" in
   dev) COMPOSE_FILE="docker-compose.dev.yml" ;;
@@ -450,7 +474,134 @@ backfill() {
   docker exec -e INGESTION_GAME="$game" "$CONTAINER" node dist/ingest.js
 }
 
+# ---- local, deploy and import ----
+
+# Starts the app here, installing it the first time
+local_app() {
+  if [ -f .env ]; then start; else install; fi
+}
+
+# Asks before touching production; anything but "s" or "y" stops
+confirm() {
+  local answer
+  printf '\033[33m?\033[0m %s [s/N] ' "$1"
+  read -r answer
+  case "$answer" in
+    s | S | y | Y) ;;
+    *) fail "Cancelled" ;;
+  esac
+}
+
+require_production_env() {
+  [ -f .env.production ] ||
+    fail ".env.production not found: it holds the production settings (docs/CLOUD-RUN.md)"
+}
+
+# Runs a command in a one-off container of the development image with the
+# variables of .env.production: the production database, SITE_URL...
+with_production_env() {
+  compose run --rm --no-deps node sh -c "set -a; . ./.env.production; set +a; $1"
+}
+
+# Applies the pending migrations on the production database
+production_migrations() {
+  info "Applying the migrations on the production database"
+  with_production_env 'npx prisma migrate deploy'
+  success "Production database is up to date"
+}
+
+# The production value of a variable
+production_env() {
+  grep -E "^$1=" .env.production | tail -n 1 | cut -d= -f2- | tr -d '"' || true
+}
+
+# The steps of docs/CLOUD-RUN.md: images in Cloud Build, migrations from here
+# (there are no Cloud Run jobs), then the API and the site
+deploy() {
+  check_requirements
+  require_production_env
+  command -v gcloud >/dev/null 2>&1 || fail "gcloud is not installed: https://cloud.google.com/sdk/docs/install"
+  gcloud auth print-access-token >/dev/null 2>&1 || fail "gcloud is not logged in. Run: gcloud auth login"
+
+  local tag images secrets env
+  tag="$(git rev-parse --short HEAD)"
+  images="us-east1-docker.pkg.dev/game-meta/dota-metrics"
+  secrets="DATABASE_URL=DATABASE_URL:latest,DIRECT_URL=DIRECT_URL:latest,JWT_PRIVATE_KEY=JWT_PRIVATE_KEY:latest,INGESTION_TOKEN=INGESTION_TOKEN:latest,STRATZ_API_TOKEN=STRATZ_API_TOKEN:latest"
+  env="APP_ENVIRONMENT=production,THROTTLE_LIMIT=1000"
+  env="$env,JWT_PUBLIC_KEY=$(production_env JWT_PUBLIC_KEY)"
+  env="$env,DATABASE_CA_CERT=$(production_env DATABASE_CA_CERT)"
+  env="$env,SITE_URL=https://dota-metrics-web-56065436086.us-east1.run.app"
+
+  # Cloud Build gets the folder as it is, uncommitted changes included
+  if [ -n "$(git status --porcelain)" ]; then
+    warn "There are uncommitted changes: they go to production too, under the tag $tag of the last commit"
+  fi
+  confirm "Publish $tag (API and site) in production?"
+
+  info "Building the images in Cloud Build (about 5 minutes)"
+  gcloud builds submit --config docker/cloudbuild.yaml \
+    --substitutions "_API_IMAGE=$images/api:$tag,_WEB_IMAGE=$images/web:$tag,_GIT_SHA=$tag"
+
+  production_migrations
+
+  info "Publishing the API"
+  # INGESTION_RUN_ENABLED=false: the collection routes start nothing there
+  gcloud run deploy dota-metrics-api --image "$images/api:$tag" \
+    --command node --args dist/main.js --allow-unauthenticated --max-instances 2 \
+    --set-env-vars "$env,INGESTION_RUN_ENABLED=false" --set-secrets "$secrets"
+
+  info "Publishing the site"
+  gcloud run deploy dota-metrics-web --image "$images/web:$tag" \
+    --allow-unauthenticated --max-instances 1 \
+    --set-env-vars HOSTNAME=0.0.0.0,API_URL=https://dota-metrics-api-56065436086.us-east1.run.app \
+    --set-secrets INGESTION_TOKEN=INGESTION_TOKEN:latest
+
+  success "Published $tag"
+  echo
+  echo "  Site: https://dota-metrics-web-56065436086.us-east1.run.app"
+  echo "  API:  https://dota-metrics-api-56065436086.us-east1.run.app/health"
+  echo
+}
+
+# Updates the production data from here: the migrations (which also bring
+# data, such as the Battlefield 6 builds), then one collection of each game,
+# the same program as the collection server (src/ingest.ts). Each collection
+# clears the production site cache at the end (SITE_URL).
+import_data() {
+  check_requirements
+  require_production_env
+
+  local games
+  case "$IMPORT_GAME" in
+    all) games="dota2 battlefield-6" ;;
+    dota2 | battlefield-6) games="$IMPORT_GAME" ;;
+    *) fail "Unknown game \"$IMPORT_GAME\" (use dota2, battlefield-6 or all)" ;;
+  esac
+  confirm "Update the production data ($games) from this machine?"
+
+  production_migrations
+
+  info "Building the collection program"
+  with_production_env 'npm run build >/dev/null'
+
+  local game
+  for game in $games; do
+    if [ "$game" = "battlefield-6" ]; then
+      info "Collecting battlefield-6 (up to BF6_MAX_SECONDS, ${BF6_MAX_SECONDS:-3300} s)"
+    else
+      info "Collecting dota2 (1 to 4 minutes)"
+    fi
+    # BF6_MAX_SECONDS from the shell shortens the Battlefield 6 run
+    with_production_env "${BF6_MAX_SECONDS:+BF6_MAX_SECONDS=$BF6_MAX_SECONDS }INGESTION_GAME=$game node dist/ingest.js" ||
+      fail "The collection of $game failed"
+    success "Collection of $game finished"
+  done
+}
+
 case "$COMMAND" in
+  local) local_app ;;
+  deploy) deploy ;;
+  import) import_data ;;
   rename) rename_project "$RENAME_TO" ;;
   install) install ;;
   start) start ;;

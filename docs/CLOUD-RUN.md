@@ -1,13 +1,15 @@
 # Produção
 
-O site e a API rodam no Cloud Run (Google Cloud, projeto `game-meta`), e o banco fica no Supabase. A coleta dos dados, por enquanto, roda em outro servidor (veja [Coleta](#coleta)). Os valores vêm do `.env.production`, que fica fora do git.
+O site e a API rodam no Cloud Run (Google Cloud, projeto `game-meta`), e o banco fica no Supabase. Para economizar, **não há jobs no Cloud Run**: as migrations rodam da sua máquina no deploy (bloco abaixo), e a coleta dos dados roda em outro servidor (veja [Coleta](#coleta)). Os valores vêm do `.env.production`, que fica fora do git.
 
 - Site: https://dota-metrics-web-56065436086.us-east1.run.app
 - API: https://dota-metrics-api-56065436086.us-east1.run.app
 
 ## Publicar
 
-Na raiz do projeto, cole o bloco inteiro. Leva uns 10 minutos.
+Na raiz do projeto, rode `./setup.sh deploy`. Leva uns 10 minutos. O comando confere o `gcloud` e o `.env.production`, avisa se há mudanças fora de commit (elas também vão para produção), pede confirmação e roda os passos abaixo. Para atualizar só os dados de produção, sem publicar, use `./setup.sh import` ([Coleta](#coleta)).
+
+Os passos, para rodar à mão se precisar:
 
 ```bash
 TAG=$(git rev-parse --short HEAD)
@@ -21,9 +23,9 @@ ENV=$ENV,SITE_URL=https://dota-metrics-web-56065436086.us-east1.run.app
 # imagens
 gcloud builds submit --config docker/cloudbuild.yaml --substitutions _API_IMAGE=$IMAGES/api:$TAG,_WEB_IMAGE=$IMAGES/web:$TAG,_GIT_SHA=$TAG
 
-# banco
-gcloud run jobs deploy dota-metrics-migrate --image $IMAGES/api:$TAG --command prisma --args migrate,deploy --max-retries 0 --set-env-vars $ENV --set-secrets $SECRETS
-gcloud run jobs execute dota-metrics-migrate --wait
+# banco: as migrations rodam da sua máquina (ou do servidor de coleta), no
+# banco de produção do .env.production; não há job no Cloud Run
+docker compose -f docker-compose.dev.yml run --rm --no-deps node sh -c 'set -a; . ./.env.production; set +a; npx prisma migrate deploy'
 
 # API (INGESTION_RUN_ENABLED=false: a chamada das rotas de coleta não dispara nada aqui)
 gcloud run deploy dota-metrics-api --image $IMAGES/api:$TAG --command node --args dist/main.js --allow-unauthenticated --max-instances 2 --set-env-vars $ENV,INGESTION_RUN_ENABLED=false --set-secrets $SECRETS
@@ -34,7 +36,7 @@ gcloud run deploy dota-metrics-web --image $IMAGES/web:$TAG --allow-unauthentica
 
 ## Coleta
 
-Por enquanto, a coleta **não roda no Google Cloud**: não há job de coleta no Cloud Run, e a API de lá não recebe o `INGESTION_JOB`. Os jobs continuam no projeto e rodam em outro servidor, com uma cópia do projeto e um `.env` apontando para o banco de produção (`DATABASE_URL`, `DIRECT_URL`, `DATABASE_CA_CERT`), com o mesmo `INGESTION_TOKEN` e com `SITE_URL=https://dota-metrics-web-56065436086.us-east1.run.app`.
+Por enquanto, a coleta **não roda no Google Cloud**: não há jobs no Cloud Run, e a API de lá não recebe o `INGESTION_JOB`. Os jobs continuam no projeto e rodam em outro servidor, com uma cópia do projeto e um `.env` apontando para o banco de produção (`DATABASE_URL`, `DIRECT_URL`, `DATABASE_CA_CERT`), com o mesmo `INGESTION_TOKEN` e com `SITE_URL=https://dota-metrics-web-56065436086.us-east1.run.app`.
 
 Nesse servidor, a cron roda o programa de coleta de cada jogo, que faz uma coleta e termina:
 
@@ -45,7 +47,7 @@ INGESTION_GAME=dota2 INGESTION_MINUTES=15 node dist/ingest.js
 INGESTION_GAME=battlefield-6 node dist/ingest.js
 ```
 
-Com o projeto em Docker nesse servidor, o mesmo é `./setup.sh backfill prod` e `GAME=battlefield-6 ./setup.sh backfill prod`. Uma coleta que encontra a anterior do mesmo jogo ainda rodando termina sem fazer nada. Se o servidor ficar ligado o tempo todo, o worker (`WORKER_ENABLED="true"`) também serve: ele coleta os dois jogos no próprio ritmo, e aí a cron não é necessária. Use um dos dois.
+Com o projeto em Docker nesse servidor, o mesmo é `./setup.sh backfill prod` e `GAME=battlefield-6 ./setup.sh backfill prod`. Da sua máquina, `./setup.sh import` roda as migrations e uma coleta de cada jogo no banco do `.env.production`, sem servidor de coleta (`./setup.sh import dota2` ou `./setup.sh import battlefield-6` para um só). Uma coleta que encontra a anterior do mesmo jogo ainda rodando termina sem fazer nada. Se o servidor ficar ligado o tempo todo, o worker (`WORKER_ENABLED="true"`) também serve: ele coleta os dois jogos no próprio ritmo, e aí a cron não é necessária. Use um dos dois.
 
 - **Dota 2:** a cada 15 minutos.
 - **Battlefield 6:** a cada hora. Cada coleta roda por até 55 minutos (`BF6_MAX_SECONDS=3300`), verificando 1 perfil por segundo, cerca de 3.200 por coleta e 78 mil por dia: quase toda a cota da GameTools. A conta está em [Battlefield 6](BATTLEFIELD-6.md#8-capacidade-e-operação).
