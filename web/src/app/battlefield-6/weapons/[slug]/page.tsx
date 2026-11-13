@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Loadouts } from "./loadouts";
@@ -298,9 +297,6 @@ export default async function WeaponPage({ params, searchParams }: Props) {
         / {data.name}
       </p>
       <header className="weapon-header">
-        {data.image && (
-          <Image unoptimized src={data.image} alt="" width={240} height={120} />
-        )}
         <div>
           <h1>{data.name}</h1>
           <p className="subtitle">
@@ -344,9 +340,6 @@ export default async function WeaponPage({ params, searchParams }: Props) {
           {windowPhrase(window)}.
         </p>
       )}
-      {weapon && (
-        <Usage weapon={weapon} effective={data.range?.effective ?? null} />
-      )}
       <Loadouts
         loadouts={data.loadouts}
         weapon={{
@@ -357,6 +350,9 @@ export default async function WeaponPage({ params, searchParams }: Props) {
           magSize: specs?.magSize ?? null,
         }}
       />
+      {weapon && (
+        <Usage weapon={weapon} effective={data.range?.effective ?? null} />
+      )}
       {specs ? (
         <Specs specs={specs} />
       ) : (
