@@ -587,6 +587,65 @@ describe('WeaponsService', () => {
     expect(other.loadouts).toEqual([]);
   });
 
+  it('gives the attachments of the weapon by slot, in their order (none for the others)', async () => {
+    await seed();
+    const attachment = (
+      slot: string,
+      attachmentId: string,
+      position: number,
+      extra: object = {},
+    ) => ({
+      weaponId: 'wp_ar_m433',
+      slot,
+      attachmentId,
+      position,
+      name: attachmentId,
+      original: attachmentId,
+      points: 10,
+      impact: {},
+      isDefault: false,
+      ...extra,
+    });
+    await prisma.bf6WeaponAttachment.createMany({
+      data: [
+        attachment('Pente', '40_rnd', 1, { magSize: 40, points: 20 }),
+        attachment('Boca', 'dp_brake', 0, {
+          name: 'Freio de boca de duas portas',
+          original: 'Double-Port Brake',
+          impact: { recoil: 1 },
+          note: 'Atirar revela você no minimapa',
+        }),
+        attachment('Pente', '30_rnd', 0, { magSize: 30, isDefault: true }),
+        attachment('Laser', '5mw_red', 0, { mount: 'rail' }),
+      ],
+    });
+
+    const { attachments } = await weapons.getWeapon('m433', '24h');
+    const other = await weapons.getWeapon('elr-40', '24h');
+
+    expect(attachments.map((item) => `${item.slot}/${item.id}`)).toEqual([
+      'Boca/dp_brake',
+      'Laser/5mw_red',
+      'Pente/30_rnd',
+      'Pente/40_rnd',
+    ]);
+    expect(attachments[0]).toEqual({
+      slot: 'Boca',
+      id: 'dp_brake',
+      name: 'Freio de boca de duas portas',
+      original: 'Double-Port Brake',
+      points: 10,
+      impact: { recoil: 1 },
+      magSize: null,
+      default: false,
+      mount: null,
+      note: 'Atirar revela você no minimapa',
+    });
+    expect(attachments[1].mount).toBe('rail');
+    expect(attachments[2]).toMatchObject({ magSize: 30, default: true });
+    expect(other.attachments).toEqual([]);
+  });
+
   it('answers 404 for a weapon never seen', async () => {
     await seed();
 

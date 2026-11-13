@@ -230,6 +230,32 @@ export const loadoutSchema = z
   })
   .meta({ id: 'Battlefield6Loadout' });
 
+export const attachmentSchema = z
+  .object({
+    slot: z.string().describe('Slot in Portuguese, as in the loadouts'),
+    id: z.string(),
+    name: z.string().describe('Name in Portuguese'),
+    original: z.string().describe('Name in the game'),
+    points: z.number(),
+    impact: levels,
+    magSize: z
+      .number()
+      .nullable()
+      .describe('Rounds of a magazine; null: not a magazine'),
+    default: z
+      .boolean()
+      .describe('The choice of a required slot on a bare weapon'),
+    mount: z
+      .string()
+      .nullable()
+      .describe('A mount shared by several slots: one of them at most'),
+    note: z
+      .string()
+      .nullable()
+      .describe('What the game says about being seen, in Portuguese'),
+  })
+  .meta({ id: 'Battlefield6Attachment' });
+
 export const weaponDetailsSchema = z
   .object({
     ...windowInfo,
@@ -291,6 +317,11 @@ export const weaponDetailsSchema = z
     loadouts: z
       .array(loadoutSchema)
       .describe('Recommended builds (at most 2); empty: none yet'),
+    attachments: z
+      .array(attachmentSchema)
+      .describe(
+        'Every attachment the weapon accepts, by slot; empty: unknown weapon',
+      ),
   })
   .meta({ id: 'Battlefield6WeaponDetails' });
 
@@ -346,6 +377,7 @@ export type Battlefield6Weapon = z.infer<typeof weaponSchema>;
 export type Battlefield6Weapons = z.infer<typeof weaponsSchema>;
 export type Battlefield6WeaponDetails = z.infer<typeof weaponDetailsSchema>;
 export type Battlefield6Loadout = z.infer<typeof loadoutSchema>;
+export type Battlefield6Attachment = z.infer<typeof attachmentSchema>;
 export type Battlefield6Player = z.infer<typeof playerSchema>;
 export type Battlefield6PlayerDetails = z.infer<typeof playerDetailsSchema>;
 export type PlayerWeapon = z.infer<typeof playerWeapon>;

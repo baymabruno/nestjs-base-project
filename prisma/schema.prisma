@@ -635,6 +635,38 @@ model Bf6WeaponLoadout {
   @@map("bf6_weapon_loadouts")
 }
 
+// every attachment a weapon accepts (the "Customizar" tab of the site): the
+// same BF6-Weapon-Analyzer data and level conversion as the loadouts
+model Bf6WeaponAttachment {
+  // GameTools id, e.g. wp_crb_m4a1
+  weaponId     String  @map("weapon_id")
+  // slot in Portuguese, as in the loadouts: Boca, Cano, Mira...
+  slot         String
+  // BF6-Weapon-Analyzer id, e.g. dp_brake
+  attachmentId String  @map("attachment_id")
+  // order inside the slot
+  position     Int     @db.SmallInt
+  // name in Portuguese
+  name         String
+  // name in the game
+  original     String
+  points       Int     @db.SmallInt
+  // levels (positive is better): recoil, ads, hipfire, range, magazine, mobility
+  impact       Json
+  // rounds of a magazine; null: not a magazine
+  magSize      Int?    @map("mag_size") @db.SmallInt
+  // the choice of a required slot (sight, barrel, magazine, ammo) on a bare weapon
+  isDefault    Boolean @map("is_default")
+  // a mount shared by several slots (e.g. rail: laser or light), one at most;
+  // null: a slot of its own
+  mount        String?
+  // what the game says about being seen, in Portuguese; null: nothing
+  note         String?
+
+  @@id([weaponId, slot, attachmentId])
+  @@map("bf6_weapon_attachments")
+}
+
 // base attributes of each weapon (Sym.gg data, synced by the collection)
 model Bf6WeaponSpec {
   // Sym.gg codename, e.g. hk433
