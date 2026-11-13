@@ -1,8 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type {
+  Attachment,
   Loadout,
   LoadoutAttribute,
   LoadoutImpact,
@@ -12,6 +13,8 @@ import type {
 // middle, each slot in a box around it, tied by a line to its place on the
 // weapon, and the build effects beside it. The weapon images of GameTools
 // all face left (muzzle on the left), so the places fit any weapon roughly.
+// The "Customizar" tab starts from a build and lets the user pick each
+// attachment among all the ones the weapon accepts.
 
 type Attribute = LoadoutAttribute;
 type Impact = LoadoutImpact;
@@ -60,6 +63,148 @@ const signed = (value: number) =>
 
 /** the largest effect drawn to the end of a bar */
 const SCALE = 6;
+
+/** slots that always hold an attachment (the others may stay empty) */
+const REQUIRED = new Set(["Mira", "Cano", "Pente", "Munição"]);
+
+/** the tab of the user's own build */
+const CUSTOM = "customizar";
+
+/** the attachment chosen in each slot (absent: empty) */
+type Picks = Record<string, string>;
+
+/** levels rounded to half a level, as in the builds */
+const half = (value: number) => Math.round(value * 2) / 2;
+
+/** the attachment of the catalog that a build uses in each slot */
+function picksOf(loadout: Loadout | undefined, catalog: Attachment[]): Picks {
+  const picks: Picks = {};
+  for (const option of catalog) {
+    if (option.default && !(option.slot in picks))
+      picks[option.slot] = option.id;
+  }
+  for (const chosen of loadout?.attachments ?? []) {
+    const same = catalog.filter(
+      (option) =>
+        option.slot === chosen.slot &&
+        (option.original === chosen.original || option.name === chosen.name),
+    );
+    const match =
+      same.find((option) => option.points === chosen.points) ?? same[0];
+    if (match) picks[match.slot] = match.id;
+  }
+  return picks;
+}
+
+/** the user's build in the shape of a recommended one */
+function customLoadout(picks: Picks, catalog: Attachment[]): Loadout {
+  const chosen = catalog.filter((option) => picks[option.slot] === option.id);
+  const impact: LoadoutImpact = {};
+  for (const { key } of ATTRIBUTES) {
+    impact[key] = half(
+      chosen.reduce((sum, option) => sum + (option.impact[key] ?? 0), 0),
+    );
+  }
+  return {
+    kind: CUSTOM,
+    title: "Customizar",
+    focus: "Monte a sua build",
+    totalPoints: chosen.reduce((sum, option) => sum + option.points, 0),
+    magSize: chosen.find((option) => option.magSize !== null)?.magSize ?? null,
+    impact,
+    attachments: chosen.map((option) => ({
+      slot: option.slot,
+      name: option.name,
+      original: option.original,
+      points: option.points,
+      impact: option.impact,
+      why: option.note ? `${option.note}.` : "",
+    })),
+  };
+}
+
+/**
+ * The options of a slot in the "Customizar" tab: the ones that would pass the
+ * 100 points stay disabled, as in the game
+ */
+function SlotOptions({
+  slot,
+  catalog,
+  picks,
+  used,
+  onPick,
+}: {
+  slot: string;
+  catalog: Attachment[];
+  picks: Picks;
+  used: number;
+  onPick: (option: Attachment | null) => void;
+}) {
+  const options = catalog.filter((option) => option.slot === slot);
+  const current = options.find((option) => option.id === picks[slot]);
+  // the slots of the same mount are cleared by a pick here
+  const mount = options[0]?.mount ?? null;
+  const freed =
+    (current?.points ?? 0) +
+    (mount
+      ? catalog
+          .filter(
+            (option) =>
+              option.mount === mount &&
+              option.slot !== slot &&
+              picks[option.slot] === option.id,
+          )
+          .reduce((sum, option) => sum + option.points, 0)
+      : 0);
+  const free = BUDGET - used + freed;
+  return (
+    <div
+      className="custom-options"
+      role="listbox"
+      aria-label={`Opções de ${slot}`}
+    >
+      {!REQUIRED.has(slot) && (
+        <button
+          type="button"
+          role="option"
+          aria-selected={!current}
+          className={`custom-option ${current ? "" : "active"}`}
+          onClick={() => onPick(null)}
+        >
+          <span className="custom-option-head">
+            <span>Nenhum</span>
+            <span className="loadout-cost">0</span>
+          </span>
+        </button>
+      )}
+      {options.map((option) => {
+        const active = option.id === current?.id;
+        const over = !active && option.points > free;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            role="option"
+            aria-selected={active}
+            disabled={over}
+            title={over ? "Passa dos 100 pontos" : option.original}
+            className={`custom-option ${active ? "active" : ""}`}
+            onClick={() => onPick(option)}
+          >
+            <span className="custom-option-head">
+              <span>{option.name}</span>
+              <span className="loadout-cost">{option.points}</span>
+            </span>
+            <ImpactChips impact={option.impact} />
+            {option.note && (
+              <small className="custom-note">{option.note}</small>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 function ImpactChips({ impact }: { impact: Impact }) {
   const shown = ATTRIBUTES.filter(({ key }) => (impact[key] ?? 0) !== 0);
@@ -117,25 +262,69 @@ function Stats({ loadout, weapon }: { loadout: Loadout; weapon: StageWeapon }) {
           );
         })}
       </dl>
-      <p className="stage-scale">Níveis do jogo, a partir da arma sem acessórios</p>
+      <p className="stage-scale">
+        Níveis do jogo, a partir da arma sem acessórios
+      </p>
     </aside>
   );
 }
 
 export function LoadoutStage({
   loadouts,
+  catalog,
   weapon,
 }: {
   loadouts: Loadout[];
+  /** every attachment of the weapon (empty: no "Customizar" tab) */
+  catalog: Attachment[];
   weapon: StageWeapon;
 }) {
-  const [kind, setKind] = useState(loadouts[0].kind);
-  const loadout = loadouts.find((item) => item.kind === kind) ?? loadouts[0];
+  const [kind, setKind] = useState(loadouts[0]?.kind ?? CUSTOM);
+  const [picks, setPicks] = useState<Picks>(() =>
+    picksOf(loadouts[0], catalog),
+  );
+  const custom = kind === CUSTOM;
+  const own = useMemo(() => customLoadout(picks, catalog), [picks, catalog]);
+  const loadout = custom
+    ? own
+    : (loadouts.find((item) => item.kind === kind) ?? loadouts[0]);
   const [slot, setSlot] = useState<string>(loadout.attachments[0]?.slot ?? "");
   const selected =
     loadout.attachments.find((item) => item.slot === slot) ??
-    loadout.attachments[0];
+    (custom ? undefined : loadout.attachments[0]);
   const filled = Math.round(loadout.totalPoints / 10);
+  // the slots this weapon has an option for
+  const slotsWithOptions = new Set(catalog.map((option) => option.slot));
+  const tabs = [
+    ...loadouts.map((item) => ({
+      kind: item.kind,
+      title: item.title,
+      focus: item.focus,
+    })),
+    ...(catalog.length
+      ? [{ kind: CUSTOM, title: "Customizar", focus: "Monte a sua build" }]
+      : []),
+  ];
+
+  const pick = (option: Attachment | null) => {
+    setPicks((current) => {
+      const next = { ...current };
+      if (!option) {
+        delete next[slot];
+        return next;
+      }
+      // one slot of a shared mount at most
+      if (option.mount) {
+        for (const other of catalog) {
+          if (other.mount === option.mount && other.slot !== option.slot) {
+            delete next[other.slot];
+          }
+        }
+      }
+      next[option.slot] = option.id;
+      return next;
+    });
+  };
 
   return (
     <section className="card loadout-stage-card">
@@ -146,6 +335,7 @@ export function LoadoutStage({
           <div
             className="stage-points"
             title="Pontos usados do limite de 100 (Pick 100)"
+            aria-live={custom ? "polite" : undefined}
           >
             <span>
               {loadout.totalPoints}/{BUDGET}
@@ -158,16 +348,25 @@ export function LoadoutStage({
           </div>
         </div>
         <div className="stage-tabs" role="tablist" aria-label="Builds">
-          {loadouts.map((item) => (
+          {tabs.map((item) => (
             <button
               key={item.kind}
               type="button"
               role="tab"
               aria-selected={item.kind === loadout.kind}
-              className={item.kind === loadout.kind ? "active" : ""}
+              className={`${item.kind === loadout.kind ? "active" : ""} ${
+                item.kind === CUSTOM ? "custom-tab" : ""
+              }`}
               onClick={() => {
                 setKind(item.kind);
-                setSlot(item.attachments[0]?.slot ?? "");
+                if (item.kind === CUSTOM) {
+                  setSlot(own.attachments[0]?.slot ?? "");
+                } else {
+                  const build = loadouts.find(
+                    (other) => other.kind === item.kind,
+                  );
+                  setSlot(build?.attachments[0]?.slot ?? "");
+                }
               }}
             >
               <strong>{item.title}</strong>
@@ -193,7 +392,9 @@ export function LoadoutStage({
                 <g
                   key={place.slot}
                   className={`${used ? "used" : ""} ${
-                    selected?.slot === place.slot ? "selected" : ""
+                    (custom ? slot : selected?.slot) === place.slot
+                      ? "selected"
+                      : ""
                   }`}
                 >
                   <line
@@ -225,13 +426,37 @@ export function LoadoutStage({
               "--x": `${place.x}%`,
               "--y": `${place.y}%`,
             } as React.CSSProperties;
+            if (!attachment && custom && slotsWithOptions.has(place.slot)) {
+              return (
+                <button
+                  key={place.slot}
+                  type="button"
+                  className={`stage-slot empty open ${
+                    slot === place.slot ? "selected" : ""
+                  }`}
+                  style={style}
+                  aria-pressed={slot === place.slot}
+                  onClick={() => setSlot(place.slot)}
+                  title="Escolher um acessório"
+                >
+                  <span className="stage-plus" aria-hidden="true">
+                    +
+                  </span>
+                  <span className="stage-slot-label">{place.slot}</span>
+                </button>
+              );
+            }
             if (!attachment) {
               return (
                 <div
                   key={place.slot}
                   className="stage-slot empty"
                   style={style}
-                  title="Sem acessório nesta build"
+                  title={
+                    custom
+                      ? "Esta arma não tem acessório neste encaixe"
+                      : "Sem acessório nesta build"
+                  }
                 >
                   <span className="stage-plus" aria-hidden="true">
                     +
@@ -245,10 +470,12 @@ export function LoadoutStage({
                 key={place.slot}
                 type="button"
                 className={`stage-slot ${
-                  selected?.slot === place.slot ? "selected" : ""
+                  (custom ? slot : selected?.slot) === place.slot
+                    ? "selected"
+                    : ""
                 }`}
                 style={style}
-                aria-pressed={selected?.slot === place.slot}
+                aria-pressed={(custom ? slot : selected?.slot) === place.slot}
                 onClick={() => setSlot(place.slot)}
               >
                 <span className="stage-cost">{attachment.points}</span>
@@ -261,7 +488,44 @@ export function LoadoutStage({
         <Stats loadout={loadout} weapon={weapon} />
       </div>
 
-      {selected && (
+      {custom && (
+        <div className="stage-detail custom-detail">
+          <div className="loadout-item-head">
+            <span className="loadout-slot">{slot || "Escolha um encaixe"}</span>
+            <span className="custom-actions">
+              {loadouts.map((build) => (
+                <button
+                  key={build.kind}
+                  type="button"
+                  onClick={() => setPicks(picksOf(build, catalog))}
+                >
+                  Copiar {build.title.toLowerCase()}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setPicks(picksOf(undefined, catalog))}
+              >
+                Limpar
+              </button>
+            </span>
+          </div>
+          {slot && slotsWithOptions.has(slot) ? (
+            <SlotOptions
+              slot={slot}
+              catalog={catalog}
+              picks={picks}
+              used={own.totalPoints}
+              onPick={pick}
+            />
+          ) : (
+            <p className="loadout-why">
+              Clique num encaixe da arma para ver as opções.
+            </p>
+          )}
+        </div>
+      )}
+      {!custom && selected && (
         <div className="stage-detail" aria-live="polite">
           <div className="loadout-item-head">
             <span className="loadout-slot">{selected.slot}</span>

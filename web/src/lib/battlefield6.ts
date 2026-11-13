@@ -174,6 +174,26 @@ export interface Loadout {
   }[];
 }
 
+/** An attachment the weapon accepts (the "Customizar" tab) */
+export interface Attachment {
+  slot: string;
+  id: string;
+  /** the name in Portuguese */
+  name: string;
+  /** the name in the game (English) */
+  original: string;
+  points: number;
+  impact: LoadoutImpact;
+  /** rounds of a magazine (null: not a magazine) */
+  magSize: number | null;
+  /** the choice of a required slot on a bare weapon */
+  default: boolean;
+  /** a mount shared by several slots: one of them at most */
+  mount: string | null;
+  /** what the game says about being seen */
+  note: string | null;
+}
+
 export interface WeaponDetails extends WindowInfo {
   /** null: nobody used it in the window */
   weapon: Weapon | null;
@@ -204,6 +224,8 @@ export interface WeaponDetails extends WindowInfo {
   } | null;
   /** the recommended builds; missing in an answer cached before they existed */
   loadouts?: Loadout[];
+  /** every attachment of the weapon, by slot (older APIs: absent) */
+  attachments?: Attachment[];
 }
 
 export type PriorityTier = "NEW" | "DAILY" | "WEEKLY" | "MONTHLY" | "GONE";

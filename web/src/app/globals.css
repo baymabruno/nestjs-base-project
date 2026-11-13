@@ -3321,6 +3321,99 @@ html:has(.link-pending[data-pending]) * {
   border-left: 2px solid var(--accent);
 }
 
+/* "Customizar": an empty slot of the weapon opens its options */
+.stage-slot.empty.open {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.stage-slot.empty.open:hover {
+  border-color: var(--text-2);
+  color: var(--text);
+}
+
+.stage-slot.empty.open.selected {
+  border-style: solid;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.custom-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.custom-actions button {
+  padding: 2px 8px;
+  font: inherit;
+  color: var(--text-2);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  cursor: pointer;
+}
+
+.custom-actions button:hover {
+  color: var(--accent);
+  border-color: var(--accent-dim);
+}
+
+/* the options of the chosen slot, scrolling when there are many (sights) */
+.custom-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px;
+  max-height: 340px;
+  margin-top: 8px;
+  padding-right: 4px;
+  overflow-y: auto;
+}
+
+.custom-option {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 7px 9px;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease);
+}
+
+.custom-option:hover:not(:disabled) {
+  border-color: var(--text-2);
+}
+
+.custom-option.active {
+  border-color: var(--accent);
+  background: #002834;
+}
+
+.custom-option:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.custom-option-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.custom-option-head .loadout-cost {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.custom-note {
+  font-size: 11px;
+  color: var(--muted);
+}
+
 @media (max-width: 900px) {
   .stage-layout {
     grid-template-columns: 1fr;

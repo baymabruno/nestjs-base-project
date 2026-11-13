@@ -137,7 +137,7 @@ A build é a escolha de **uma opção por encaixe** (ou nenhuma nos opcionais) c
   - os dois maiores ganhos ("tira 2 níveis de recuo, mira 1 nível mais rápido");
   - o contexto do encaixe: na mira, a faixa de ampliação; no pente, as balas por abate com a precisão real; no laser, a parcela de kills sem mirar; na munição sem ganho, "a mais barata";
   - os custos ("ao custo de menos mobilidade");
-  - os avisos do texto do jogo: freios de boca revelam quem atira no minimapa, e lasers são visíveis para o inimigo.
+  - os avisos do texto do jogo: freios de boca revelam quem atira no minimapa, supressores e munição subsônica escondem (no todo ou em parte), a munição supersônica deixa mais visível, e lasers são ou não visíveis para o inimigo. A ordem da regra importa: "hides ... spotting" contém a palavra "spotted" e é o contrário de "will be spotted".
 - A M4A1, a primeira arma calculada, tem as justificativas escritas à mão. As builds são as mesmas do cálculo.
 
 ## 7. Onde ficam
@@ -148,8 +148,22 @@ A build é a escolha de **uma opção por encaixe** (ou nenhuma nos opcionais) c
 | Carga inicial | Migration `20261113000000_bf6_weapon_loadouts`, com as 132 builds das 67 armas |
 | API | Campo `loadouts` de `GET /api/v1/battlefield-6/weapons/:weaponId` (lista vazia quando a arma não tem build) |
 | Site | Página da arma, em "Builds recomendadas": a arma no centro, os acessórios em volta, os efeitos ao lado e a justificativa do acessório escolhido |
+| Catálogo de acessórios | Tabela `bf6_weapon_attachments`: uma linha por arma, encaixe e acessório, com nome, nome no jogo, custo, níveis, tamanho do pente, a escolha padrão dos encaixes obrigatórios, o suporte compartilhado (`mount`) e o aviso de visibilidade. Carga na migration `20261113010000_bf6_weapon_attachments` (5.468 acessórios das 67 armas), que também corrige 4 textos de builds |
+| API do catálogo | Campo `attachments` de `GET /api/v1/battlefield-6/weapons/:weaponId` |
 
-As builds **não são recalculadas pela coleta**. Elas mudam só quando o cálculo roda de novo e o resultado entra no banco: depois de uma atualização do jogo que mude custos ou efeitos de acessórios, ou quando o meta da arma mudar muito (alcance, kills sem mirar).
+## 8. Customizar
+
+A aba "Customizar", ao lado das builds, deixa o jogador montar a própria build com os mesmos dados:
+
+- **Começa pela build principal.** "Copiar build principal" e "Copiar build alternativa" trocam a base; "Limpar" volta à arma sem acessórios (só as escolhas padrão dos encaixes obrigatórios: mira de ferro, cano, pente e munição de fábrica).
+- **Cada encaixe abre as opções da arma:** todas as miras (não só a mais barata de cada faixa, como no cálculo), todos os pentes (também os abaixo do mínimo por abate) e os demais acessórios, com custo, níveis e aviso. Laser, lanterna, ergonomia, boca e empunhadura aceitam "Nenhum".
+- **Os pontos e as barras mudam na hora:** os níveis somados e arredondados a meio nível, como nas builds. Uma opção que passaria dos 100 pontos fica bloqueada, como no jogo.
+- **Suporte compartilhado:** em 10 armas, o laser e a lanterna (ou também a empunhadura) dividem o mesmo trilho. Escolher um tira o outro.
+- **Fora da conta:** o efeito de algumas munições no dano (como o dano na cabeça) e as dependências entre acessórios (a mira inclinada que exige certas miras) não entram.
+
+Para cada build, a aba reproduz exatamente os pontos e os níveis da build (conferido nas 132).
+
+As builds e o catálogo **não são recalculados pela coleta**. Elas mudam só quando o cálculo roda de novo e o resultado entra no banco: depois de uma atualização do jogo que mude custos ou efeitos de acessórios, ou quando o meta da arma mudar muito (alcance, kills sem mirar).
 
 ## Limites
 

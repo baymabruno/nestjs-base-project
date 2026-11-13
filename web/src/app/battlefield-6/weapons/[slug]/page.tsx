@@ -342,6 +342,7 @@ export default async function WeaponPage({ params, searchParams }: Props) {
       )}
       <Loadouts
         loadouts={data.loadouts}
+        attachments={data.attachments}
         weapon={{
           name: data.name,
           image: data.image,
