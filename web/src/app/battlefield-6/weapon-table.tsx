@@ -18,7 +18,7 @@ import { sortRows, toggleSort, type SortRule } from "@/lib/sorting";
 import { matchesName, pageButtons } from "@/lib/table-view";
 
 // weapons per page
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 15;
 
 type SortKey =
   | "weapon"

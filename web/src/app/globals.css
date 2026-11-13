@@ -2740,7 +2740,8 @@ html:has(.link-pending[data-pending]) * {
   font-size: 12px;
 }
 
-.weapon-card-stats strong {
+/* the KPM and the pick; the score keeps the dark text of its tag */
+.weapon-card-stats > :not(.hero-score) strong {
   color: var(--text);
 }
 
