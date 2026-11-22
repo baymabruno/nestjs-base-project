@@ -81,4 +81,22 @@ describe('TalentStatsService', () => {
       }),
     ).toEqual({ abilityId: 6003, displayName: '+15% Mana Break Burn' });
   });
+
+  it('keeps the talents when STRATZ answers for no hero', async () => {
+    await new GameDataService(prisma, fakeOpenDota()).sync();
+    await prisma.heroTalentStat.create({
+      data: {
+        heroId: 1,
+        position: 0,
+        abilityId: 6001,
+        matches: 10,
+        wins: 5,
+        updatedAt: new Date(),
+      },
+    });
+
+    expect(await new TalentStatsService(prisma, fakeStratz()).sync()).toBe(0);
+
+    expect(await prisma.heroTalentStat.count()).toBe(1);
+  });
 });

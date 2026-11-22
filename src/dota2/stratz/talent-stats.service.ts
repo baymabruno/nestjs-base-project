@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { coversEnough, heroCount } from './coverage.js';
 import { POSITIONS, StratzClient } from './stratz.client.js';
 
 /**
@@ -8,6 +9,8 @@ import { POSITIONS, StratzClient } from './stratz.client.js';
  */
 @Injectable()
 export class TalentStatsService {
+  private readonly logger = new Logger(TalentStatsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly stratz: StratzClient,
@@ -16,7 +19,8 @@ export class TalentStatsService {
   /**
    * Replaces the talent statistics with the latest STRATZ week, for the
    * heroes in the database in every position and in each one, and the
-   * ability names. Returns how many talent rows were stored.
+   * ability names, when the answer covers enough heroes (coverage.ts).
+   * Returns how many talent rows were stored.
    */
   async sync(now = new Date()): Promise<number> {
     const heroes = await this.prisma.hero.findMany({ select: { id: true } });
@@ -26,6 +30,16 @@ export class TalentStatsService {
       heroes.map((hero) => hero.id),
       [0, ...POSITIONS],
     );
+    const stored = await this.prisma.heroTalentStat.findMany({
+      distinct: ['heroId'],
+      select: { heroId: true },
+    });
+    if (!coversEnough(heroCount(rows), stored.length)) {
+      this.logger.warn(
+        `STRATZ talents kept: the answer covers ${heroCount(rows)} heroes, the database ${stored.length}`,
+      );
+      return 0;
+    }
     const names = await this.stratz.getAbilityNames();
 
     const [, { count }] = await this.prisma.$transaction([

@@ -107,4 +107,28 @@ describe('LaneStatsService', () => {
       { matches: 40 },
     ]);
   });
+
+  it('keeps the lanes when STRATZ answers for no hero', async () => {
+    await new GameDataService(prisma, fakeOpenDota()).sync();
+    await prisma.heroLaneStat.create({
+      data: {
+        heroId: 1,
+        position: 1,
+        matches: 100,
+        stompWins: 10,
+        wins: 30,
+        draws: 20,
+        losses: 30,
+        stompLosses: 10,
+        partners: [],
+        strongAgainst: [],
+        updatedAt: new Date(),
+      },
+    });
+
+    // fakeStratz has no lanes: the answer of the first days of a patch
+    expect(await new LaneStatsService(prisma, fakeStratz()).sync()).toBe(0);
+
+    expect(await prisma.heroLaneStat.count()).toBe(1);
+  });
 });

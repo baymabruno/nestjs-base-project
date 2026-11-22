@@ -61,4 +61,33 @@ describe('RoleItemsService', () => {
       { heroId: 1, position: 1, itemId: 44, matches: 900, wins: 470 },
     ]);
   });
+
+  it('keeps the items when STRATZ answers for too few heroes', async () => {
+    await new GameDataService(prisma, fakeOpenDota()).sync();
+    await prisma.heroRoleItemTiming.create({
+      data: {
+        heroId: 2,
+        position: 3,
+        itemId: 1,
+        minute: 10,
+        matches: 50,
+        wins: 25,
+      },
+    });
+    await prisma.heroRoleStartingItem.create({
+      data: { heroId: 2, position: 3, itemId: 1, matches: 1, wins: 1 },
+    });
+    // the first days of a patch: an empty answer
+    const stratz = {
+      ...fakeStratz(),
+      getRoleItemTimings: async () => [],
+      getRoleBootTimings: async () => [],
+      getRoleStartingItems: async () => [],
+    } as unknown as ReturnType<typeof fakeStratz>;
+
+    expect(await new RoleItemsService(prisma, stratz).sync()).toBe(0);
+
+    expect(await prisma.heroRoleItemTiming.count()).toBe(1);
+    expect(await prisma.heroRoleStartingItem.count()).toBe(1);
+  });
 });

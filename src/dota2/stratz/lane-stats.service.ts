@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { wilsonLowerBound } from '../stats/confidence.js';
+import { coversEnough, heroCount } from './coverage.js';
 import { HeroLaneCount, StratzClient } from './stratz.client.js';
 
 // heroes listed as partners and as opponents of each hero in each position
@@ -14,6 +15,8 @@ const MIN_LANE_MATCHES = 30;
  */
 @Injectable()
 export class LaneStatsService {
+  private readonly logger = new Logger(LaneStatsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly stratz: StratzClient,
@@ -21,7 +24,8 @@ export class LaneStatsService {
 
   /**
    * Replaces the lane statistics with the latest STRATZ week, for the heroes
-   * in the database in each position. Returns how many rows were stored.
+   * in the database in each position, when the answer covers enough heroes
+   * (coverage.ts). Returns how many rows were stored.
    */
   async sync(now = new Date()): Promise<number> {
     const heroes = await this.prisma.hero.findMany({ select: { id: true } });
@@ -50,6 +54,17 @@ export class LaneStatsService {
         updatedAt: now,
       };
     });
+
+    const stored = await this.prisma.heroLaneStat.findMany({
+      distinct: ['heroId'],
+      select: { heroId: true },
+    });
+    if (!coversEnough(heroCount(data), stored.length)) {
+      this.logger.warn(
+        `STRATZ lanes kept: the answer covers ${heroCount(data)} heroes, the database ${stored.length}`,
+      );
+      return 0;
+    }
 
     const [, { count }] = await this.prisma.$transaction([
       this.prisma.heroLaneStat.deleteMany(),
