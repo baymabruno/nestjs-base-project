@@ -1756,6 +1756,27 @@ table.compact td {
   scroll-margin-top: 64px;
 }
 
+/* a narrow card (e.g. a tablet, the abilities beside the talents): the icon
+   alone, as on a phone, so the 10 levels fit; the name is in the tooltip */
+.skill-grid {
+  container-type: inline-size;
+}
+
+@container (max-width: 480px) {
+  .skill-grid-row {
+    grid-template-columns: 34px repeat(10, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .skill-grid-name > span:last-child {
+    display: none;
+  }
+
+  .skill-grid-head > span:first-child {
+    visibility: hidden;
+  }
+}
+
 @media (max-width: 640px) {
   .skill-grid-row {
     grid-template-columns: 34px repeat(10, minmax(0, 1fr));
@@ -2068,6 +2089,18 @@ table.compact td {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
   gap: 16px;
   margin: 20px 0 0 24px;
+}
+
+/* a role without the lane phase (no STRATZ data for it): the combats take the
+   room of the missing panel, instead of the narrow column of the lane */
+@media (min-width: 1101px) {
+  .hero-panels > .hero-panel-combats:nth-child(2) {
+    grid-column: 2 / -1;
+  }
+
+  .hero-panels > .hero-panel-combats:first-child {
+    grid-column: 1 / -1;
+  }
 }
 
 .hero-panel {
@@ -2422,6 +2455,11 @@ table.compact td {
   }
 
   .hero-panel-combats {
+    grid-column: 1 / -1;
+  }
+
+  /* without the lane phase, the durations alone on their row, at full width */
+  .hero-panels:has(> .hero-panel-combats:nth-child(2)) > :first-child {
     grid-column: 1 / -1;
   }
 

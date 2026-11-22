@@ -95,9 +95,32 @@ function DurationPanel({ durations }: { durations: MetaHero["durations"] }) {
 /**
  * The lane phase of the role: a bar split in wins, draws and losses (the
  * large wins and losses count as wins and losses), each result below it, and
- * the heroes of the lane
+ * the heroes of the lane. Without STRATZ data (e.g. the first days of a
+ * patch), the panel stays, with a note
  */
-function LanePanel({ lane, position }: { lane: HeroLane; position: Position }) {
+function LanePanel({
+  lane,
+  position,
+}: {
+  lane: HeroLane | null;
+  position: Position;
+}) {
+  if (!lane) {
+    return (
+      <HeroPanel
+        title="Fase de rotas"
+        icon={<Route className="title-icon" aria-hidden="true" />}
+        source={{
+          label: "7d · função",
+          detail: `Rotas de ${ROLE_NAMES[position - 1]} em partidas ranqueadas da última semana (STRATZ)`,
+        }}
+      >
+        <p className="muted combat-empty">
+          Sem dados de rota desta função no STRATZ no momento.
+        </p>
+      </HeroPanel>
+    );
+  }
   const total = LANE_RESULTS.reduce(
     (sum, result) => sum + result.value(lane),
     0,
@@ -279,7 +302,7 @@ export function HeroBanner({
 
       <div className="hero-panels">
         {durations && <DurationPanel durations={durations} />}
-        {role?.lane && <LanePanel lane={role.lane} position={role.position} />}
+        {role && <LanePanel lane={role.lane} position={role.position} />}
         {combats}
       </div>
     </section>
