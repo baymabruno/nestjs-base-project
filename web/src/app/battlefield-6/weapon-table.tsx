@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { LinkPending } from "@/components/link-pending";
 import {
-  DEFAULT_WINDOW,
   RANGES,
   rangeLabel,
   typeLabel,
@@ -15,6 +14,7 @@ import {
 } from "@/games/battlefield6/api";
 import { decimal, integer, percent } from "@/lib/format";
 import { ttkLabel } from "@/games/battlefield6/format";
+import { weaponHref } from "@/games/battlefield6/filters";
 import { sortRows, toggleSort, type SortRule } from "@/lib/sorting";
 import { matchesName, pageButtons } from "@/lib/table-view";
 
@@ -135,7 +135,6 @@ export function WeaponTable({
   range?: Range;
 }) {
   const COLUMNS = columnsOf(range);
-  const query = window === DEFAULT_WINDOW ? "" : `?window=${window}`;
   // empty: the order of the API (score, highest first)
   const [rules, setRules] = useState<SortRule<SortKey>[]>([]);
   const [search, setSearch] = useState("");
@@ -238,7 +237,7 @@ export function WeaponTable({
                 <td className="rank">{placeOf.get(weapon.id)}</td>
                 <td className="text-left">
                   <Link
-                    href={`/battlefield-6/weapons/${weapon.slug}${query}`}
+                    href={weaponHref(weapon.slug, window)}
                     className="hero-cell weapon-cell"
                     title={weapon.name}
                   >

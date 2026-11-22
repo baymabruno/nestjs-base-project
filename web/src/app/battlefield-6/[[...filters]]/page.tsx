@@ -8,8 +8,6 @@ import {
   windowName,
   DEFAULT_WINDOW,
   getWeapons,
-  parseRange,
-  parseWindow,
   RANGES,
   typeLabel,
   WEAPON_TYPES,
@@ -20,8 +18,16 @@ import {
   type Weapons,
 } from "@/games/battlefield6/api";
 import { dateTime, decimal, integer, percent } from "@/lib/format";
-import { PlayerSearch } from "./player-search";
-import { WeaponTable } from "./weapon-table";
+import { notFound, permanentRedirect } from "next/navigation";
+import {
+  legacyWeaponFilters,
+  parseWeaponFilters,
+  weaponHref,
+  weaponsHref,
+  type WeaponFilters,
+} from "@/games/battlefield6/filters";
+import { PlayerSearch } from "../player-search";
+import { WeaponTable } from "../weapon-table";
 
 export const metadata: Metadata = { title: "Armas" };
 
@@ -29,6 +35,8 @@ export const metadata: Metadata = { title: "Armas" };
 const CARDS = 6;
 
 type Props = {
+  /** the window, the range and the type: /battlefield-6/24h/short/smgs */
+  params: Promise<{ filters?: string[] }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
@@ -38,23 +46,7 @@ const day = (iso: string) =>
     new Date(iso),
   );
 
-interface PageState {
-  window: MetaWindow;
-  type?: string;
-  range?: Range;
-}
-
-/** The page with the window, the range and the type: defaults stay out */
-const pageHref = ({ window, type, range }: PageState) => {
-  const params = new URLSearchParams();
-  if (window !== DEFAULT_WINDOW) params.set("window", window);
-  if (range) params.set("range", range);
-  if (type) params.set("type", type);
-  const search = params.toString();
-  return search ? `/battlefield-6?${search}` : "/battlefield-6";
-};
-
-function Tabs(state: PageState) {
+function Tabs(state: WeaponFilters) {
   const types = [{ value: undefined, label: "Todas" }, ...WEAPON_TYPES];
   const ranges = [
     { value: undefined, label: "Geral", hint: "todas as distâncias" },
@@ -66,8 +58,8 @@ function Tabs(state: PageState) {
         {WINDOWS.map((tab) => (
           <Link
             key={tab.value}
-            href={pageHref({ ...state, window: tab.value })}
-            aria-selected={tab.value === state.window}
+            href={weaponsHref({ ...state, window: tab.value })}
+            aria-current={tab.value === state.window ? "page" : undefined}
             scroll={false}
           >
             {tab.label}
@@ -79,8 +71,8 @@ function Tabs(state: PageState) {
         {ranges.map((tab) => (
           <Link
             key={tab.label}
-            href={pageHref({ ...state, range: tab.value })}
-            aria-selected={tab.value === state.range}
+            href={weaponsHref({ ...state, range: tab.value })}
+            aria-current={tab.value === state.range ? "page" : undefined}
             title={tab.hint}
             scroll={false}
           >
@@ -93,8 +85,8 @@ function Tabs(state: PageState) {
         {types.map((tab) => (
           <Link
             key={tab.label}
-            href={pageHref({ ...state, type: tab.value })}
-            aria-selected={tab.value === state.type}
+            href={weaponsHref({ ...state, type: tab.value })}
+            aria-current={tab.value === state.type ? "page" : undefined}
             scroll={false}
           >
             {tab.label}
@@ -136,7 +128,6 @@ function TopWeapons({
 }) {
   const ranked = weapons.filter((weapon) => weapon.score !== null);
   if (ranked.length === 0) return null;
-  const query = window === DEFAULT_WINDOW ? "" : `?window=${window}`;
   return (
     <>
       <h2 className="section-title">
@@ -147,7 +138,7 @@ function TopWeapons({
         {ranked.slice(0, CARDS).map((weapon) => (
           <Link
             key={weapon.id}
-            href={`/battlefield-6/weapons/${weapon.slug}${query}`}
+            href={weaponHref(weapon.slug, window)}
             className="weapon-card"
             title={`${weapon.name}: ${integer(weapon.players)} jogadores, ${integer(weapon.minutes)} minutos`}
           >
@@ -259,13 +250,24 @@ function Legend({ data }: { data: Weapons }) {
   );
 }
 
-export default async function Battlefield6Page({ searchParams }: Props) {
-  const params = await searchParams;
-  const window = parseWindow(params.window);
-  const range = parseRange(params.range);
+export default async function Battlefield6Page({
+  params,
+  searchParams,
+}: Props) {
+  // an older link with the filters in the query: to the path
+  const legacy = legacyWeaponFilters(await searchParams);
+  if (legacy) permanentRedirect(weaponsHref(legacy));
+  const segments = (await params).filters ?? [];
+  const filters = parseWeaponFilters(segments);
+  if (!filters) notFound();
+  // one address per page: the filters in their order
+  const canonical = weaponsHref(filters);
+  if (canonical !== ["/battlefield-6", ...segments].join("/")) {
+    permanentRedirect(canonical);
+  }
+  const { window, range } = filters;
   const rangeInfo = RANGES.find((item) => item.value === range);
-  const rawType = Array.isArray(params.type) ? params.type[0] : params.type;
-  const selected = WEAPON_TYPES.find((item) => item.value === rawType);
+  const selected = WEAPON_TYPES.find((item) => item.value === filters.type);
 
   let data: Weapons;
   try {

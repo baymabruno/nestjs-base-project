@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { filterHref, parseFilters } from "./filters";
+import { filterHref, legacyFilters, parseFilters } from "./filters";
 
 describe("parseFilters", () => {
   it("starts with the public Immortal matches of every hero", () => {
-    expect(parseFilters({})).toEqual({
+    expect(parseFilters()).toEqual({
       source: "public",
       bracket: "immortal",
       minMatches: 1,
@@ -12,68 +12,78 @@ describe("parseFilters", () => {
     });
   });
 
-  it("reads the period of the data by role, the latest day by default", () => {
-    expect(parseFilters({ period: "14d" }).period).toBe("14d");
-    expect(parseFilters({ period: "30d" }).period).toBe("1d");
-  });
-
-  it("reads the role, and keeps Immortal whatever the older links say", () => {
-    expect(parseFilters({ bracket: "divine", role: "3" })).toMatchObject({
-      bracket: "immortal",
-      role: 3,
+  it("reads the role and the period of the path, in any order", () => {
+    expect(parseFilters(["mid", "7d"])).toMatchObject({ role: 2, period: "7d" });
+    expect(parseFilters(["14d", "hard-support"])).toMatchObject({
+      role: 5,
+      period: "14d",
     });
-    expect(parseFilters({ bracket: "all" }).bracket).toBe("immortal");
+    expect(parseFilters(["14d"])).toMatchObject({ role: undefined, period: "14d" });
   });
 
-  it("ignores the removed filters and invalid values", () => {
-    expect(
-      parseFilters({ source: "pro", min: "100", bracket: "ancient", role: "6" }),
-    ).toEqual(parseFilters({}));
+  it("rejects an unknown segment or two of a kind (404)", () => {
+    expect(parseFilters(["pro"])).toBeNull();
+    expect(parseFilters(["30d"])).toBeNull();
+    // the latest day is the default: never in the path
+    expect(parseFilters(["1d"])).toBeNull();
+    expect(parseFilters(["mid", "carry"])).toBeNull();
+  });
+});
+
+describe("legacyFilters", () => {
+  it("reads the query of the older links, to redirect them", () => {
+    expect(legacyFilters({ role: "2", period: "7d" })).toMatchObject({
+      role: 2,
+      period: "7d",
+    });
+    // "all" and invalid values: the defaults
+    expect(legacyFilters({ role: "all", period: "30d" })).toMatchObject({
+      role: undefined,
+      period: "1d",
+    });
+    expect(legacyFilters({ role: ["4", "2"] })?.role).toBe(4);
   });
 
-  it("reads all roles, from older links, as the default role", () => {
-    expect(parseFilters({ role: "all" }).role).toBeUndefined();
-  });
-
-  it("uses the first value of a repeated parameter", () => {
-    expect(parseFilters({ role: ["2", "4"] }).role).toBe(2);
+  it("is null without the older parameters", () => {
+    expect(legacyFilters({})).toBeNull();
+    expect(legacyFilters({ name: "x" })).toBeNull();
   });
 });
 
 describe("filterHref", () => {
-  const defaults = parseFilters({});
+  const defaults = parseFilters()!;
 
-  it("leaves the defaults out of the URL", () => {
-    expect(filterHref("/meta", defaults, {})).toBe("/meta");
+  it("leaves the defaults out of the path", () => {
+    expect(filterHref("/dota2/meta", defaults, {})).toBe("/dota2/meta");
   });
 
-  it("leaves the rank out of the URL (always Immortal)", () => {
-    expect(filterHref("/heroes/axe", defaults, { role: 1 })).toBe(
-      "/heroes/axe?role=1",
-    );
-  });
-
-  it("removes a filter set to empty", () => {
-    const filters = parseFilters({ role: "2" });
-    expect(filterHref("/meta", filters, { role: undefined })).toBe("/meta");
-  });
-
-  it("keeps a period other than the latest day in the URL", () => {
+  it("writes the role, then the period", () => {
     expect(filterHref("/dota2/meta", defaults, { period: "7d", role: 2 })).toBe(
-      "/dota2/meta?role=2&period=7d",
+      "/dota2/meta/mid/7d",
+    );
+    expect(filterHref("/dota2/heroes/axe", defaults, { role: 1 })).toBe(
+      "/dota2/heroes/axe/carry",
     );
     expect(filterHref("/dota2/meta", defaults, { period: "1d" })).toBe(
       "/dota2/meta",
     );
   });
 
+  it("removes a filter set to empty", () => {
+    const filters = parseFilters(["mid"])!;
+    expect(filterHref("/dota2/meta", filters, { role: undefined })).toBe(
+      "/dota2/meta",
+    );
+  });
+
   it("keeps the role and the period in the link to a hero", () => {
     expect(
-      filterHref(
-        "/dota2/heroes/axe",
-        parseFilters({ role: "2", period: "7d" }),
-        {},
-      ),
-    ).toBe("/dota2/heroes/axe?role=2&period=7d");
+      filterHref("/dota2/heroes/axe", parseFilters(["support", "7d"])!, {}),
+    ).toBe("/dota2/heroes/axe/support/7d");
+  });
+
+  it("gives only the segments with an empty path (links to other heroes)", () => {
+    expect(filterHref("", { ...defaults, period: "14d" }, {})).toBe("/14d");
+    expect(filterHref("", defaults, {})).toBe("");
   });
 });

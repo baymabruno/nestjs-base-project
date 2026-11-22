@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { LinkPending } from "@/components/link-pending";
-import { notFound } from "next/navigation";
-import { AbilitiesCard, TalentsCard } from "./abilities";
-import { BuildItems } from "./build-items";
-import { Combats } from "./combats";
-import { HeroBanner } from "./hero-banner";
-import { visibleRoles } from "./roles";
+import { notFound, permanentRedirect } from "next/navigation";
+import { AbilitiesCard, TalentsCard } from "../abilities";
+import { BuildItems } from "../build-items";
+import { Combats } from "../combats";
+import { HeroBanner } from "../hero-banner";
+import { visibleRoles } from "../roles";
 import { ApiError } from "@/lib/api";
 import {
   getHeroAbilities,
@@ -18,7 +18,11 @@ import {
   getMetaHeroes,
 } from "@/games/dota2/api";
 import { PeriodTabs } from "@/games/dota2/components/period-tabs";
-import { filterHref, parseFilters } from "@/games/dota2/filters";
+import {
+  filterHref,
+  legacyFilters,
+  parseFilters,
+} from "@/games/dota2/filters";
 import {
   bracketLabel,
   heroImage,
@@ -36,7 +40,8 @@ const ATTRIBUTES: Record<string, string> = {
 };
 
 type Props = {
-  params: Promise<{ slug: string }>;
+  /** the hero, then its role and the period: /dota2/heroes/pudge/support/7d */
+  params: Promise<{ slug: string; filters?: string[] }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
@@ -56,10 +61,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function HeroPage({ params, searchParams }: Props) {
-  const { slug } = await params;
-  const filters = parseFilters(await searchParams);
-  const { source, bracket, minMatches } = filters;
+  const { slug, filters: segments } = await params;
   const path = `/dota2/heroes/${slug}`;
+  // an older link with the filters in the query: to the path
+  const legacy = legacyFilters(await searchParams);
+  if (legacy) permanentRedirect(filterHref(path, legacy, {}));
+  const filters = parseFilters(segments);
+  if (!filters) notFound();
+  // one address per page: the filters in their order
+  const canonical = filterHref(path, filters, {});
+  if (canonical !== [path, ...(segments ?? [])].join("/")) {
+    permanentRedirect(canonical);
+  }
+  const { source, bracket, minMatches } = filters;
 
   let data;
   try {
@@ -143,7 +157,7 @@ export default async function HeroPage({ params, searchParams }: Props) {
                 enemies={matchups.enemies}
                 allies={matchups.allies}
                 // the period goes to the other heroes; their role is theirs
-                linkQuery={filterHref("", { ...filters, role: undefined }, {})}
+                linkSuffix={filterHref("", { ...filters, role: undefined }, {})}
               />
             }
             period={`${rolePeriodShort(roles.period)}${days ? ` (${days})` : ""} · ${bracketLabel(filters.bracket)}${roles.includesPreviousPatch ? "*" : ""}`}

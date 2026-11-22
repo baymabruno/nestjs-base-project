@@ -55,18 +55,18 @@ function pick(matchups: Matchup[]): { best: Matchup[]; worst: Matchup[] } {
 function Side({
   heroes,
   word,
-  linkQuery,
+  linkSuffix,
 }: {
   heroes: Matchup[];
   word: string;
-  linkQuery: string;
+  linkSuffix: string;
 }) {
   return (
     <ol className="combat-side">
       {heroes.map((matchup) => (
         <li key={matchup.id}>
           <Link
-            href={`/dota2/heroes/${heroSlug(matchup.name)}${linkQuery}`}
+            href={`/dota2/heroes/${heroSlug(matchup.name)}${linkSuffix}`}
             title={`${matchup.localizedName}: ${delta(matchup.delta)} p.p. ${word} ele (${percent(matchup.winRate)} de win rate em ${integer(matchup.matches)} partidas)`}
           >
             <Image
@@ -97,13 +97,13 @@ export function Combats({
   heroWinRate,
   enemies,
   allies,
-  linkQuery,
+  linkSuffix,
 }: {
   heroWinRate: number;
   enemies: Matchup[];
   allies: Matchup[];
-  /** the query of the links to the heroes ("?period=7d"), "" for none */
-  linkQuery: string;
+  /** the end of the links to the heroes ("/7d"), "" for none */
+  linkSuffix: string;
 }) {
   const [view, setView] = useState<View>("against");
   const { best, worst } = pick(view === "against" ? enemies : allies);
@@ -139,12 +139,12 @@ export function Combats({
         <div className="combat-row">
           <div className="combat-group good">
             <h3>Melhor {word}</h3>
-            <Side heroes={best} word={word} linkQuery={linkQuery} />
+            <Side heroes={best} word={word} linkSuffix={linkSuffix} />
           </div>
           <span className="combat-divider" aria-hidden="true" />
           <div className="combat-group bad">
             <h3>Pior {word}</h3>
-            <Side heroes={worst} word={word} linkQuery={linkQuery} />
+            <Side heroes={worst} word={word} linkSuffix={linkSuffix} />
           </div>
         </div>
       )}

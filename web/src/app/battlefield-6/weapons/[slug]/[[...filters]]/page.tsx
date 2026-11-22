@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { Loadouts } from "./loadouts";
+import { notFound, permanentRedirect } from "next/navigation";
+import { Loadouts } from "../loadouts";
+import {
+  legacyWeaponFilters,
+  parseWeaponWindow,
+  weaponHref,
+} from "@/games/battlefield6/filters";
 import { LinkPending } from "@/components/link-pending";
 import { ApiError } from "@/lib/api";
 import {
   windowPhrase,
   DEFAULT_WINDOW,
   getWeapon,
-  parseWindow,
   rangeLabel,
   RANGES,
   typeLabel,
@@ -20,7 +24,8 @@ import { decimal, integer, percent } from "@/lib/format";
 import { ttkLabel } from "@/games/battlefield6/format";
 
 type Props = {
-  params: Promise<{ slug: string }>;
+  /** the weapon, then the window: /battlefield-6/weapons/m433/7d */
+  params: Promise<{ slug: string; filters?: string[] }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
@@ -246,8 +251,12 @@ function Specs({ specs }: { specs: NonNullable<WeaponDetails["specs"]> }) {
 }
 
 export default async function WeaponPage({ params, searchParams }: Props) {
-  const { slug } = await params;
-  const window = parseWindow((await searchParams).window);
+  const { slug, filters } = await params;
+  // an older link with the window in the query: to the path
+  const legacy = legacyWeaponFilters(await searchParams);
+  if (legacy) permanentRedirect(weaponHref(slug, legacy.window));
+  const window = parseWeaponWindow(filters);
+  if (!window) notFound();
 
   let data: WeaponDetails | null;
   try {
@@ -313,12 +322,8 @@ export default async function WeaponPage({ params, searchParams }: Props) {
         {WINDOWS.map((tab) => (
           <Link
             key={tab.value}
-            href={
-              tab.value === DEFAULT_WINDOW
-                ? `/battlefield-6/weapons/${slug}`
-                : `/battlefield-6/weapons/${slug}?window=${tab.value}`
-            }
-            aria-selected={tab.value === window}
+            href={weaponHref(slug, tab.value)}
+            aria-current={tab.value === window ? "page" : undefined}
             scroll={false}
           >
             {tab.label}

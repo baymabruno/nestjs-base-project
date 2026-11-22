@@ -291,22 +291,6 @@ export async function getWeapon(
   }
 }
 
-/** The range of the URL (?range=short); none: all the ranges */
-export const parseRange = (
-  value: string | string[] | undefined,
-): Range | undefined => {
-  const raw = Array.isArray(value) ? value[0] : value;
-  return RANGES.find((item) => item.value === raw)?.value;
-};
-
-/** The window of the URL (?window=24h); the current base by default */
-export const parseWindow = (
-  value: string | string[] | undefined,
-): MetaWindow => {
-  const raw = Array.isArray(value) ? value[0] : value;
-  return WINDOWS.find((item) => item.value === raw)?.value ?? DEFAULT_WINDOW;
-};
-
 /** A player of the sample; null when it is not in it */
 export async function getPlayer(id: string): Promise<PlayerDetails | null> {
   if (!/^\d{1,19}$/.test(id)) return null;

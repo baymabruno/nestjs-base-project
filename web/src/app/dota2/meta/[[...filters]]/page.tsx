@@ -8,7 +8,13 @@ import {
   type Position,
   type Roles,
 } from "@/games/dota2/api";
-import { parseFilters, type Filters } from "@/games/dota2/filters";
+import { notFound, permanentRedirect } from "next/navigation";
+import {
+  filterHref,
+  legacyFilters,
+  parseFilters,
+  type Filters,
+} from "@/games/dota2/filters";
 import {
   bracketLabel,
   periodDays,
@@ -16,8 +22,8 @@ import {
   roleName,
 } from "@/games/dota2/format";
 import { integer } from "@/lib/format";
-import { HeroTable } from "./hero-table";
-import { TopRoles } from "./top-roles";
+import { HeroTable } from "../hero-table";
+import { TopRoles } from "../top-roles";
 
 export const metadata: Metadata = { title: "Meta" };
 
@@ -148,11 +154,24 @@ function Legend({ draftMatches }: { draftMatches: number }) {
 }
 
 export default async function MetaPage({
+  params,
   searchParams,
 }: {
+  /** the role and the period, e.g. /dota2/meta/mid/7d */
+  params: Promise<{ filters?: string[] }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const parsed = parseFilters(await searchParams);
+  // an older link with the filters in the query: to the path
+  const legacy = legacyFilters(await searchParams);
+  if (legacy) permanentRedirect(filterHref("/dota2/meta", legacy, {}));
+  const segments = (await params).filters ?? [];
+  const parsed = parseFilters(segments);
+  if (!parsed) notFound();
+  // one address per page: the filters in their order (/mid/7d, not /7d/mid)
+  const canonical = filterHref("/dota2/meta", parsed, {});
+  if (canonical !== ["/dota2/meta", ...segments].join("/")) {
+    permanentRedirect(canonical);
+  }
   // the page opens in Carry: a role is always chosen
   const filters = { ...parsed, role: parsed.role ?? (1 as const) };
 
