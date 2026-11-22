@@ -52,13 +52,21 @@ function pick(matchups: Matchup[]): { best: Matchup[]; worst: Matchup[] } {
  * with) it, in a bar and in numbers; the difference and the matches in the
  * tooltip
  */
-function Side({ heroes, word }: { heroes: Matchup[]; word: string }) {
+function Side({
+  heroes,
+  word,
+  linkQuery,
+}: {
+  heroes: Matchup[];
+  word: string;
+  linkQuery: string;
+}) {
   return (
     <ol className="combat-side">
       {heroes.map((matchup) => (
         <li key={matchup.id}>
           <Link
-            href={`/dota2/heroes/${heroSlug(matchup.name)}`}
+            href={`/dota2/heroes/${heroSlug(matchup.name)}${linkQuery}`}
             title={`${matchup.localizedName}: ${delta(matchup.delta)} p.p. ${word} ele (${percent(matchup.winRate)} de win rate em ${integer(matchup.matches)} partidas)`}
           >
             <Image
@@ -89,10 +97,13 @@ export function Combats({
   heroWinRate,
   enemies,
   allies,
+  linkQuery,
 }: {
   heroWinRate: number;
   enemies: Matchup[];
   allies: Matchup[];
+  /** the query of the links to the heroes ("?period=7d"), "" for none */
+  linkQuery: string;
 }) {
   const [view, setView] = useState<View>("against");
   const { best, worst } = pick(view === "against" ? enemies : allies);
@@ -128,12 +139,12 @@ export function Combats({
         <div className="combat-row">
           <div className="combat-group good">
             <h3>Melhor {word}</h3>
-            <Side heroes={best} word={word} />
+            <Side heroes={best} word={word} linkQuery={linkQuery} />
           </div>
           <span className="combat-divider" aria-hidden="true" />
           <div className="combat-group bad">
             <h3>Pior {word}</h3>
-            <Side heroes={worst} word={word} />
+            <Side heroes={worst} word={word} linkQuery={linkQuery} />
           </div>
         </div>
       )}

@@ -1,5 +1,7 @@
 // Images of the Steam CDN and labels of the Dota 2 pages
 
+import type { Position, RolePeriod } from "./api";
+
 const STEAM_CDN = "https://cdn.cloudflare.steamstatic.com";
 
 /** URL path of a hero page, from the internal name: /dota2/heroes/antimage */
@@ -37,9 +39,6 @@ const BOOTS = new Set([
   "boots_of_bearing",
 ]);
 
-/** Whether the item is boots (the plain Boots of Speed included) */
-export const isBoots = (name: string) => name === "boots" || BOOTS.has(name);
-
 /** Whether the item is upgraded boots (not the plain Boots of Speed) */
 export const isUpgradedBoots = (name: string) => BOOTS.has(name);
 
@@ -49,28 +48,6 @@ export const talentTreeIcon = `${STEAM_CDN}/apps/dota2/images/dota_react/icons/t
 /** Ability icon on the Steam CDN (talents have none) */
 export const abilityImage = (name: string) =>
   `${STEAM_CDN}/apps/dota2/images/dota_react/abilities/${name}.png`;
-
-/** Seconds -> "12:30" (negative: before the horn, "-0:45") */
-export const gameTime = (seconds: number) => {
-  const sign = seconds < 0 ? "-" : "";
-  const total = Math.abs(Math.round(seconds));
-  return `${sign}${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-};
-
-/**
- * Period of the statistics: public matches of the last hours, pro matches of
- * the whole patch
- */
-export const periodLabel = (
-  source: "pro" | "public" | undefined,
-  publicHours: number,
-  patch: string | undefined,
-) => {
-  const pro = patch ?? "atual";
-  if (source === "pro") return `Patch ${pro}`;
-  if (source === "public") return `Últimas ${publicHours} h`;
-  return `${publicHours} h (públicas) · patch ${pro} (pro)`;
-};
 
 /** Rank brackets of the STRATZ data (by role): empty means both */
 export const bracketLabel = (bracket: "divine" | "immortal" | undefined) =>
@@ -86,15 +63,31 @@ export const bracketLabel = (bracket: "divine" | "immortal" | undefined) =>
  */
 export const scoreLabel = (score: number) => Math.min(99, score);
 
-/** The period of the data by role, as a label: "Últimos 7 dias" */
-export const rolePeriodLabel = (period: "1d" | "7d" | "14d") =>
-  period === "1d"
-    ? "Último dia"
-    : `Últimos ${period === "7d" ? 7 : 14} dias`;
+/** Names of the roles (positions 1 to 5) */
+export const ROLE_NAMES = [
+  "Carry",
+  "Mid",
+  "Offlane",
+  "Support",
+  "Hard Support",
+] as const;
 
-/** The period in a few words, for a line of text: "7 dias" */
-export const rolePeriodShort = (period: "1d" | "7d" | "14d") =>
-  period === "1d" ? "Último dia" : `${period === "7d" ? 7 : 14} dias`;
+/** Name of a role: roleName(1) -> "Carry" */
+export const roleName = (position: Position) => ROLE_NAMES[position - 1];
+
+/** Days of each period of the data by role (STRATZ), in the order of the tabs */
+export const PERIOD_DAYS = { "1d": 1, "7d": 7, "14d": 14 } as const satisfies Record<
+  RolePeriod,
+  number
+>;
+
+/** The period in a few words, as in its tab: "Último dia", "7 dias" */
+export const rolePeriodShort = (period: RolePeriod) =>
+  period === "1d" ? "Último dia" : `${PERIOD_DAYS[period]} dias`;
+
+/** The period as a label: "Último dia", "Últimos 7 dias" */
+export const rolePeriodLabel = (period: RolePeriod) =>
+  period === "1d" ? "Último dia" : `Últimos ${PERIOD_DAYS[period]} dias`;
 
 /**
  * The days of a period (whole UTC days): "21/11", "15 a 21/11" in the same

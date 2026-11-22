@@ -1,17 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { periodDays, periodLabel } from "./format";
+import { periodDays, rolePeriodLabel, rolePeriodShort } from "./format";
 
-describe("periodLabel", () => {
-  it("shows the window of each source", () => {
-    expect(periodLabel("public", 24, "7.41")).toBe("Últimas 24 h");
-    expect(periodLabel("pro", 24, "7.41")).toBe("Patch 7.41");
-    expect(periodLabel(undefined, 24, "7.41")).toBe(
-      "24 h (públicas) · patch 7.41 (pro)",
-    );
-  });
-
-  it("works before the first calculation, without a patch", () => {
-    expect(periodLabel("pro", 24, undefined)).toBe("Patch atual");
+describe("period labels", () => {
+  it("names each period as its tab and as a label", () => {
+    expect(rolePeriodShort("1d")).toBe("Último dia");
+    expect(rolePeriodShort("14d")).toBe("14 dias");
+    expect(rolePeriodLabel("7d")).toBe("Últimos 7 dias");
+    expect(rolePeriodLabel("1d")).toBe("Último dia");
   });
 });
 

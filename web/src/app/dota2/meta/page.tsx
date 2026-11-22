@@ -5,17 +5,21 @@ import {
   getMetaHeroes,
   getRoles,
   type MetaHeroes,
+  type Position,
   type Roles,
 } from "@/games/dota2/api";
 import { parseFilters, type Filters } from "@/games/dota2/filters";
-import { bracketLabel, periodDays, rolePeriodLabel } from "@/games/dota2/format";
+import {
+  bracketLabel,
+  periodDays,
+  rolePeriodLabel,
+  roleName,
+} from "@/games/dota2/format";
 import { integer } from "@/lib/format";
 import { HeroTable } from "./hero-table";
 import { TopRoles } from "./top-roles";
 
 export const metadata: Metadata = { title: "Meta" };
-
-const ROLE_NAMES = ["Carry", "Mid", "Offlane", "Support", "Hard Support"];
 
 /**
  * The table below follows the role chosen in the tabs (STRATZ data), with
@@ -27,7 +31,7 @@ function RoleSection({
   roles,
   allRoles,
 }: {
-  filters: Filters;
+  filters: Filters & { role: Position };
   roles: Roles;
   allRoles: MetaHeroes;
 }) {
@@ -38,11 +42,12 @@ function RoleSection({
     .filter((hero) => hero.matches >= filters.minMatches)
     .map((hero) => ({ ...hero, durations: durations.get(hero.id) ?? null }));
   const stats = [
-    { label: "Função", value: ROLE_NAMES[(filters.role ?? 1) - 1] },
+    { label: "Função", value: roleName(filters.role) },
     { label: "Período (STRATZ)", value: rolePeriodLabel(roles.period) },
     { label: "Partidas na função", value: integer(roles.matches) },
     { label: "Heróis exibidos", value: integer(heroes.length) },
   ];
+  const days = periodDays(roles.from, roles.day);
   return (
     <>
       <h2 className="section-title">
@@ -62,21 +67,17 @@ function RoleSection({
         <HeroTable
           key={`${filters.role}-${filters.bracket}-${filters.period}`}
           heroes={heroes}
-          period={filters.period}
+          filters={filters}
         />
       ) : (
-        <>
-          <p className="notice">
-            Ainda não há partidas nesta função.
-          </p>
-        </>
+        <p className="notice">Ainda não há partidas nesta função.</p>
       )}
       <p className="hint">
         Dados do STRATZ: partidas ranqueadas {bracketLabel(filters.bracket)}{" "}
-        {roles.period === "1d" ? "do último dia completo" : `dos ${roles.period === "7d" ? 7 : 14} últimos dias completos`}{" "}
-        ({periodDays(roles.from, roles.day)}, UTC) em que o herói jogou nesta
-        função, com todos os heróis; a nota compara os heróis da função (o
-        melhor fica com 99), e as amostras pequenas pesam menos.
+        em que o herói jogou nesta função, com todos os heróis, em dias
+        completos (UTC): {rolePeriodLabel(roles.period).toLowerCase()}
+        {days && ` (${days})`}. A nota compara os heróis da função (o melhor
+        fica com 99), e as amostras pequenas pesam menos.
         {roles.includesPreviousPatch &&
           " O período inclui dias do patch anterior."}{" "}
         O STRATZ não informa a duração por função, então as colunas de duração
@@ -156,7 +157,7 @@ export default async function MetaPage({
   const filters = { ...parsed, role: parsed.role ?? (1 as const) };
 
   let data: MetaHeroes;
-  let roles: Roles | null;
+  let roles: Roles;
   try {
     [data, roles] = await Promise.all([
       getMetaHeroes({
@@ -164,14 +165,11 @@ export default async function MetaPage({
         bracket: filters.bracket,
         minMatches: filters.minMatches,
       }),
-      // STRATZ covers ranked public matches only
-      filters.source === "pro"
-        ? null
-        : getRoles({
-            position: filters.role,
-            bracket: filters.bracket,
-            period: filters.period,
-          }),
+      getRoles({
+        position: filters.role,
+        bracket: filters.bracket,
+        period: filters.period,
+      }),
     ]);
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
@@ -193,13 +191,10 @@ export default async function MetaPage({
         Os heróis mais fortes do momento, em partidas de alto rank, no período
         escolhido.
       </p>
-      {filters.source !== "pro" && (
-        <TopRoles filters={filters} roles={roles} />
-      )}
-      {roles?.available ? (
+      {/* without data by role, TopRoles says so */}
+      <TopRoles filters={filters} roles={roles} />
+      {roles.available && (
         <RoleSection filters={filters} roles={roles} allRoles={data} />
-      ) : (
-        <p className="notice">Os dados por função ainda não estão disponíveis.</p>
       )}
       <Legend draftMatches={data.draftMatches} />
     </>

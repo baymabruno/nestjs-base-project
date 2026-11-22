@@ -10,10 +10,10 @@ import type {
   MetaHero,
   Position,
 } from "@/games/dota2/api";
-import { heroRender, scoreLabel } from "@/games/dota2/format";
+import { heroRender, roleName, scoreLabel } from "@/games/dota2/format";
 import { integer, percent } from "@/lib/format";
 import { HeroPanel } from "./hero-panel";
-import { LANE_RESULTS, LaneHeroes, ROLE_NAMES } from "./roles";
+import { LANE_RESULTS, LaneHeroes } from "./roles";
 
 // the duration bars reach the edge at 15 points from 50%
 const DURATION_SPAN = 0.15;
@@ -105,61 +105,54 @@ function LanePanel({
   lane: HeroLane | null;
   position: Position;
 }) {
-  if (!lane) {
-    return (
-      <HeroPanel
-        title="Fase de rotas"
-        icon={<Route className="title-icon" aria-hidden="true" />}
-        source={{
-          label: "7d · função",
-          detail: `Rotas de ${ROLE_NAMES[position - 1]} em partidas ranqueadas da última semana (STRATZ)`,
-        }}
-      >
-        <p className="muted combat-empty">
-          Sem dados de rota desta função no STRATZ no momento.
-        </p>
-      </HeroPanel>
-    );
-  }
-  const total = LANE_RESULTS.reduce(
-    (sum, result) => sum + result.value(lane),
-    0,
-  );
-  const results = LANE_RESULTS.map((result) => ({
-    ...result,
-    share: total > 0 ? result.value(lane) / total : 0,
-  }));
+  const role = roleName(position);
+  const total = lane
+    ? LANE_RESULTS.reduce((sum, result) => sum + result.value(lane), 0)
+    : 0;
   return (
     <HeroPanel
       title="Fase de rotas"
       icon={<Route className="title-icon" aria-hidden="true" />}
       source={{
         label: "7d · função",
-        detail: `${integer(lane.matches)} rotas de ${ROLE_NAMES[position - 1]} em partidas ranqueadas da última semana (STRATZ; Divine e Immortal juntos: o STRATZ não separa os dois nesses dados)`,
+        detail: lane
+          ? `${integer(lane.matches)} rotas de ${role} em partidas ranqueadas da última semana (STRATZ; Divine e Immortal juntos: o STRATZ não separa os dois nesses dados)`
+          : `Rotas de ${role} em partidas ranqueadas da última semana (STRATZ)`,
       }}
     >
-      <div className="lane-bar" aria-hidden="true">
-        {results.map((result) =>
-          result.share > 0 ? (
-            <span
-              key={result.mark}
-              className={result.className}
-              style={{ width: `${result.share * 100}%` }}
-            />
-          ) : null,
-        )}
-      </div>
-      <div className="lane-legend">
-        {results.map((result) => (
-          <div key={result.mark} title={result.title}>
-            <span className={`lane-mark ${result.className}`}>
-              {result.mark}
-            </span>
-            <span>{percent(result.share, 0)}</span>
+      {lane ? (
+        <>
+          <div className="lane-bar" aria-hidden="true">
+            {LANE_RESULTS.map((result) => {
+              const share = total > 0 ? result.value(lane) / total : 0;
+              return share > 0 ? (
+                <span
+                  key={result.mark}
+                  className={result.className}
+                  style={{ width: `${share * 100}%` }}
+                />
+              ) : null;
+            })}
           </div>
-        ))}
-      </div>
-      <LaneHeroes lane={lane} position={position} />
+          <div className="lane-legend">
+            {LANE_RESULTS.map((result) => (
+              <div key={result.mark} title={result.title}>
+                <span className={`lane-mark ${result.className}`}>
+                  {result.mark}
+                </span>
+                <span>
+                  {percent(total > 0 ? result.value(lane) / total : 0, 0)}
+                </span>
+              </div>
+            ))}
+          </div>
+          <LaneHeroes lane={lane} position={position} />
+        </>
+      ) : (
+        <p className="muted combat-empty">
+          Sem dados de rota desta função no STRATZ no momento.
+        </p>
+      )}
     </HeroPanel>
   );
 }
@@ -205,7 +198,7 @@ export function HeroBanner({
   /** a note on the period, in the tooltip */
   periodDetail?: string;
 }) {
-  const roleName = role ? ROLE_NAMES[role.position - 1] : "";
+  const selectedName = role ? roleName(role.position) : "";
   return (
     <section className="hero-banner" id="visao-geral">
       <div className="hero-banner-render">
@@ -226,7 +219,7 @@ export function HeroBanner({
           {role && role.score !== null && (
             <span
               className={`hero-score tier-${role.tier} hero-banner-score`}
-              title={`Nota como ${roleName}`}
+              title={`Nota como ${selectedName}`}
             >
               {role.tier}
               <strong>{scoreLabel(role.score)}</strong>
@@ -253,7 +246,7 @@ export function HeroBanner({
               title={`${integer(option.matches)} partidas nesta função`}
             >
               <RoleIcon position={option.position} className="hero-role-icon" />
-              {ROLE_NAMES[option.position - 1]}
+              {roleName(option.position)}
               <LinkPending />
             </Link>
           ))}

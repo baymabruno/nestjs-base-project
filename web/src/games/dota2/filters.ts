@@ -1,4 +1,5 @@
 import type { Bracket, Position, RolePeriod, Source } from "@/games/dota2/api";
+import { PERIOD_DAYS } from "@/games/dota2/format";
 
 // Filters of the meta and hero pages, kept in the URL
 
@@ -9,11 +10,7 @@ const BRACKET: Bracket = "immortal";
 const MIN_MATCHES = 1;
 
 /** Periods of the data by role (STRATZ), in the order of the tabs */
-export const ROLE_PERIODS = [
-  { value: "1d", label: "Último dia" },
-  { value: "7d", label: "7 dias" },
-  { value: "14d", label: "14 dias" },
-] as const satisfies readonly { value: RolePeriod; label: string }[];
+export const ROLE_PERIODS = Object.keys(PERIOD_DAYS) as RolePeriod[];
 const DEFAULT_PERIOD: RolePeriod = "1d";
 
 export interface Filters {
@@ -46,10 +43,7 @@ const oneOf = <T extends string | number>(
 export function parseFilters(params: SearchParams): Filters {
   // "all", from older links, is the default role of the page
   const role = oneOf(first(params.role), ["1", "2", "3", "4", "5"] as const);
-  const period = oneOf(
-    first(params.period),
-    ROLE_PERIODS.map((option) => option.value),
-  );
+  const period = oneOf(first(params.period), ROLE_PERIODS);
   return {
     source: SOURCE,
     bracket: BRACKET,

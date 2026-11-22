@@ -4,19 +4,19 @@ import { Trophy } from "lucide-react";
 import { LinkPending } from "@/components/link-pending";
 import { RoleIcon } from "@/games/dota2/components/role-icon";
 import type { Position, RoleHero, Roles } from "@/games/dota2/api";
-import { filterHref, ROLE_PERIODS, type Filters } from "@/games/dota2/filters";
-import { heroRender, heroSlug, scoreLabel } from "@/games/dota2/format";
+import { PeriodTabs } from "@/games/dota2/components/period-tabs";
+import { filterHref, type Filters } from "@/games/dota2/filters";
+import {
+  heroRender,
+  heroSlug,
+  rolePeriodLabel,
+  ROLE_NAMES,
+  roleName,
+  scoreLabel,
+} from "@/games/dota2/format";
 import type { Tier } from "@/lib/api";
 import { integer, percent } from "@/lib/format";
 
-const ROLES: { value: Position; label: string }[] = [
-  { value: 1, label: "Carry" },
-  { value: 2, label: "Mid" },
-  { value: 3, label: "Offlane" },
-  { value: 4, label: "Support" },
-  { value: 5, label: "Hard Support" },
-];
-const ROLE_NAMES = ["Carry", "Mid", "Offlane", "Support", "Hard Support"];
 // cards: 3 columns and 2 rows; on a phone, 2 columns and 3 rows
 const CARDS = 6;
 
@@ -40,7 +40,7 @@ function Card({
     >
       <LinkPending />
       <div className="role-card-text">
-        <span className="role-card-role">{ROLE_NAMES[position - 1]}</span>
+        <span className="role-card-role">{roleName(position)}</span>
         <span className="role-card-name">{hero.localizedName}</span>
         {/* the win rate and the score, side by side */}
         <div className="role-card-stats">
@@ -88,11 +88,11 @@ export function TopRoles({
   /** with the role chosen (Carry when none) */
   filters: Filters & { role: Position };
   /** the role chosen (STRATZ) */
-  roles: Roles | null;
+  roles: Roles;
 }) {
   const role = filters.role;
   // the ranked heroes only: those with a score (more than 100 matches)
-  const cards = (roles?.heroes ?? [])
+  const cards = roles.heroes
     .filter(
       (hero): hero is RankedHero =>
         hero.score !== null && hero.tier !== null,
@@ -108,42 +108,37 @@ export function TopRoles({
   return (
     <section className="top-roles">
       <div className="role-tabs" role="tablist" aria-label="Função">
-        {ROLES.map((tab) => (
-          <Link
-            key={tab.label}
-            href={filterHref("/dota2/meta", filters, { role: tab.value })}
-            role="tab"
-            aria-selected={tab.value === role}
-            scroll={false}
-          >
-            {tab.label}
-            <LinkPending />
-          </Link>
-        ))}
+        {ROLE_NAMES.map((name, index) => {
+          const position = (index + 1) as Position;
+          return (
+            <Link
+              key={name}
+              href={filterHref("/dota2/meta", filters, { role: position })}
+              role="tab"
+              aria-selected={position === role}
+              scroll={false}
+            >
+              {name}
+              <LinkPending />
+            </Link>
+          );
+        })}
       </div>
-      <nav className="role-tabs window-tabs" aria-label="Período">
-        {ROLE_PERIODS.map((tab) => (
-          <Link
-            key={tab.value}
-            href={filterHref("/dota2/meta", filters, { period: tab.value })}
-            aria-selected={tab.value === filters.period}
-            scroll={false}
-          >
-            {tab.label}
-            <LinkPending />
-          </Link>
-        ))}
-      </nav>
+      <PeriodTabs path="/dota2/meta" filters={filters} />
       <h2 className="section-title">
         <Trophy className="title-icon" aria-hidden="true" />
         Top heróis
       </h2>
-      {!roles?.available ? (
+      {!roles.available ? (
         <p className="notice">
           Os dados por função ainda não estão disponíveis.
         </p>
       ) : cards.length === 0 ? (
-        <p className="notice">Ainda não há partidas para esta função.</p>
+        <p className="notice">
+          {roles.heroes.length === 0
+            ? "Ainda não há partidas para esta função."
+            : "Nenhum herói com mais de 100 partidas nesta função no período."}
+        </p>
       ) : (
         <>
           <div className="role-cards">
@@ -153,7 +148,8 @@ export function TopRoles({
           </div>
           <p className="hint">
             Os heróis de maior nota da função, em partidas ranqueadas Immortal
-            (All Pick) {filters.period === "1d" ? "do último dia" : `dos últimos ${filters.period === "7d" ? 7 : 14} dias`}, com dados do{" "}
+            (All Pick), período: {rolePeriodLabel(filters.period).toLowerCase()},
+            com dados do{" "}
             <a href="https://stratz.com" target="_blank" rel="noreferrer">
               STRATZ
             </a>

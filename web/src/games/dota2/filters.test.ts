@@ -66,4 +66,14 @@ describe("filterHref", () => {
       "/dota2/meta",
     );
   });
+
+  it("keeps the role and the period in the link to a hero", () => {
+    expect(
+      filterHref(
+        "/dota2/heroes/axe",
+        parseFilters({ role: "2", period: "7d" }),
+        {},
+      ),
+    ).toBe("/dota2/heroes/axe?role=2&period=7d");
+  });
 });

@@ -926,7 +926,8 @@ table.compact td {
   background: var(--border-strong);
 }
 
-.role-tabs a[aria-selected="true"] {
+.role-tabs a[aria-selected="true"],
+.role-tabs a[aria-current="page"] {
   background: var(--accent);
   color: var(--on-accent);
   box-shadow: none;
@@ -2100,15 +2101,11 @@ table.compact td {
   margin: 20px 0 0 24px;
 }
 
-/* a role without the lane phase (no STRATZ data for it): the combats take the
-   room of the missing panel, instead of the narrow column of the lane */
+/* a hero without the durations (not in the OpenDota data): the combats take
+   the room of the missing panel, instead of a narrow column */
 @media (min-width: 1101px) {
   .hero-panels > .hero-panel-combats:nth-child(2) {
     grid-column: 2 / -1;
-  }
-
-  .hero-panels > .hero-panel-combats:first-child {
-    grid-column: 1 / -1;
   }
 }
 
@@ -2467,7 +2464,7 @@ table.compact td {
     grid-column: 1 / -1;
   }
 
-  /* without the lane phase, the durations alone on their row, at full width */
+  /* two panels only: the first one alone on its row, at full width */
   .hero-panels:has(> .hero-panel-combats:nth-child(2)) > :first-child {
     grid-column: 1 / -1;
   }

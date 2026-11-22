@@ -7,7 +7,7 @@ import { AbilitiesCard, TalentsCard } from "./abilities";
 import { BuildItems } from "./build-items";
 import { Combats } from "./combats";
 import { HeroBanner } from "./hero-banner";
-import { ROLE_NAMES, visibleRoles } from "./roles";
+import { visibleRoles } from "./roles";
 import { ApiError } from "@/lib/api";
 import {
   getHeroAbilities,
@@ -17,12 +17,14 @@ import {
   getHeroRoles,
   getMetaHeroes,
 } from "@/games/dota2/api";
-import { filterHref, parseFilters, ROLE_PERIODS } from "@/games/dota2/filters";
+import { PeriodTabs } from "@/games/dota2/components/period-tabs";
+import { filterHref, parseFilters } from "@/games/dota2/filters";
 import {
   bracketLabel,
   heroImage,
   heroSlug,
   periodDays,
+  roleName as nameOfRole,
   rolePeriodShort,
 } from "@/games/dota2/format";
 
@@ -52,10 +54,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "Herói" };
   }
 }
-
-// ---- sections ----
-
-// ---- page ----
 
 export default async function HeroPage({ params, searchParams }: Props) {
   const { slug } = await params;
@@ -101,30 +99,20 @@ export default async function HeroPage({ params, searchParams }: Props) {
   const { listed, meta, matchups, abilities, roles, roleItems, role } = data;
   const hero = meta.heroes.find((other) => other.id === listed.id);
   const selected = roles.positions.find((other) => other.position === role);
-  const roleName = role && ROLE_NAMES[role - 1];
+  const roleName = role && nameOfRole(role);
+  const days = periodDays(roles.from, roles.day);
 
   return (
     <>
       <p className="breadcrumb">
-        <Link href="/dota2/meta">
+        {/* back with the period and the role of this page */}
+        <Link href={filterHref("/dota2/meta", filters, {})}>
           Meta
           <LinkPending />
         </Link>{" "}
         / {listed.localizedName}
       </p>
-      <nav className="role-tabs window-tabs" aria-label="Período">
-        {ROLE_PERIODS.map((tab) => (
-          <Link
-            key={tab.value}
-            href={filterHref(path, filters, { period: tab.value })}
-            aria-selected={tab.value === filters.period}
-            scroll={false}
-          >
-            {tab.label}
-            <LinkPending />
-          </Link>
-        ))}
-      </nav>
+      <PeriodTabs path={path} filters={filters} />
       {selected && roleItems && (
         <nav className="section-nav" aria-label="Seções">
           <a href="#visao-geral">Visão geral</a>
@@ -134,8 +122,7 @@ export default async function HeroPage({ params, searchParams }: Props) {
         </nav>
       )}
       {roles.available && role ? (
-        <>
-          <HeroBanner
+        <HeroBanner
             name={listed.name}
             localizedName={listed.localizedName}
             subtitle={
@@ -155,16 +142,17 @@ export default async function HeroPage({ params, searchParams }: Props) {
                 heroWinRate={matchups.hero.winRate}
                 enemies={matchups.enemies}
                 allies={matchups.allies}
+                // the period goes to the other heroes; their role is theirs
+                linkQuery={filterHref("", { ...filters, role: undefined }, {})}
               />
             }
-            period={`${rolePeriodShort(roles.period)} (${periodDays(roles.from, roles.day)}) · ${bracketLabel(filters.bracket)}${roles.includesPreviousPatch ? "*" : ""}`}
+            period={`${rolePeriodShort(roles.period)}${days ? ` (${days})` : ""} · ${bracketLabel(filters.bracket)}${roles.includesPreviousPatch ? "*" : ""}`}
             periodDetail={
               roles.includesPreviousPatch
                 ? "* O período inclui dias do patch anterior"
                 : undefined
             }
           />
-        </>
       ) : (
         <div className="hero-header">
           <Image

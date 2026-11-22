@@ -2,14 +2,6 @@ import Image from "next/image";
 import type { HeroLane, HeroRoles, Position } from "@/games/dota2/api";
 import { heroIcon } from "@/games/dota2/format";
 
-export const ROLE_NAMES = [
-  "Carry",
-  "Mid",
-  "Offlane",
-  "Support",
-  "Hard Support",
-];
-
 // roles shown: more than 100 matches, the cut of the scores (MIN_ROLE_MATCHES
 // of the API); the role selected is always shown
 const MIN_ROLE_MATCHES = 101;
