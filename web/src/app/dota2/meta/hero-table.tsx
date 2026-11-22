@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { LinkPending } from "@/components/link-pending";
 import { useMemo, useState } from "react";
-import type { DurationStats } from "@/games/dota2/api";
+import type { DurationStats, RolePeriod } from "@/games/dota2/api";
 import type { Tier } from "@/lib/api";
 import { heroImage, heroSlug, scoreLabel } from "@/games/dota2/format";
 import { integer, percent } from "@/lib/format";
@@ -16,8 +16,9 @@ export interface HeroRow {
   id: number;
   name: string;
   localizedName: string;
-  score: number;
-  tier: Tier;
+  /** null: too few matches in the role to rank (100 or fewer) */
+  score: number | null;
+  tier: Tier | null;
   matches: number;
   winRate: number;
   pickRate: number;
@@ -113,7 +114,14 @@ function DurationCell({ stats }: { stats: DurationStats | undefined }) {
  * Heroes of the meta page, with multi-column sorting: the same columns for
  * all roles and for a role
  */
-export function HeroTable({ heroes }: { heroes: HeroRow[] }) {
+export function HeroTable({
+  heroes,
+  period,
+}: {
+  heroes: HeroRow[];
+  /** the period of the page, kept in the links to the heroes */
+  period: RolePeriod;
+}) {
   // empty: the order of the API (score, highest first)
   const [rules, setRules] = useState<SortRule<SortKey>[]>([]);
   const [page, setPage] = useState(0);
@@ -214,19 +222,28 @@ export function HeroTable({ heroes }: { heroes: HeroRow[] }) {
                 <td className="rank">{placeOf.get(hero.id)}</td>
                 <td className="text-left">
                   <Link
-                    href={`/dota2/heroes/${heroSlug(hero.name)}`}
+                    href={`/dota2/heroes/${heroSlug(hero.name)}${period === "1d" ? "" : `?period=${period}`}`}
                     className="hero-cell"
                     title={hero.localizedName}
                   >
                     {/* the score is joined to the left of the portrait */}
                     <span className="hero-portrait">
-                      <span
-                        className={`hero-score tier-${hero.tier}`}
-                        title={`Nota ${scoreLabel(hero.score)} (tier ${hero.tier})`}
-                      >
-                        {hero.tier}
-                        <strong>{scoreLabel(hero.score)}</strong>
-                      </span>
+                      {hero.score === null || hero.tier === null ? (
+                        <span
+                          className="hero-score hero-score-none"
+                          title="Sem nota: 100 partidas ou menos na função"
+                        >
+                          <strong>–</strong>
+                        </span>
+                      ) : (
+                        <span
+                          className={`hero-score tier-${hero.tier}`}
+                          title={`Nota ${scoreLabel(hero.score)} (tier ${hero.tier})`}
+                        >
+                          {hero.tier}
+                          <strong>{scoreLabel(hero.score)}</strong>
+                        </span>
+                      )}
                       <Image
                         unoptimized
                         src={heroImage(hero.name)}

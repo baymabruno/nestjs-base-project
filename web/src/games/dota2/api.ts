@@ -194,14 +194,27 @@ export interface RoleHero {
   pickRate: number;
   /** pick rate plus the bans of the hero in the role's share of its picks */
   contestRate: number;
-  score: number;
-  tier: Tier;
+  /** null: 100 matches or fewer in the role, outside the ranking */
+  score: number | null;
+  tier: Tier | null;
 }
 
-export interface Roles {
-  available: boolean;
-  /** latest whole day of the STRATZ data (YYYY-MM-DD) */
+/** Period of the data by role (STRATZ): the latest day, 7 or 14 days */
+export type RolePeriod = "1d" | "7d" | "14d";
+
+/** The period answered: its first and last whole day (YYYY-MM-DD) */
+interface PeriodInfo {
+  period: RolePeriod;
+  /** first day of the period (later when STRATZ has fewer days) */
+  from: string | null;
+  /** last day of the period: the latest whole day of the STRATZ data */
   day: string | null;
+  /** the period holds days before the current patch */
+  includesPreviousPatch: boolean;
+}
+
+export interface Roles extends PeriodInfo {
+  available: boolean;
   matches: number;
   heroes: RoleHero[];
 }
@@ -209,9 +222,11 @@ export interface Roles {
 export function getRoles(filters: {
   position?: Position;
   bracket?: Bracket;
+  period?: RolePeriod;
 }): Promise<Roles> {
-  // the API leaves out the heroes with 100 matches or fewer in the role
-  return required(`/dota2/meta/roles?${query(filters)}`);
+  // every hero with a match in the role: the score and the tier only for those
+  // with more than 100 (the ranking), the others after them without one
+  return required(`/dota2/meta/roles?${query({ ...filters, minMatches: 1 })}`);
 }
 
 // ---- abilities and talents ----
@@ -268,9 +283,8 @@ export interface RoleTotals {
   winRate: number | null;
 }
 
-export interface HeroRoles {
+export interface HeroRoles extends PeriodInfo {
   available: boolean;
-  day: string | null;
   all: RoleTotals;
   positions: HeroRole[];
   mostPlayed: Position | null;
@@ -317,8 +331,11 @@ export interface HeroRole extends RoleTotals {
 export function getHeroRoles(
   heroId: number,
   bracket?: Bracket,
+  period?: RolePeriod,
 ): Promise<HeroRoles> {
-  return required(`/dota2/heroes/${heroId}/roles?${query({ bracket })}`);
+  return required(
+    `/dota2/heroes/${heroId}/roles?${query({ bracket, period })}`,
+  );
 }
 
 // ---- items of a hero in a role (STRATZ) ----

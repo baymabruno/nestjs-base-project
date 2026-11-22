@@ -186,6 +186,7 @@ export function HeroBanner({
   durations,
   combats,
   period,
+  periodDetail,
 }: {
   name: string;
   localizedName: string;
@@ -201,6 +202,8 @@ export function HeroBanner({
   combats?: React.ReactNode;
   /** the period and the rank of the data */
   period: string;
+  /** a note on the period, in the tooltip */
+  periodDetail?: string;
 }) {
   const roleName = role ? ROLE_NAMES[role.position - 1] : "";
   return (
@@ -232,7 +235,9 @@ export function HeroBanner({
         </div>
         <p className="hero-banner-subtitle">
           {subtitle && <span>{subtitle}</span>}
-          <span className="muted">{period}</span>
+          <span className="muted" title={periodDetail}>
+            {period}
+          </span>
         </p>
       </div>
 

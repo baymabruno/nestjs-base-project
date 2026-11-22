@@ -8,7 +8,7 @@ import {
   type Roles,
 } from "@/games/dota2/api";
 import { parseFilters, type Filters } from "@/games/dota2/filters";
-import { bracketLabel } from "@/games/dota2/format";
+import { bracketLabel, periodDays, rolePeriodLabel } from "@/games/dota2/format";
 import { integer } from "@/lib/format";
 import { HeroTable } from "./hero-table";
 import { TopRoles } from "./top-roles";
@@ -39,7 +39,7 @@ function RoleSection({
     .map((hero) => ({ ...hero, durations: durations.get(hero.id) ?? null }));
   const stats = [
     { label: "Função", value: ROLE_NAMES[(filters.role ?? 1) - 1] },
-    { label: "Período (STRATZ)", value: "Últimas 24 h" },
+    { label: "Período (STRATZ)", value: rolePeriodLabel(roles.period) },
     { label: "Partidas na função", value: integer(roles.matches) },
     { label: "Heróis exibidos", value: integer(heroes.length) },
   ];
@@ -60,8 +60,9 @@ function RoleSection({
       {heroes.length > 0 ? (
         // a new role or rank starts again at the first page
         <HeroTable
-          key={`${filters.role}-${filters.bracket}`}
+          key={`${filters.role}-${filters.bracket}-${filters.period}`}
           heroes={heroes}
+          period={filters.period}
         />
       ) : (
         <>
@@ -71,11 +72,14 @@ function RoleSection({
         </>
       )}
       <p className="hint">
-        Dados do STRATZ: partidas ranqueadas {bracketLabel(filters.bracket)} das
-        últimas 24 horas completas em que o herói jogou nesta função, com todos
-        os heróis; a nota compara os heróis da função (o melhor fica com 99), e
-        as amostras pequenas pesam menos. O
-        STRATZ não informa a duração por função, então as colunas de duração
+        Dados do STRATZ: partidas ranqueadas {bracketLabel(filters.bracket)}{" "}
+        {roles.period === "1d" ? "do último dia completo" : `dos ${roles.period === "7d" ? 7 : 14} últimos dias completos`}{" "}
+        ({periodDays(roles.from, roles.day)}, UTC) em que o herói jogou nesta
+        função, com todos os heróis; a nota compara os heróis da função (o
+        melhor fica com 99), e as amostras pequenas pesam menos.
+        {roles.includesPreviousPatch &&
+          " O período inclui dias do patch anterior."}{" "}
+        O STRATZ não informa a duração por função, então as colunas de duração
         mostram o herói em todas as funções (OpenDota, últimas 24 h).
       </p>
     </>
@@ -93,7 +97,9 @@ function Legend({ draftMatches }: { draftMatches: number }) {
         ponto dela vale menos quanto mais alta ela já está. Em amostras
         pequenas, a win rate conta como se o herói tivesse mais 1.000 partidas
         com 50%, para não chegar ao topo por acaso. O tier vem da nota: S a
-        partir de 80, A de 61, B de 50, C de 35 e D abaixo.
+        partir de 80, A de 61, B de 50, C de 35 e D abaixo. Só ganham nota os
+        heróis com mais de 100 partidas na função; os outros aparecem depois
+        deles, com &quot;–&quot;.
       </dd>
       <dt>Ordenação</dt>
       <dd>
@@ -122,9 +128,11 @@ function Legend({ draftMatches }: { draftMatches: number }) {
       </dd>
       <dt>Período</dt>
       <dd>
-        As partidas públicas das últimas 24 horas, o meta do momento. Os dados
-        por função vêm do STRATZ, somando as últimas 24 horas completas (a hora
-        em andamento fica de fora).
+        Os dados por função vêm do STRATZ, em dias completos (UTC): o último
+        dia, ou a soma dos últimos 7 ou 14 dias, escolhidos nas abas de
+        período; o dia em andamento fica de fora. Nos períodos longos, os dias
+        podem ser do patch anterior. As durações e os combates são das partidas
+        públicas das últimas 24 horas (OpenDota).
       </dd>
       <dt>Rank</dt>
       <dd>
@@ -159,7 +167,11 @@ export default async function MetaPage({
       // STRATZ covers ranked public matches only
       filters.source === "pro"
         ? null
-        : getRoles({ position: filters.role, bracket: filters.bracket }),
+        : getRoles({
+            position: filters.role,
+            bracket: filters.bracket,
+            period: filters.period,
+          }),
     ]);
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
@@ -178,8 +190,8 @@ export default async function MetaPage({
     <>
       <h1>Meta{data.patch ? ` · patch ${data.patch.name}` : ""}</h1>
       <p className="subtitle">
-        Os heróis mais fortes do patch atual, em partidas públicas de alto rank
-        das últimas 24 horas.
+        Os heróis mais fortes do momento, em partidas de alto rank, no período
+        escolhido.
       </p>
       {filters.source !== "pro" && (
         <TopRoles filters={filters} roles={roles} />

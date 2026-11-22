@@ -85,3 +85,26 @@ export const bracketLabel = (bracket: "divine" | "immortal" | undefined) =>
  * cached answer (the best hero at 100) from breaking the layout
  */
 export const scoreLabel = (score: number) => Math.min(99, score);
+
+/** The period of the data by role, as a label: "Últimos 7 dias" */
+export const rolePeriodLabel = (period: "1d" | "7d" | "14d") =>
+  period === "1d"
+    ? "Último dia"
+    : `Últimos ${period === "7d" ? 7 : 14} dias`;
+
+/** The period in a few words, for a line of text: "7 dias" */
+export const rolePeriodShort = (period: "1d" | "7d" | "14d") =>
+  period === "1d" ? "Último dia" : `${period === "7d" ? 7 : 14} dias`;
+
+/**
+ * The days of a period (whole UTC days): "21/11", "15 a 21/11" in the same
+ * month, "28/10 a 10/11" across two
+ */
+export const periodDays = (from: string | null, to: string | null) => {
+  if (!from || !to) return "";
+  const day = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  if (from === to) return day(to);
+  return from.slice(0, 7) === to.slice(0, 7)
+    ? `${from.slice(8, 10)} a ${day(to)}`
+    : `${day(from)} a ${day(to)}`;
+};

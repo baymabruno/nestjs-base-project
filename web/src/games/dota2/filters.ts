@@ -1,4 +1,4 @@
-import type { Bracket, Position, Source } from "@/games/dota2/api";
+import type { Bracket, Position, RolePeriod, Source } from "@/games/dota2/api";
 
 // Filters of the meta and hero pages, kept in the URL
 
@@ -7,6 +7,14 @@ import type { Bracket, Position, Source } from "@/games/dota2/api";
 const SOURCE: Source = "public";
 const BRACKET: Bracket = "immortal";
 const MIN_MATCHES = 1;
+
+/** Periods of the data by role (STRATZ), in the order of the tabs */
+export const ROLE_PERIODS = [
+  { value: "1d", label: "Último dia" },
+  { value: "7d", label: "7 dias" },
+  { value: "14d", label: "14 dias" },
+] as const satisfies readonly { value: RolePeriod; label: string }[];
+const DEFAULT_PERIOD: RolePeriod = "1d";
 
 export interface Filters {
   /** always the public matches */
@@ -20,6 +28,8 @@ export interface Filters {
    * the most played role on the hero page)
    */
   role?: Position;
+  /** period of the data by role: the latest day (default), 7 or 14 days */
+  period: RolePeriod;
 }
 
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -36,11 +46,16 @@ const oneOf = <T extends string | number>(
 export function parseFilters(params: SearchParams): Filters {
   // "all", from older links, is the default role of the page
   const role = oneOf(first(params.role), ["1", "2", "3", "4", "5"] as const);
+  const period = oneOf(
+    first(params.period),
+    ROLE_PERIODS.map((option) => option.value),
+  );
   return {
     source: SOURCE,
     bracket: BRACKET,
     minMatches: MIN_MATCHES,
     role: role ? (Number(role) as Position) : undefined,
+    period: period ?? DEFAULT_PERIOD,
   };
 }
 
@@ -49,6 +64,7 @@ export function filterHref(path: string, filters: Filters, change: Partial<Filte
   const next = { ...filters, ...change };
   const params = new URLSearchParams();
   if (next.role) params.set("role", String(next.role));
+  if (next.period !== DEFAULT_PERIOD) params.set("period", next.period);
   const query = params.toString();
   return query ? `${path}?${query}` : path;
 }

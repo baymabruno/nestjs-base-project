@@ -8,7 +8,13 @@ describe("parseFilters", () => {
       bracket: "immortal",
       minMatches: 1,
       role: undefined,
+      period: "1d",
     });
+  });
+
+  it("reads the period of the data by role, the latest day by default", () => {
+    expect(parseFilters({ period: "14d" }).period).toBe("14d");
+    expect(parseFilters({ period: "30d" }).period).toBe("1d");
   });
 
   it("reads the role, and keeps Immortal whatever the older links say", () => {
@@ -50,5 +56,14 @@ describe("filterHref", () => {
   it("removes a filter set to empty", () => {
     const filters = parseFilters({ role: "2" });
     expect(filterHref("/meta", filters, { role: undefined })).toBe("/meta");
+  });
+
+  it("keeps a period other than the latest day in the URL", () => {
+    expect(filterHref("/dota2/meta", defaults, { period: "7d", role: 2 })).toBe(
+      "/dota2/meta?role=2&period=7d",
+    );
+    expect(filterHref("/dota2/meta", defaults, { period: "1d" })).toBe(
+      "/dota2/meta",
+    );
   });
 });

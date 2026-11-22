@@ -1206,6 +1206,13 @@ table.compact td {
   background: #95a1b2;
 }
 
+/* a hero outside the ranking (100 matches or fewer in the role): no tier */
+.hero-score-none {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--muted);
+}
+
 @media (max-width: 640px) {
   .role-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1948,6 +1955,8 @@ table.compact td {
 .hero-banner-subtitle .muted {
   font-family: var(--mono);
   font-size: 13px;
+  /* the period whole: it goes to the next line as one piece */
+  white-space: nowrap;
 }
 
 .hero-banner-subtitle span + span {

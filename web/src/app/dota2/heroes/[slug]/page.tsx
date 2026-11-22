@@ -17,8 +17,14 @@ import {
   getHeroRoles,
   getMetaHeroes,
 } from "@/games/dota2/api";
-import { filterHref, parseFilters } from "@/games/dota2/filters";
-import { bracketLabel, heroImage, heroSlug } from "@/games/dota2/format";
+import { filterHref, parseFilters, ROLE_PERIODS } from "@/games/dota2/filters";
+import {
+  bracketLabel,
+  heroImage,
+  heroSlug,
+  periodDays,
+  rolePeriodShort,
+} from "@/games/dota2/format";
 
 const ATTRIBUTES: Record<string, string> = {
   str: "Força",
@@ -64,7 +70,7 @@ export default async function HeroPage({ params, searchParams }: Props) {
     const [meta, matchups, roles] = await Promise.all([
       getMetaHeroes({ source, bracket, minMatches: 1 }),
       getHeroMatchups(listed.id, source, minMatches),
-      getHeroRoles(listed.id, bracket),
+      getHeroRoles(listed.id, bracket, filters.period),
     ]);
     // the role in the URL; without one, the most played role of the hero
     const role = filters.role ?? roles.mostPlayed ?? undefined;
@@ -106,6 +112,19 @@ export default async function HeroPage({ params, searchParams }: Props) {
         </Link>{" "}
         / {listed.localizedName}
       </p>
+      <nav className="role-tabs window-tabs" aria-label="Período">
+        {ROLE_PERIODS.map((tab) => (
+          <Link
+            key={tab.value}
+            href={filterHref(path, filters, { period: tab.value })}
+            aria-selected={tab.value === filters.period}
+            scroll={false}
+          >
+            {tab.label}
+            <LinkPending />
+          </Link>
+        ))}
+      </nav>
       {selected && roleItems && (
         <nav className="section-nav" aria-label="Seções">
           <a href="#visao-geral">Visão geral</a>
@@ -138,7 +157,12 @@ export default async function HeroPage({ params, searchParams }: Props) {
                 allies={matchups.allies}
               />
             }
-            period={`Últimas 24 h · ${bracketLabel(filters.bracket)}`}
+            period={`${rolePeriodShort(roles.period)} (${periodDays(roles.from, roles.day)}) · ${bracketLabel(filters.bracket)}${roles.includesPreviousPatch ? "*" : ""}`}
+            periodDetail={
+              roles.includesPreviousPatch
+                ? "* O período inclui dias do patch anterior"
+                : undefined
+            }
           />
         </>
       ) : (
