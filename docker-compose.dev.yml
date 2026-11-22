@@ -7,6 +7,12 @@ x-api: &api
   build:
     context: ./
     dockerfile: ./docker/DockerfileDev
+  volumes:
+    - ./:/var/www/html/
+    - /var/www/html/node_modules
+    # its own build: both APIs compile the same code (the build keeps the
+    # folder, nest-cli.dev.json: a volume cannot be removed)
+    - /var/www/html/dist
   depends_on:
     postgres:
       condition: service_healthy
@@ -19,6 +25,10 @@ x-web: &web
   build:
     context: ./web
     dockerfile: ../docker/DockerfileWebDev
+  volumes:
+    - ./web/:/app/
+    - /app/node_modules
+    - /app/.next
   networks:
     - nest_network
 
@@ -33,12 +43,6 @@ services:
       WORKER_ENABLED: ${WORKER_ENABLED:-true}
       # the collection clears the cache of the site of the game
       SITE_URL: http://web-dota2:3000
-    volumes:
-      - ./:/var/www/html/
-      - /var/www/html/node_modules
-      # its own build: both APIs compile the same code (the build keeps the
-      # folder, nest-cli.dev.json: a volume cannot be removed)
-      - /var/www/html/dist
     ports:
       - ${PORT:-3000}:${PORT:-3000}
       - ${DEBUG_PORT:-9229}:9229
@@ -51,10 +55,6 @@ services:
       GAME: battlefield-6
       WORKER_ENABLED: ${WORKER_ENABLED:-true}
       SITE_URL: http://web-battlefield6:3000
-    volumes:
-      - ./:/var/www/html/
-      - /var/www/html/node_modules
-      - /var/www/html/dist
     ports:
       - ${BATTLEFIELD6_PORT:-3010}:${PORT:-3000}
       - ${BATTLEFIELD6_DEBUG_PORT:-9230}:9229
@@ -69,10 +69,6 @@ services:
       API_URL: http://api-dota2:${PORT:-3000}
       # the collection clears the cache of the site with it (api/revalidate)
       INGESTION_TOKEN: ${INGESTION_TOKEN:-}
-    volumes:
-      - ./web/:/app/
-      - /app/node_modules
-      - /app/.next
     ports:
       - ${WEB_PORT:-3002}:3000
     depends_on:
@@ -86,10 +82,6 @@ services:
       GAME: battlefield-6
       API_URL: http://api-battlefield6:${PORT:-3000}
       INGESTION_TOKEN: ${INGESTION_TOKEN:-}
-    volumes:
-      - ./web/:/app/
-      - /app/node_modules
-      - /app/.next
     ports:
       - ${BATTLEFIELD6_WEB_PORT:-3003}:3000
     depends_on:

@@ -1,6 +1,6 @@
 const { join } = require('path');
 
-// a log per game: the containers of development share the logs folder
+// a log per game (api-<game>.log); api.log with every game in one process
 const logFile = join(
   __dirname,
   'logs',

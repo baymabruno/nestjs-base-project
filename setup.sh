@@ -154,9 +154,11 @@ case "$COMMAND" in
   # the game, then the period (Dota 2 only); a period alone is of all games
   import)
     if [[ "${2:-}" =~ ^[0-9]+[hd]$ ]]; then
+      [ -z "${3:-}" ] || fail "Use: ./setup.sh import [game] [period], the game first"
       IMPORT_GAME="all"
       IMPORT_PERIOD="$2"
     else
+      [ -z "${4:-}" ] || fail "Use: ./setup.sh import [game] [period]"
       IMPORT_GAME="${2:-all}"
       IMPORT_PERIOD="${3:-}"
     fi
@@ -167,10 +169,12 @@ case "$COMMAND" in
   backfill)
     case "${2:-}" in
       "" | dev | prod)
+        [ -z "${3:-}" ] || fail "Use: ./setup.sh backfill [game] [dev|prod], the game first"
         BACKFILL_GAME="${GAME:-all}"
         ENVIRONMENT="${2:-dev}"
         ;;
       *)
+        [ -z "${4:-}" ] || fail "Use: ./setup.sh backfill [game] [dev|prod]"
         BACKFILL_GAME="$2"
         ENVIRONMENT="${3:-dev}"
         ;;
@@ -210,8 +214,9 @@ compose() {
 # ---- .env ----
 
 # Reads a variable from .env, without quotes
+# The value of a variable in .env (or in the file given)
 get_env() {
-  grep -E "^$1=" .env 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d '"' || true
+  grep -E "^$1=" "${2:-.env}" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d '"' || true
 }
 
 # Sets a variable in .env, replacing it when it already exists
@@ -565,15 +570,37 @@ run_vars() {
   done
 }
 
+# Stops on a game that is not dota2, battlefield-6 or all
+check_game() {
+  case "$1" in
+    all | dota2 | battlefield-6) ;;
+    *) fail "Unknown game \"$1\" (use dota2, battlefield-6 or all)" ;;
+  esac
+}
+
+# The games of all, dota2 or battlefield-6 (after check_game)
+games_of() {
+  if [ "$1" = "all" ]; then echo "$GAMES"; else echo "$1"; fi
+}
+
+# What a collection of the game is about to do; the settings come from the
+# file given (.env or .env.production) unless set in the shell
+collect_message() {
+  if [ "$1" = "dota2" ]; then
+    info "Collecting dota2 (1 to 4 minutes)"
+  elif [ -n "${BF6_MAX_SECONDS:-}" ]; then
+    info "Collecting battlefield-6 (up to $BF6_MAX_SECONDS s)"
+  else
+    info "Collecting battlefield-6 (up to BF6_MAX_SECONDS of $2, 55 minutes by default)"
+  fi
+}
+
 # One collection run of each game chosen, in the running API container of the
 # game, the same as the ingestion route (src/ingest.ts)
 backfill() {
   local games game container assignment env_args=()
-  case "$BACKFILL_GAME" in
-    all) games="$GAMES" ;;
-    dota2 | battlefield-6) games="$BACKFILL_GAME" ;;
-    *) fail "Unknown game \"$BACKFILL_GAME\" (use dota2, battlefield-6 or all)" ;;
-  esac
+  check_game "$BACKFILL_GAME"
+  games="$(games_of "$BACKFILL_GAME")"
   check_run_vars
 
   for game in $games; do
@@ -589,15 +616,7 @@ backfill() {
 
   for game in $games; do
     container="$(api_container "$game")"
-    if [ "$game" = "battlefield-6" ]; then
-      if [ -n "${BF6_MAX_SECONDS:-}" ]; then
-        info "Collecting battlefield-6 (up to $BF6_MAX_SECONDS s) and clearing the cache of its site"
-      else
-        info "Collecting battlefield-6 (up to BF6_MAX_SECONDS of the .env, 55 minutes by default) and clearing the cache of its site"
-      fi
-    else
-      info "Collecting dota2 (1 to 4 minutes) and clearing the cache of its site"
-    fi
+    collect_message "$game" .env
     # the program of the collection server (src/ingest.ts); the empty array
     # expansion is safe in the bash 3 of macOS
     docker exec ${env_args[@]+"${env_args[@]}"} -e INGESTION_GAME="$game" \
@@ -645,7 +664,7 @@ production_migrations() {
 
 # The production value of a variable
 production_env() {
-  grep -E "^$1=" .env.production | tail -n 1 | cut -d= -f2- | tr -d '"' || true
+  get_env "$1" .env.production
 }
 
 # Address of a Cloud Run service of the project
@@ -684,8 +703,8 @@ deploy() {
   # the same images for every game, with the game in GAME
   for game in $GAMES; do
     name="$(game_name "$game")"
-    api="dota-metrics-api-$name"
-    web="dota-metrics-web-$name"
+    api="$PROJECT-api-$name"
+    web="$PROJECT-web-$name"
     # the STRATZ token only where Dota 2 runs
     game_secrets="$secrets"
     [ "$game" = "dota2" ] && game_secrets="$game_secrets,STRATZ_API_TOKEN=STRATZ_API_TOKEN:latest"
@@ -709,18 +728,16 @@ deploy() {
   for game in $GAMES; do
     name="$(game_name "$game")"
     echo "  $game"
-    echo "    Site: $(run_url "dota-metrics-web-$name")"
-    echo "    API:  $(run_url "dota-metrics-api-$name")/health"
+    echo "    Site: $(run_url "$PROJECT-web-$name")"
+    echo "    API:  $(run_url "$PROJECT-api-$name")/health"
   done
   echo
 }
 
-# Updates the production data from here: the migrations (which also bring
-# data, such as the Battlefield 6 builds), then one collection of each game,
-# the same program as the collection server (src/ingest.ts). Each collection
-# clears the production site cache at the end (SITE_URL).
 # The days of a period of the import: "36h" -> 2 (hours rounded up to days),
-# "3d" -> 3; from 1 to 14 days
+# "3d" -> 3; from 1 to 14 days. The same rule as periodDays of
+# src/dota2/ingestion/ingestion-run.schemas.ts, checked here before anything
+# runs
 period_days() {
   local value="${1%[hd]}" unit="${1: -1}" days
   [[ "$1" =~ ^[0-9]+[hd]$ ]] ||
@@ -731,16 +748,17 @@ period_days() {
   echo "$days"
 }
 
+# Updates the production data from here: the migrations (which also bring
+# data, such as the Battlefield 6 builds), then one collection of each game,
+# the same program as the collection server (src/ingest.ts). Each collection
+# clears the cache of the production site of its game at the end.
 import_data() {
   check_requirements
   require_production_env
 
   local games
-  case "$IMPORT_GAME" in
-    all) games="dota2 battlefield-6" ;;
-    dota2 | battlefield-6) games="$IMPORT_GAME" ;;
-    *) fail "Unknown game \"$IMPORT_GAME\" (use dota2, battlefield-6 or all)" ;;
-  esac
+  check_game "$IMPORT_GAME"
+  games="$(games_of "$IMPORT_GAME")"
   check_run_vars
 
   # the period: days of the STRATZ data of Dota 2 fetched again (STRATZ_DAYS)
@@ -767,19 +785,15 @@ import_data() {
   # nest-cli.dev.json keeps the folder, which as a volume cannot be removed
   local build='npx prisma generate >/dev/null && npx nest build --config nest-cli.dev.json >/dev/null'
 
+  local game_vars
   for game in $games; do
-    if [ "$game" = "battlefield-6" ]; then
-      if [ -n "${BF6_MAX_SECONDS:-}" ]; then
-        info "Collecting battlefield-6 (up to $BF6_MAX_SECONDS s)"
-      else
-        info "Collecting battlefield-6 (up to BF6_MAX_SECONDS of the .env.production, 55 minutes by default)"
-      fi
-    else
-      info "Building the collection program and collecting dota2 (1 to 4 minutes)"
-    fi
-    local days_var=""
-    [ "$game" = "dota2" ] && [ -n "$stratz_days" ] && days_var="STRATZ_DAYS=$stratz_days "
-    with_production_env "$build && ${prefix}${days_var}INGESTION_GAME=$game node dist/ingest.js" ||
+    info "Building the collection program"
+    collect_message "$game" .env.production
+    # the site of the game (as deploy publishes it), and the period of Dota 2
+    game_vars="SITE_URL=$(run_url "$PROJECT-web-$(game_name "$game")") "
+    [ "$game" = "dota2" ] && [ -n "$stratz_days" ] &&
+      game_vars="${game_vars}STRATZ_DAYS=$stratz_days "
+    with_production_env "$build && ${prefix}${game_vars}INGESTION_GAME=$game node dist/ingest.js" ||
       fail "The collection of $game failed"
     success "Collection of $game finished"
   done

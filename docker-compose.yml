@@ -86,6 +86,8 @@ services:
       GAME: dota2
       # the API of the game, through the compose network
       API_URL: http://api-dota2:${PORT:-3000}
+      # the collection of the game clears the cache of the site with it
+      INGESTION_TOKEN: ${INGESTION_TOKEN:-}
     ports:
       - ${WEB_PORT:-3002}:3000
     depends_on:
@@ -99,6 +101,7 @@ services:
     environment:
       GAME: battlefield-6
       API_URL: http://api-battlefield6:${PORT:-3000}
+      INGESTION_TOKEN: ${INGESTION_TOKEN:-}
     ports:
       - ${BATTLEFIELD6_WEB_PORT:-3003}:3000
     depends_on:
