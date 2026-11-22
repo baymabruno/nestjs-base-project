@@ -58,7 +58,7 @@ As rotas ficam em `/api/v1`. As principais:
 | `GET /battlefield-6/weapons/:id` | Uma arma, com o dano e o TTK por distância |
 | `GET /battlefield-6/players/search?name=` | Busca um jogador pelo nome exato e o põe na amostra |
 | `GET /battlefield-6/players/:id` | Um jogador: as armas dos últimos 7 dias e o total |
-| `GET /dota2/ingestion/run` | Inicia a coleta do Dota 2 (exige o token, veja [Produção](docs/CLOUD-RUN.md#coleta)) |
+| `GET /dota2/ingestion/run?period=3d` | Inicia a coleta do Dota 2; `period` (opcional, `1h` a `14d`) são os dias do STRATZ buscados de novo (exige o token, veja [Produção](docs/CLOUD-RUN.md#coleta)) |
 | `GET /battlefield-6/ingestion/run` | Inicia a coleta do Battlefield 6 (exige o token) |
 | `POST /battlefield-6/ingestion/players` | A lista inicial do Battlefield 6: ids, nomes e prefixos (exige o token) |
 | `GET /ingestion/clear-cache` | Limpa o cache do site (exige o token) |

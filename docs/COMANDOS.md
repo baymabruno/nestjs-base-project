@@ -6,7 +6,7 @@ Todos no `setup.sh`, na raiz do projeto. `./setup.sh` sem argumentos mostra a aj
 |---|---|---|
 | [`./setup.sh local`](#setupsh-local) | Subir a aplicação na sua máquina | Containers locais; as migrations rodam no banco do `.env` ([Antes de começar](#antes-de-começar)) |
 | [`./setup.sh deploy`](#setupsh-deploy) | Publicar a API e o site | Produção (Google Cloud e banco) |
-| [`./setup.sh import [jogo]`](#setupsh-import-jogo) | Atualizar os dados de produção | Produção (banco e cache do site) |
+| [`./setup.sh import [jogo] [período]`](#setupsh-import-jogo-período) | Atualizar os dados de produção | Produção (banco e cache do site) |
 | [`./setup.sh backfill [jogo] [dev\|prod]`](#setupsh-backfill-jogo) | Rodar uma coleta nos containers | O banco do `.env` |
 | [Outros](#outros-comandos) | `install`, `start`, `stop`, `restart`, `logs`, `status`, `metabase`, `rename` | Local |
 
@@ -68,7 +68,7 @@ Os passos à mão estão em [Produção](CLOUD-RUN.md#publicar).
 
 ---
 
-## `./setup.sh import [jogo]`
+## `./setup.sh import [jogo] [período]`
 
 Atualiza os dados de produção a partir da sua máquina, sem servidor de coleta.
 
@@ -77,6 +77,22 @@ Atualiza os dados de produção a partir da sua máquina, sem servidor de coleta
 | Os dois (padrão): primeiro o Dota 2, depois o Battlefield 6 | `./setup.sh import` ou `./setup.sh import all` |
 | Só Dota 2 | `./setup.sh import dota2` |
 | Só Battlefield 6 | `./setup.sh import battlefield-6` |
+
+**Período (só Dota 2):** quantos dias completos dos dados por função do STRATZ buscar de novo, em horas ou dias. Use quando uma importação falhou, para refazer só os dias afetados.
+
+| Período | Dias buscados | Exemplo |
+|---|---|---|
+| Sem período (padrão) | Os últimos 14 | `./setup.sh import dota2` |
+| Em dias (`1d` a `14d`) | Os últimos N | `./setup.sh import dota2 3d` |
+| Em horas (`1h` a `336h`) | Arredondado para cima em dias: `36h` vira 2 | `./setup.sh import dota2 36h` |
+
+- Os dias buscados substituem os gravados; os outros ficam como estavam.
+- **Toda importação do Dota 2 apaga os dias com mais de 14 dias** antes do último, e os dias ainda incompletos.
+- O dia em andamento nunca entra: os dias são completos, em UTC.
+- O período não vale para o Battlefield 6, que não tem como buscar o passado: `./setup.sh import battlefield-6 3d` para com um aviso. Em `./setup.sh import 3d` (os dois jogos), o período vale só para o Dota 2.
+- Um período inválido (`15d`, `0d`, `3x`) para o comando antes de qualquer passo.
+- A rota de coleta do Dota 2 aceita o mesmo período: `GET /api/v1/dota2/ingestion/run?period=3d` ([Produção](CLOUD-RUN.md#coleta)).
+- Itens, rotas e talentos são semanais no STRATZ e não usam o período: a coleta usa a semana mais recente que o STRATZ já calculou.
 
 1. Confere o Docker, o `.env.production` e as [variáveis](#variáveis-da-coleta) passadas no terminal.
 2. Mostra as variáveis recebidas e **pede confirmação**.
@@ -107,7 +123,7 @@ O ambiente vem depois do jogo (`dev`, o padrão, ou `prod`): `./setup.sh backfil
 2. Roda a coleta nele (`node dist/ingest.js`), o mesmo programa da rota de coleta e do servidor de coleta. Repassa ao container as [variáveis](#variáveis-da-coleta) do terminal.
 3. No fim, limpa o **cache do site do jogo** (http://localhost:3002 no Dota 2, http://localhost:3003 no Battlefield 6).
 
-O `backfill` não roda migrations: elas rodam quando os containers sobem (`local`, `start` ou `install`), no mesmo banco. Sem os containers no ar, use o [`import`](#setupsh-import-jogo), que usa o `.env.production` e roda as migrations.
+O `backfill` não roda migrations: elas rodam quando os containers sobem (`local`, `start` ou `install`), no mesmo banco. Sem os containers no ar, use o [`import`](#setupsh-import-jogo-período), que usa o `.env.production` e roda as migrations.
 
 ---
 

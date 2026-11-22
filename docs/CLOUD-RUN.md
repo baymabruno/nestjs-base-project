@@ -15,7 +15,7 @@ Os serviços antigos, com os dois jogos juntos, saem com `gcloud run services de
 
 ## Publicar
 
-Rode `./setup.sh deploy` na raiz. O que ele faz e o que fazer se falhar estão em [Comandos](COMANDOS.md#setupsh-deploy). Para atualizar só os dados, sem publicar, use `./setup.sh import` ([Comandos](COMANDOS.md#setupsh-import-jogo)).
+Rode `./setup.sh deploy` na raiz. O que ele faz e o que fazer se falhar estão em [Comandos](COMANDOS.md#setupsh-deploy). Para atualizar só os dados, sem publicar, use `./setup.sh import` ([Comandos](COMANDOS.md#setupsh-import-jogo-período)).
 
 Os passos à mão:
 
@@ -67,7 +67,15 @@ Cada coleta do Battlefield 6 roda até 55 minutos (`BF6_MAX_SECONDS=3300`), veri
 Outras formas de coletar:
 
 - Com o projeto em Docker no servidor: `./setup.sh backfill dota2 prod` e `./setup.sh backfill battlefield-6 prod` ([variáveis](COMANDOS.md#setupsh-backfill-jogo)).
-- Da sua máquina, sem servidor de coleta: `./setup.sh import [jogo]` ([Comandos](COMANDOS.md#setupsh-import-jogo)).
+- Da sua máquina, sem servidor de coleta: `./setup.sh import [jogo] [período]` ([Comandos](COMANDOS.md#setupsh-import-jogo-período)).
+- **Dota 2 pela rota**, no lugar da cron: `GET /api/v1/dota2/ingestion/run`, com `Authorization: Bearer <INGESTION_TOKEN>`, numa API com `INGESTION_RUN_ENABLED` ligado. Ela responde na hora (`200` iniciou, `202` já havia uma em andamento) e a coleta segue em segundo plano; o resultado sai em `/api/v1/dota2/ingestion/status`. Parâmetros:
+
+  | Parâmetro | Valores | Padrão |
+  |---|---|---|
+  | `minutes` | 1 a 60: parte da cota do OpenDota que a coleta pode gastar | 15 |
+  | `period` | Dias do STRATZ (dados por função) buscados de novo, em horas ou dias: `1h` a `336h`, `1d` a `14d` (horas arredondadas para cima) | `14d` (`STRATZ_DAYS`) |
+
+  Exemplo: `curl -H "Authorization: Bearer <INGESTION_TOKEN>" "https://<api-dota2>/api/v1/dota2/ingestion/run?period=3d"`. Um período inválido responde `400`. Como no `import`, os dias buscados substituem os gravados, os outros ficam, e os dias com mais de 14 dias são apagados. A rota do Battlefield 6 não tem `period`.
 - Com o servidor ligado o tempo todo, o worker (`WORKER_ENABLED="true"`) coleta os dois jogos no próprio ritmo, sem cron. Use a cron ou o worker, não os dois.
 
 Uma coleta que encontra a anterior do mesmo jogo ainda rodando termina sem fazer nada. No fim de cada coleta, o servidor limpa o cache dos sites de produção (`SITE_URL`, com o `INGESTION_TOKEN`), que passam a mostrar os números novos na próxima visita.
