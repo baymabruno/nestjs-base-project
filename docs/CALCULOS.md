@@ -9,9 +9,9 @@ A lógica da nota é a mesma nos dois jogos, como no [Dota2ProTracker](https://d
 | Rende bem | Win rate | Kills por minuto (KPM) |
 | É escolhido | Contestação (escolhido ou banido) | Uso (parcela do tempo equipado), também por alcance |
 | Amostra pequena | Win rate puxada para 50% (+1.000 partidas) | KPM puxado para a média (+5 horas) |
-| Período | Por função: último dia, 7 ou 14 dias (STRATZ); durações e combates: últimas 24 horas (OpenDota) | Base atual (os totais da amostra) ou as últimas 24 horas ou 7 dias |
+| Período | Por função: último dia, 7 ou 14 dias (STRATZ); durações e combates: 24 horas (OpenDota) | Base atual (totais da amostra), 24 horas ou 7 dias |
 | Nota | 0 a 99, calibrada no Dota2ProTracker; esticada nas abas de função | 0 a 99, esticada entre as armas da janela |
-| Tier | S ≥ 80, A ≥ 61, B ≥ 50, C ≥ 35, D abaixo | O mesmo |
+| Tier | [S, A, B, C, D](#o-tier) | O mesmo |
 
 ---
 
@@ -23,7 +23,7 @@ A lógica da nota é a mesma nos dois jogos, como no [Dota2ProTracker](https://d
 |---|---|---|
 | Partidas, vitórias e escolhas | Partidas públicas Immortal do [OpenDota](https://www.opendota.com) (ranqueadas All Pick, 5 heróis por time) | Últimas 24 horas |
 | Banimentos | O draft das mesmas partidas, só das que já tiveram os detalhes buscados | Últimas 24 horas |
-| Por função (Carry, Mid, Offlane, Support, Hard Support) | [STRATZ](https://stratz.com), ranqueadas Immortal | Dias completos (UTC), escolhidos nas abas de período: o último dia, ou a soma dos últimos 7 ou 14 dias. Os períodos longos podem ter dias do patch anterior, e a tela avisa |
+| Por função (Carry, Mid, Offlane, Support, Hard Support) | [STRATZ](https://stratz.com), ranqueadas Immortal | Dias completos (UTC), nas abas de período: o último dia (padrão) ou a soma dos últimos 7 ou 14. Os longos podem ter dias do patch anterior, e a tela avisa |
 
 "Immortal" é rank médio 75 ou mais. O OpenDota não informa médias acima de 75, então entram Divine 5 e Immortal: o mais perto dos 7000+ MMR do Dota2ProTracker.
 
@@ -72,17 +72,14 @@ No Dota2ProTracker, o mesmo herói tinha 86.
 
 ### O tier
 
-| Tier | Nota |
-|---|---|
-| S | 80 ou mais |
-| A | 61 a 79 |
-| B | 50 a 60 |
-| C | 35 a 49 |
-| D | abaixo de 35 |
+Vem da nota, igual nos dois jogos: **S** de 80 a 99, **A** de 61 a 79, **B** de 50 a 60, **C** de 35 a 49 e **D** abaixo de 35.
 
 ### As abas de função
 
-Os números vêm do STRATZ e são só da função escolhida. A nota, o tier e a posição valem só para os heróis com **mais de 100 partidas** na função, e a nota é esticada só entre eles. A tabela da tela inicial lista também os outros (todo herói com ao menos 1 partida na função), depois dos que têm nota, sem nota nem tier ("–"). Eles não entram nos top heróis, e na página do herói a função fica sem nota.
+Os números vêm do STRATZ e são só da função escolhida.
+
+- **Com nota:** os heróis com **mais de 100 partidas** na função. A nota, o tier e a posição valem só para eles, e a nota é esticada só entre eles.
+- **Sem nota:** os outros com ao menos 1 partida na função. Aparecem na tabela depois dos com nota, com "–" na nota e no tier. Não entram nos top heróis, e na página do herói a função fica sem nota.
 
 | Número | Conta |
 |---|---|
@@ -102,12 +99,15 @@ A tabela começa pela nota, da maior para a menor; no empate, quem tem mais part
 
 ### Quando os números mudam
 
-Nada roda sozinho em produção. A coleta só acontece quando a sua cron chama a rota de coleta (a frequência é a da cron) ou com `./setup.sh backfill` (veja [Produção](CLOUD-RUN.md#coleta)). A cada chamada:
+Nada roda sozinho em produção: os números mudam a cada coleta ([como coletar](CLOUD-RUN.md#coleta)). Cada uma:
 
 1. atualiza heróis, itens e patches;
 2. apaga as partidas com mais de 24 horas;
 3. busca as partidas novas e os detalhes (com o draft);
-4. atualiza os dados por função e da fase de rotas do STRATZ: regrava os dias completos que o STRATZ envia (ele guarda cerca de 15), mantém os outros e apaga os com mais de 14 dias antes do último. Com uma coleta por dia, os 14 dias ficam sempre completos;
+4. atualiza o STRATZ:
+   - **por função (diário):** regrava os dias completos buscados (o STRATZ guarda cerca de 15) e mantém os outros, até 14 dias ([Período](COMANDOS.md#período-só-dota-2)). Com uma coleta por dia, os 14 dias ficam sempre completos;
+   - **itens, rotas e talentos (semanal):** substituem os gravados. Itens, rotas e talentos vêm da semana mais recente que o STRATZ já calculou (ele preenche a semana dias depois do fim);
+   - **proteção:** itens, rotas e talentos só são substituídos se a resposta cobrir ao menos metade dos heróis já gravados (como nos primeiros dias de um patch); senão, ficam os anteriores (`src/dota2/stratz/coverage.ts`);
 5. recalcula as notas;
 6. limpa o cache do site, que passa a mostrar os números novos.
 
@@ -141,7 +141,7 @@ Numa janela (últimas **24 horas** ou **7 dias**), as variações são somadas p
 
 Os termos do meio se cancelam: a soma é o snapshot de agora menos o do começo da janela.
 
-- Uma variação só entra se o período dela (entre as duas verificações) **começa dentro da janela**, com 6 horas de folga para verificações atrasadas, e nunca antes do início da temporada. Um jogador verificado só uma vez por semana mostra 7 dias de jogo de uma vez, sem saber quanto foi no último dia: ele não entra na janela de 24 horas.
+- Uma variação só entra se o período dela (entre as duas verificações) **começa dentro da janela**, com 6 horas de folga para verificações atrasadas, e nunca antes do início da temporada. Um jogador verificado só uma vez por semana mostra 7 dias de jogo de uma vez, sem saber quanto foi no último dia: ele não entra na janela de 24 horas. Na verificação seguinte, ele já está no diário.
 - **Valores impossíveis** saem, por jogador e arma: mais tempo equipado que a janela, mais acertos que tiros ou mais de 6 kills por minuto (bots, trapaça, perfil com erro).
 
 ### Os números de cada arma
@@ -178,7 +178,7 @@ nota = 99 × (nota bruta − menor) ÷ (maior − menor)
 - Código: a query de `src/battlefield6/stats/meta-aggregation.service.ts`, com as constantes de `src/battlefield6/stats/score.ts`.
 - **Uso pelo logaritmo**: dobrar o uso soma sempre cerca de 0,69, seja de 1% para 2% ou de 10% para 20%.
 - **Peso do KPM**: um KPM 25% acima da média soma 1, o mesmo que ter cerca de 2,7 vezes o uso.
-- **Calibração**: o peso (4) e as 5 horas não foram calibrados com outro site, como no Dota 2. Com uma amostra maior, vale comparar com os trackers de meta e ajustar.
+- **Calibração**: o peso (4) e as 5 horas não foram calibrados com outro site, como no Dota 2. Com uma amostra maior, vale comparar com trackers de meta (int.gg, battlefinity.gg) e ajustar `score.ts`.
 
 **Exemplo**, com KPM médio da janela de 0,84:
 
@@ -284,7 +284,7 @@ A tabela mostra o TTK a 10 m; a página da arma, de 0 a 150 m.
 
 ### Builds recomendadas (Pick 100)
 
-Cada arma tem até 2 builds de no máximo 100 pontos: a principal, para o alcance em que a arma é usada, e uma alternativa. Os pesos de cada atributo (recuo, mira, hipfire, velocidade da bala, pente, mobilidade) vêm de como a arma é usada de verdade. Cada acessório vale a soma dos seus efeitos, em níveis do jogo, vezes esses pesos. A build é a combinação de maior valor que cabe em 100 pontos, achada de forma exata. Passo a passo e exemplos: [Builds recomendadas](BUILDS.md).
+Até 2 builds por arma, de no máximo 100 pontos, pelo uso real da arma: [Builds recomendadas](BUILDS.md).
 
 ### A ordem
 

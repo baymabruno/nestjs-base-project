@@ -27,7 +27,7 @@ A [GameTools Network](https://api.gametools.network/docs) não tem um "meta glob
            query de agregação ──► bf6_weapon_meta_summary (24 h e 7 dias) ──► API e site
 ```
 
-- Tudo roda dentro de cada coleta, sem processo sempre ligado. A cron do servidor de coleta dispara `INGESTION_GAME=battlefield-6 node dist/ingest.js` ou a rota `GET /api/v1/battlefield-6/ingestion/run`, num servidor que a rode. Por enquanto, esse servidor fica fora do Google Cloud ([Produção](CLOUD-RUN.md#coleta)).
+- Tudo roda dentro de cada coleta, sem processo sempre ligado: `INGESTION_GAME=battlefield-6 node dist/ingest.js` ou a rota `GET /api/v1/battlefield-6/ingestion/run`, por enquanto num servidor fora do Google Cloud ([Coleta](CLOUD-RUN.md#coleta)).
 - As filas são tabelas do Postgres, sem Redis nem worker permanente.
 - Uma trava (`job_states`, `battlefield-6`) garante uma coleta por vez.
 
@@ -77,7 +77,7 @@ Cada coleta verifica os jogadores vencidos (`next_check_at` passado), por tier e
 
 - Os intervalos variam ±10% ao acaso, para quem foi descoberto junto não vencer junto.
 - No `MONTHLY`, o jogador perde os totais por arma e guarda só o total de kills: a próxima variação cobriria um mês, fora das janelas. Quando volta, a primeira verificação refaz a linha de base.
-- Uma variação de mais de um dia não entra na janela de 24 horas (um semanal que voltou mostra 7 dias de uma vez). Na verificação seguinte, ele já está no diário.
+- Um semanal que voltou não entra na janela de 24 horas na primeira verificação ([regras da janela](CALCULOS.md#o-desempenho-recente-as-variações)).
 
 ## 6. Controle de vazão e erros
 
@@ -87,11 +87,9 @@ Cada coleta verifica os jogadores vencidos (`next_check_at` passado), por tier e
 
 ## 7. O cálculo do meta (a agregação)
 
-No fim de cada coleta, uma query por janela (`src/battlefield6/stats/meta-aggregation.service.ts`, constantes em `score.ts`) reconstrói `bf6_weapon_meta_summary`. Ela soma as variações de cada jogador e arma dentro da janela. Pela soma telescópica, isso dá o mesmo que comparar o snapshot de agora com o do começo da janela (24 h ou 7 dias atrás), sem guardar uma foto completa a cada verificação.
+No fim de cada coleta, uma query por janela (`src/battlefield6/stats/meta-aggregation.service.ts`, constantes em `score.ts`) reconstrói `bf6_weapon_meta_summary`. Ela soma as variações de cada jogador e arma na janela: pela soma telescópica, é o mesmo que comparar o snapshot de agora com o do começo da janela, sem guardar fotos completas.
 
-As regras de entrada na janela, os descartes, as métricas, a amostra mínima (`BF6_META_MIN_PLAYERS`, `BF6_META_MIN_MINUTES`), a nota e o tier estão em [Os cálculos](CALCULOS.md#battlefield-6).
-
-O peso do KPM (4) e as 5 horas de ajuste não foram calibrados com outro site. Quando a amostra crescer, vale comparar com trackers de meta (int.gg, battlefinity.gg) e ajustar `score.ts`.
+As regras da janela, os descartes, as métricas, a amostra mínima, a nota, o tier e a calibração estão em [Os cálculos](CALCULOS.md#battlefield-6).
 
 ## 8. Capacidade e operação
 
@@ -103,7 +101,7 @@ requisições por dia ≈ DAILY + WEEKLY ÷ 7 + MONTHLY ÷ 30 + novos
 
 Exemplo: 50 mil ativos + 70 mil semanais + 300 mil mensais = 50.000 + 10.000 + 10.000 = **70 mil por dia**, sobrando uns 10 mil para os novos. A amostra comporta centenas de milhares de jogadores, se a maioria ficar nos tiers lentos.
 
-Para usar a cota, a coleta roda quase o tempo todo: cron **a cada hora** e `BF6_MAX_SECONDS=3300` (55 minutos) dão cerca de 3.200 verificações por coleta, umas 78 mil por dia. Uma coleta que encontra a anterior rodando termina sem fazer nada ([Produção](CLOUD-RUN.md#coleta)).
+Para usar a cota, a coleta roda quase o tempo todo: cron **a cada hora** e `BF6_MAX_SECONDS=3300` (55 minutos) dão cerca de 3.200 verificações por coleta, umas 78 mil por dia, quase toda a cota. Uma coleta que encontra a anterior rodando termina sem fazer nada.
 
 O andamento fica em `GET /api/v1/battlefield-6/ingestion/status`: verificações, ativos, tamanho de cada tier e tarefas pendentes da descoberta.
 

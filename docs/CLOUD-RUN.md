@@ -2,9 +2,9 @@
 
 > **Produção está desligada desde 22/11/2026.** Nada deve ser publicado no Cloud Run (`./setup.sh deploy`, `gcloud run deploy`) até decidir voltar. O banco de produção continua em uso: os dados são atualizados pela sua máquina (`./setup.sh import` ou `./setup.sh backfill`, veja [Comandos](COMANDOS.md)).
 
-Cada jogo tem uma API e um site no Cloud Run (Google Cloud, projeto `game-meta`), com as mesmas duas imagens: a variável `GAME` (`dota2` ou `battlefield-6`) diz o jogo de cada serviço. O banco, um só, fica no Supabase. Os valores vêm do `.env.production`, fora do git.
+Cada jogo tem uma API e um site no Cloud Run (Google Cloud, projeto `game-meta`), com as mesmas duas imagens e o jogo na variável `GAME` ([um container por jogo](DESENVOLVIMENTO.md#endereços)). O banco, um só, fica no Supabase. Os valores vêm do `.env.production`, fora do git.
 
-Para economizar, **não há jobs no Cloud Run**: as migrations rodam da sua máquina no deploy, e a coleta roda em outro servidor ([Coleta](#coleta)).
+Para economizar, **não há jobs no Cloud Run**: as migrations rodam da sua máquina, e a coleta, em outro servidor ([Coleta](#coleta)).
 
 | Jogo | Site | API |
 |---|---|---|
@@ -15,9 +15,7 @@ Os serviços antigos, com os dois jogos juntos, saem com `gcloud run services de
 
 ## Publicar
 
-Rode `./setup.sh deploy` na raiz. O que ele faz e o que fazer se falhar estão em [Comandos](COMANDOS.md#setupsh-deploy). Para atualizar só os dados, sem publicar, use `./setup.sh import` ([Comandos](COMANDOS.md#setupsh-import-jogo-período)).
-
-Os passos à mão:
+Rode `./setup.sh deploy` ([o que faz e se falhar](COMANDOS.md#setupsh-deploy)). Para atualizar só os dados, use o [`import`](COMANDOS.md#setupsh-import-jogo-período). Os passos à mão:
 
 ```bash
 TAG=$(git rev-parse --short HEAD)
@@ -62,25 +60,25 @@ INGESTION_GAME=dota2 INGESTION_MINUTES=15 node dist/ingest.js
 INGESTION_GAME=battlefield-6 node dist/ingest.js
 ```
 
-Cada coleta do Battlefield 6 roda até 55 minutos (`BF6_MAX_SECONDS=3300`), verificando 1 perfil por segundo: cerca de 3.200 por coleta e 78 mil por dia, quase toda a cota da GameTools. A conta está em [Battlefield 6](BATTLEFIELD-6.md#8-capacidade-e-operação).
+A coleta do Battlefield 6 de hora em hora usa quase toda a cota da GameTools ([a conta](BATTLEFIELD-6.md#8-capacidade-e-operação)).
 
 Outras formas de coletar:
 
 - Com o projeto em Docker no servidor: `./setup.sh backfill dota2 prod` e `./setup.sh backfill battlefield-6 prod` ([variáveis](COMANDOS.md#setupsh-backfill-jogo)).
-- Da sua máquina, sem servidor de coleta: `./setup.sh import [jogo] [período]` ([Comandos](COMANDOS.md#setupsh-import-jogo-período)).
-- **Dota 2 pela rota**, no lugar da cron: `GET /api/v1/dota2/ingestion/run`, com `Authorization: Bearer <INGESTION_TOKEN>`, numa API com `INGESTION_RUN_ENABLED` ligado. Ela responde na hora (`200` iniciou, `202` já havia uma em andamento) e a coleta segue em segundo plano; o resultado sai em `/api/v1/dota2/ingestion/status`. Parâmetros:
+- Da sua máquina: [`./setup.sh import [jogo] [período]`](COMANDOS.md#setupsh-import-jogo-período).
+- **Pela rota**, no lugar da cron: `GET /api/v1/<jogo>/ingestion/run`, com `Authorization: Bearer <INGESTION_TOKEN>`, numa API com `INGESTION_RUN_ENABLED` ligado. Responde na hora (`200` iniciou, `202` já havia uma em andamento), a coleta segue em segundo plano e o resultado sai em `/api/v1/<jogo>/ingestion/status`. No Dota 2:
 
   | Parâmetro | Valores | Padrão |
   |---|---|---|
   | `minutes` | 1 a 60: parte da cota do OpenDota que a coleta pode gastar | 15 |
-  | `period` | Dias do STRATZ (dados por função) buscados de novo, em horas ou dias: `1h` a `336h`, `1d` a `14d` (horas arredondadas para cima) | `14d` (`STRATZ_DAYS`) |
+  | `period` | Dias do STRATZ buscados de novo: `1h` a `336h` ou `1d` a `14d` ([regras](COMANDOS.md#período-só-dota-2)) | `STRATZ_DAYS` (14) |
 
-  Exemplo: `curl -H "Authorization: Bearer <INGESTION_TOKEN>" "https://<api-dota2>/api/v1/dota2/ingestion/run?period=3d"`. Um período inválido responde `400`. Como no `import`, os dias buscados substituem os gravados, os outros ficam, e os dias com mais de 14 dias são apagados. A rota do Battlefield 6 não tem `period`.
+  Ex.: `curl -H "Authorization: Bearer <INGESTION_TOKEN>" "https://<api-dota2>/api/v1/dota2/ingestion/run?period=3d"`.
 - Com o servidor ligado o tempo todo, o worker (`WORKER_ENABLED="true"`) coleta os dois jogos no próprio ritmo, sem cron. Use a cron ou o worker, não os dois.
 
 Uma coleta que encontra a anterior do mesmo jogo ainda rodando termina sem fazer nada. No fim de cada coleta, o servidor limpa o cache dos sites de produção (`SITE_URL`, com o `INGESTION_TOKEN`), que passam a mostrar os números novos na próxima visita.
 
-**Na API do Cloud Run, as rotas de coleta não disparam nada.** Com `INGESTION_RUN_ENABLED=false`, `/api/v1/<jogo>/ingestion/run` responde `404` sem iniciar coleta nem pegar a trava do jogo. Uma chamada por engano não gera custo nem atrapalha o servidor de coleta. As rotas de status (`/api/v1/<jogo>/ingestion/status`), da lista inicial e da limpeza do cache continuam valendo. No servidor de coleta, a chave fica no padrão (`true`).
+**Na API do Cloud Run, as rotas de coleta não disparam nada.** Com `INGESTION_RUN_ENABLED=false`, `/api/v1/<jogo>/ingestion/run` responde `404` sem iniciar coleta nem pegar a trava: uma chamada por engano não gera custo nem atrapalha o servidor de coleta. As rotas de status (`/api/v1/<jogo>/ingestion/status`), da lista inicial e da limpeza do cache continuam valendo. No servidor de coleta, a chave fica no padrão (`true`).
 
 **Se o job `dota-metrics-ingest` já existir no projeto**, apague-o com `gcloud run jobs delete dota-metrics-ingest`. Publique a API de novo ([Publicar](#publicar)) para ela perder o `INGESTION_JOB` e ganhar o `INGESTION_RUN_ENABLED=false`.
 

@@ -19,15 +19,7 @@ Guias:
 
 ## Comandos
 
-Na raiz, com o Docker ligado:
-
-| Comando | O que faz |
-|---|---|
-| `./setup.sh local` | Sobe tudo na sua máquina (na primeira vez, instala) |
-| `./setup.sh deploy` | Publica no Cloud Run |
-| `./setup.sh import [jogo]` | Atualiza os dados de produção daqui |
-
-Detalhes e os outros comandos em [Comandos](docs/COMANDOS.md).
+Na raiz, com o Docker ligado: `./setup.sh local` sobe tudo na sua máquina (na primeira vez, instala), `./setup.sh deploy` publica no Cloud Run e `./setup.sh import [jogo] [período]` atualiza os dados de produção daqui. Os outros em [Comandos](docs/COMANDOS.md).
 
 ## Como funciona
 
@@ -37,17 +29,15 @@ Detalhes e os outros comandos em [Comandos](docs/COMANDOS.md).
 2. Tudo fica no **PostgreSQL**. As tabelas do Battlefield 6 começam com `bf6_`.
 3. A **API** (NestJS) entrega as estatísticas de cada jogo no seu prefixo (`/api/v1/dota2` e `/api/v1/battlefield-6`). O **site** (Next.js, em `web/`) as mostra em `/dota2` e `/battlefield-6`.
 
-Em desenvolvimento, a coleta roda sozinha num processo próprio (o worker). Em produção, por enquanto, ela roda fora do Google Cloud, num servidor próprio, pela cron (veja [Produção](docs/CLOUD-RUN.md#coleta)).
+Em desenvolvimento, a coleta roda sozinha num processo próprio (o worker). Em produção, por enquanto, roda fora do Google Cloud, num servidor próprio, pela cron ([Coleta](docs/CLOUD-RUN.md#coleta)).
 
 ## Site
 
-As páginas estão no [README do site](web/README.md).
-
-A **nota** vai de 0 a 99 nos dois jogos, e o **tier** vem dela: S a partir de 80, A de 61, B de 50, C de 35 e D abaixo. No Dota 2 ela combina a win rate e a contestação ([Ranking](docs/RANKING.md)). No Battlefield 6, o uso e os kills por minuto da janela ([Battlefield 6](docs/BATTLEFIELD-6.md#7-o-cálculo-do-meta-a-agregação)).
+As páginas estão no [README do site](web/README.md). A **nota** (0 a 99) e o **tier** (S a D) combinam desempenho e escolha: no Dota 2, win rate e contestação; no Battlefield 6, uso e kills por minuto ([Os cálculos](docs/CALCULOS.md)).
 
 ## API
 
-As rotas ficam em `/api/v1`. As principais:
+As rotas ficam em `/api/v1`. As de coleta e a de cache exigem o `INGESTION_TOKEN` ([Coleta](docs/CLOUD-RUN.md#coleta)). As principais:
 
 | Rota | O que entrega |
 |---|---|
@@ -58,10 +48,10 @@ As rotas ficam em `/api/v1`. As principais:
 | `GET /battlefield-6/weapons/:id` | Uma arma, com o dano e o TTK por distância |
 | `GET /battlefield-6/players/search?name=` | Busca um jogador pelo nome exato e o põe na amostra |
 | `GET /battlefield-6/players/:id` | Um jogador: as armas dos últimos 7 dias e o total |
-| `GET /dota2/ingestion/run?period=3d` | Inicia a coleta do Dota 2; `period` (opcional, `1h` a `14d`) são os dias do STRATZ buscados de novo (exige o token, veja [Produção](docs/CLOUD-RUN.md#coleta)) |
-| `GET /battlefield-6/ingestion/run` | Inicia a coleta do Battlefield 6 (exige o token) |
-| `POST /battlefield-6/ingestion/players` | A lista inicial do Battlefield 6: ids, nomes e prefixos (exige o token) |
-| `GET /ingestion/clear-cache` | Limpa o cache do site (exige o token) |
+| `GET /dota2/ingestion/run?period=3d` | Inicia a coleta do Dota 2; `period` é opcional ([Período](docs/COMANDOS.md#período-só-dota-2)) |
+| `GET /battlefield-6/ingestion/run` | Inicia a coleta do Battlefield 6 |
+| `POST /battlefield-6/ingestion/players` | A lista inicial do Battlefield 6: ids, nomes e prefixos |
+| `GET /ingestion/clear-cache` | Limpa o cache do site |
 | `GET /health` | Se a API e o banco estão no ar (fora de `/api/v1`) |
 
 A lista completa fica no Swagger de cada API, em desenvolvimento ([Endereços](docs/DESENVOLVIMENTO.md#endereços)).
