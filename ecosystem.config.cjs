@@ -1,6 +1,11 @@
 const { join } = require('path');
 
-const logFile = join(__dirname, 'logs', 'api.log');
+// a log per game: the containers of development share the logs folder
+const logFile = join(
+  __dirname,
+  'logs',
+  process.env.GAME ? `api-${process.env.GAME}.log` : 'api.log',
+);
 // WORKER_ENABLED="false" leaves the collection to GET /api/v1/<game>/ingestion/run,
 // called by an external scheduler
 const workerEnabled = process.env.WORKER_ENABLED !== 'false';

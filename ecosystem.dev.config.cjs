@@ -1,6 +1,11 @@
 const { join } = require('path');
 
-const logFile = join(__dirname, 'logs', 'api.log');
+// a log per game: the containers of development share the logs folder
+const logFile = join(
+  __dirname,
+  'logs',
+  process.env.GAME ? `api-${process.env.GAME}.log` : 'api.log',
+);
 // WORKER_ENABLED="false" runs only the API (docker-compose.dev.yml passes it)
 const workerEnabled = process.env.WORKER_ENABLED !== 'false';
 
@@ -9,7 +14,9 @@ module.exports = {
     {
       name: 'node-backend',
       script: 'node_modules/@nestjs/cli/bin/nest.js',
-      args: 'start --debug 0.0.0.0:9229 --watch',
+      // nest-cli.dev.json: keeps dist, a volume of each API container
+      // (docker-compose.dev.yml), which cannot be removed (EBUSY)
+      args: 'start --debug 0.0.0.0:9229 --watch --config nest-cli.dev.json',
       cwd: __dirname,
       error_file: logFile,
       out_file: logFile,

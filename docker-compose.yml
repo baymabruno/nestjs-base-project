@@ -1,75 +1,109 @@
+# A container of the API and one of the site per game: the same image of each,
+# with the game in GAME (src/config/games.ts, web/src/games/site.ts)
+x-api: &api
+  image: dota-metrics
+  # restart: unless-stopped
+  # longer than PM2's kill_timeout, so the app can shut down gracefully
+  stop_grace_period: 15s
+  build:
+    context: ./
+    dockerfile: ./docker/Dockerfile
+  env_file: .env
+  depends_on:
+    # only with the local database (COMPOSE_PROFILES="local-db"); with an
+    # external one (e.g. Supabase), DATABASE_URL points to it
+    postgres:
+      condition: service_healthy
+      required: false
+  # resource limits and hardening
+  deploy:
+    resources:
+      limits:
+        cpus: '${CPU_LIMIT:-1}'
+        memory: ${MEMORY_LIMIT:-1g}
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging: &logging
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '5'
+  networks:
+    - nest_network
+
+x-web: &web
+  image: dota-metrics-web
+  # restart: unless-stopped
+  build:
+    context: ./web
+    dockerfile: ../docker/DockerfileWeb
+  deploy:
+    resources:
+      limits:
+        cpus: '${WEB_CPU_LIMIT:-1}'
+        memory: ${WEB_MEMORY_LIMIT:-512m}
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging: *logging
+  networks:
+    - nest_network
+
 services:
-  # application container
-  node:
-    container_name: dota-metrics
-    image: dota-metrics
-    restart: unless-stopped
-    # longer than PM2's kill_timeout, so the app can shut down gracefully
-    stop_grace_period: 15s
-    build:
-      context: ./
-      dockerfile: ./docker/Dockerfile
-    env_file: .env
+  # API of Dota 2 (/api/v1/dota2), with its collection
+  api-dota2:
+    <<: *api
+    container_name: dota-metrics-dota2
+    environment:
+      GAME: dota2
+      # the collection clears the cache of the site of the game
+      SITE_URL: http://web-dota2:3000
     volumes:
-      - logs:/var/www/html/logs
+      - logs-dota2:/var/www/html/logs
     ports:
       - ${PORT:-3000}:${PORT:-3000}
-    depends_on:
-      # only with the local database (COMPOSE_PROFILES="local-db"); with an
-      # external one (e.g. Supabase), DATABASE_URL points to it
-      postgres:
-        condition: service_healthy
-        required: false
-    # resource limits and hardening
-    deploy:
-      resources:
-        limits:
-          cpus: '${CPU_LIMIT:-1}'
-          memory: ${MEMORY_LIMIT:-1g}
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    logging:
-      driver: json-file
-      options:
-        max-size: 10m
-        max-file: '5'
-    networks:
-      - nest_network
 
-  # website (Next.js, web/)
-  web:
-    container_name: dota-metrics-web
-    image: dota-metrics-web
-    restart: unless-stopped
-    build:
-      context: ./web
-      dockerfile: ../docker/DockerfileWeb
+  # API of Battlefield 6 (/api/v1/battlefield-6), with its collection
+  api-battlefield6:
+    <<: *api
+    container_name: dota-metrics-battlefield6
     environment:
-      # the API, through the compose network
-      API_URL: http://node:${PORT:-3000}
+      GAME: battlefield-6
+      SITE_URL: http://web-battlefield6:3000
+    volumes:
+      - logs-battlefield6:/var/www/html/logs
+    ports:
+      - ${BATTLEFIELD6_PORT:-3010}:${PORT:-3000}
+
+  # site of Dota 2 (Next.js, web/)
+  web-dota2:
+    <<: *web
+    container_name: dota-metrics-web-dota2
+    environment:
+      GAME: dota2
+      # the API of the game, through the compose network
+      API_URL: http://api-dota2:${PORT:-3000}
     ports:
       - ${WEB_PORT:-3002}:3000
     depends_on:
-      node:
+      api-dota2:
         condition: service_healthy
-    deploy:
-      resources:
-        limits:
-          cpus: '${WEB_CPU_LIMIT:-1}'
-          memory: ${WEB_MEMORY_LIMIT:-512m}
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    logging:
-      driver: json-file
-      options:
-        max-size: 10m
-        max-file: '5'
-    networks:
-      - nest_network
+
+  # site of Battlefield 6 (Next.js, web/)
+  web-battlefield6:
+    <<: *web
+    container_name: dota-metrics-web-battlefield6
+    environment:
+      GAME: battlefield-6
+      API_URL: http://api-battlefield6:${PORT:-3000}
+    ports:
+      - ${BATTLEFIELD6_WEB_PORT:-3003}:3000
+    depends_on:
+      api-battlefield6:
+        condition: service_healthy
 
   # database (PostgreSQL): reachable only by the application. Started only
   # with COMPOSE_PROFILES="local-db" in .env (setup.sh sets it); without it,
@@ -78,7 +112,7 @@ services:
     container_name: dota-metrics-postgres
     profiles: [local-db]
     image: postgres:18.6-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
-    restart: unless-stopped
+    #restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
@@ -107,7 +141,8 @@ services:
 
 #volumes
 volumes:
-  logs:
+  logs-dota2:
+  logs-battlefield6:
   postgres-data:
 
 #network

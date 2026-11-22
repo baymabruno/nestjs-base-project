@@ -5,35 +5,46 @@
 # The three everyday commands:
 #
 #   ./setup.sh local            start the app on this machine (installs it the
-#                               first time): site, API and database in Docker
-#   ./setup.sh deploy           publish the API and the site in Cloud Run, with
+#                               first time): an API and a site per game, and
+#                               the database, in Docker
+#   ./setup.sh deploy           publish the API and the site of each game in
+#                               Cloud Run, with
 #                               the migrations run from here on the production
 #                               database (.env.production)
 #   ./setup.sh import [game]    update the production data from here: the
 #                               migrations, then one collection of each game
 #                               (dota2, battlefield-6 or all, the default), in
 #                               the database of .env.production; the site cache
-#                               is cleared at the end
+#                               is cleared at the end. Takes the same variables
+#                               as backfill (below), e.g.
+#                               BF6_MAX_SECONDS=600 ./setup.sh import battlefield-6
 #
 # Usage: ./setup.sh <command> [dev|prod]
 #
 #   install   check requirements, create .env, build the image and start the app
 #   start     start the app without rebuilding the image
-#   stop      stop and remove the container
-#   restart   restart the container
+#   stop      stop and remove the containers
+#   restart   restart the containers
 #   logs      follow the application logs
-#   status    show the container and PM2 status
+#   status    show the containers and PM2 status
 #   metabase  start Metabase with the statistics dashboard (dev only)
 #
 # The environment defaults to "dev".
 #
-# Usage: ./setup.sh backfill [dev|prod]
+# Usage: ./setup.sh backfill [dota2|battlefield-6|all] [dev|prod]
 #
-#   backfill  one collection run, the same as GET /api/v1/<game>/ingestion/run,
-#             in the database of the .env, then clears the cache of the
-#             website at SITE_URL; the app must be running. The game comes
-#             from GAME: dota2 (default) or battlefield-6, e.g.
-#             GAME=battlefield-6 ./setup.sh backfill
+#   backfill  one collection run of the game (all, the default: dota2, then
+#             battlefield-6), the same as GET /api/v1/<game>/ingestion/run,
+#             in the API container of the game and the database of the .env,
+#             then clears the cache of the site of the game; the app must be
+#             running. These variables, set before the command, change the
+#             run (docs/COMANDOS.md), in backfill and import, e.g.
+#             BF6_MAX_SECONDS=600 ./setup.sh backfill battlefield-6
+#               dota2:         INGESTION_MINUTES INGESTION_MAX_SECONDS
+#                              DETAILS_PER_MINUTE
+#               battlefield-6: BF6_MAX_SECONDS BF6_PLAYERS_PER_RUN
+#                              BF6_SEED_NAMES_PER_RUN BF6_DICTIONARY_SCAN
+#                              BF6_DISCOVER_SERVER_OWNERS
 #
 # Usage: ./setup.sh rename <new-name>
 #
@@ -46,7 +57,12 @@ cd "$(dirname "$0")"
 
 COMMAND="${1:-}"
 ENVIRONMENT="${2:-dev}"
-CONTAINER="dota-metrics"
+PROJECT="dota-metrics"
+# the games, by their GAME value (src/config/games.ts)
+GAMES="dota2 battlefield-6"
+# the API container of the first game also runs the commands that are not of
+# a game: migrations, Metabase setup
+CONTAINER="$PROJECT-dota2"
 HEALTH_TIMEOUT=180
 
 # When running inside the setup container (docker-compose.setup.yml)
@@ -85,8 +101,8 @@ rename_project() {
   [ "$new" != "$current" ] || fail "The project is already named \"$new\""
 
   if command -v docker >/dev/null 2>&1 &&
-    docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$current"; then
-    fail "The container \"$current\" is running. Stop it first: $SETUP_CMD stop"
+    docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^$current-"; then
+    fail "The containers of \"$current\" are running. Stop them first: $SETUP_CMD stop"
   fi
 
   info "Renaming \"$current\" to \"$new\""
@@ -132,6 +148,20 @@ case "$COMMAND" in
   import)
     IMPORT_GAME="${2:-all}"
     ENVIRONMENT="dev"
+    ;;
+  # the game first, then the environment; "./setup.sh backfill prod" (no
+  # game) and GAME=<game> still work
+  backfill)
+    case "${2:-}" in
+      "" | dev | prod)
+        BACKFILL_GAME="${GAME:-all}"
+        ENVIRONMENT="${2:-dev}"
+        ;;
+      *)
+        BACKFILL_GAME="$2"
+        ENVIRONMENT="${3:-dev}"
+        ;;
+    esac
     ;;
 esac
 
@@ -294,50 +324,84 @@ port() {
   echo "${value:-3000}"
 }
 
+# A game without the hyphen: the name of its containers and services
+# (battlefield-6 -> battlefield6)
+game_name() {
+  echo "${1//-/}"
+}
+
+# The API container of a game
+api_container() {
+  echo "$PROJECT-$(game_name "$1")"
+}
+
+# The port of the API or of the site of a game on this machine
+api_port() {
+  if [ "$1" = "dota2" ]; then port; else get_env BATTLEFIELD6_PORT | grep . || echo 3010; fi
+}
+
+web_port() {
+  if [ "$1" = "dota2" ]; then
+    get_env WEB_PORT | grep . || echo 3002
+  else
+    get_env BATTLEFIELD6_WEB_PORT | grep . || echo 3003
+  fi
+}
+
 # Checks /health from inside the app container, so it also works when this
 # script runs in the setup container (where localhost is not the host)
 is_healthy() {
-  docker exec "$CONTAINER" node -e "
+  docker exec "$1" node -e "
     fetch('http://localhost:$(port)/health')
       .then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))
   " >/dev/null 2>&1
 }
 
 wait_until_healthy() {
-  local elapsed=0
+  local game container elapsed
 
-  info "Waiting for the application at http://localhost:$(port)/health"
-  until is_healthy; do
-    if [ "$elapsed" -ge "$HEALTH_TIMEOUT" ]; then
-      warn "The application did not respond after ${HEALTH_TIMEOUT}s. Last logs:"
-      compose logs --tail 40
-      fail "Startup failed"
-    fi
+  for game in $GAMES; do
+    container="$(api_container "$game")"
+    elapsed=0
+    info "Waiting for the API of $game at http://localhost:$(api_port "$game")/health"
+    until is_healthy "$container"; do
+      if [ "$elapsed" -ge "$HEALTH_TIMEOUT" ]; then
+        warn "The API of $game did not respond after ${HEALTH_TIMEOUT}s. Last logs:"
+        compose logs --tail 40 "api-$(game_name "$game")"
+        fail "Startup failed"
+      fi
 
-    if ! docker ps --format '{{.Names}}' | grep -qx "$CONTAINER"; then
-      warn "The container stopped. Last logs:"
-      compose logs --tail 40
-      fail "Startup failed"
-    fi
+      if ! docker ps --format '{{.Names}}' | grep -qx "$container"; then
+        warn "The container $container stopped. Last logs:"
+        compose logs --tail 40 "api-$(game_name "$game")"
+        fail "Startup failed"
+      fi
 
-    sleep 3
-    elapsed=$((elapsed + 3))
+      sleep 3
+      elapsed=$((elapsed + 3))
+    done
   done
 
   success "Application is up"
 }
 
 print_urls() {
-  local base
-  base="http://localhost:$(port)"
+  local game base
 
+  for game in $GAMES; do
+    base="http://localhost:$(api_port "$game")"
+    echo
+    echo "  $game"
+    echo "    Site:    http://localhost:$(web_port "$game")"
+    echo "    API:     $base"
+    echo "    Health:  $base/health"
+    [ "$(get_env SWAGGER)" = "true" ] && echo "    Swagger: $base/doc"
+  done
   echo
-  echo "  Site:    http://localhost:$(get_env WEB_PORT | grep . || echo 3002)"
-  echo "  App:     $base"
-  echo "  Health:  $base/health"
-  [ "$(get_env SWAGGER)" = "true" ] && echo "  Swagger: $base/doc"
-  [ "$ENVIRONMENT" = "dev" ] && echo "  Debug:   localhost:$(get_env DEBUG_PORT | grep . || echo 9229)"
-  [ "$ENVIRONMENT" = "dev" ] && echo "  Postgres: localhost:$(get_env POSTGRES_PORT | grep . || echo 5432)"
+  if [ "$ENVIRONMENT" = "dev" ]; then
+    echo "  Debug:    localhost:$(get_env DEBUG_PORT | grep . || echo 9229) (dota2), localhost:$(get_env BATTLEFIELD6_DEBUG_PORT | grep . || echo 9230) (battlefield-6)"
+    echo "  Postgres: localhost:$(get_env POSTGRES_PORT | grep . || echo 5432)"
+  fi
   echo
   echo "  Logs:    $SETUP_CMD logs $ENVIRONMENT"
   echo "  Stop:    $SETUP_CMD stop $ENVIRONMENT"
@@ -359,7 +423,7 @@ copy_node_modules() {
   mkdir -p node_modules
   docker cp "$CONTAINER:/var/www/html/node_modules/." ./node_modules >/dev/null
   mkdir -p web/node_modules
-  docker cp "$CONTAINER-web:/app/node_modules/." ./web/node_modules >/dev/null
+  docker cp "$PROJECT-web-dota2:/app/node_modules/." ./web/node_modules >/dev/null
   fix_ownership node_modules web/node_modules
   success "node_modules copied"
 }
@@ -416,7 +480,7 @@ configure_metabase() {
 # user that Metabase uses to query the application tables, including the
 # tables created by future migrations
 prepare_metabase_database() {
-  docker exec -i "$CONTAINER-postgres" sh -c \
+  docker exec -i "$PROJECT-postgres" sh -c \
     'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v reader_password="$1"' \
     sh "$(get_env METABASE_READER_PASSWORD)" <<'SQL'
 SELECT 'CREATE DATABASE metabase'
@@ -462,16 +526,72 @@ metabase() {
 
 # ---- backfill ----
 
-# One collection run in the running app container, the same as the
-# ingestion route (src/ingest.ts)
-backfill() {
-  docker ps --format '{{.Names}}' | grep -qx "$CONTAINER" ||
-    fail "The application is not running. Run: $SETUP_CMD start $ENVIRONMENT"
+# Variables of a collection run that backfill and import take from the shell,
+# when set (docs/COMANDOS.md): the others come from the .env (backfill) or the
+# .env.production (import)
+RUN_VARS="INGESTION_MINUTES INGESTION_MAX_SECONDS DETAILS_PER_MINUTE
+  BF6_MAX_SECONDS BF6_PLAYERS_PER_RUN BF6_SEED_NAMES_PER_RUN BF6_DICTIONARY_SCAN
+  BF6_DISCOVER_SERVER_OWNERS"
 
-  local game="${GAME:-dota2}"
-  info "Running a collection of $game, as the ingestion route does, and clearing the website cache (1 to 4 minutes)"
-  # the program of the Cloud Run job started by the route (src/ingest.ts)
-  docker exec -e INGESTION_GAME="$game" "$CONTAINER" node dist/ingest.js
+# Stops before anything runs when a RUN_VARS value is not a number or a word
+# (true/false): the values go into a command line. Runs in this shell, not in
+# $(...), so the failure ends the script
+check_run_vars() {
+  local name
+  for name in $RUN_VARS; do
+    [ -z "${!name:-}" ] || [[ "${!name}" =~ ^[A-Za-z0-9._-]+$ ]] ||
+      fail "Invalid value of $name: \"${!name}\""
+  done
+}
+
+# The RUN_VARS set in the shell, as "NAME=value" lines (after check_run_vars)
+run_vars() {
+  local name
+  for name in $RUN_VARS; do
+    [ -z "${!name:-}" ] || echo "$name=${!name}"
+  done
+}
+
+# One collection run of each game chosen, in the running API container of the
+# game, the same as the ingestion route (src/ingest.ts)
+backfill() {
+  local games game container assignment env_args=()
+  case "$BACKFILL_GAME" in
+    all) games="$GAMES" ;;
+    dota2 | battlefield-6) games="$BACKFILL_GAME" ;;
+    *) fail "Unknown game \"$BACKFILL_GAME\" (use dota2, battlefield-6 or all)" ;;
+  esac
+  check_run_vars
+
+  for game in $games; do
+    container="$(api_container "$game")"
+    docker ps --format '{{.Names}}' | grep -qx "$container" ||
+      fail "The API of $game is not running. Run: $SETUP_CMD start $ENVIRONMENT"
+  done
+
+  for assignment in $(run_vars); do
+    env_args+=(-e "$assignment")
+    info "$assignment"
+  done
+
+  for game in $games; do
+    container="$(api_container "$game")"
+    if [ "$game" = "battlefield-6" ]; then
+      if [ -n "${BF6_MAX_SECONDS:-}" ]; then
+        info "Collecting battlefield-6 (up to $BF6_MAX_SECONDS s) and clearing the cache of its site"
+      else
+        info "Collecting battlefield-6 (up to BF6_MAX_SECONDS of the .env, 55 minutes by default) and clearing the cache of its site"
+      fi
+    else
+      info "Collecting dota2 (1 to 4 minutes) and clearing the cache of its site"
+    fi
+    # the program of the collection server (src/ingest.ts); the empty array
+    # expansion is safe in the bash 3 of macOS
+    docker exec ${env_args[@]+"${env_args[@]}"} -e INGESTION_GAME="$game" \
+      "$container" node dist/ingest.js ||
+      fail "The collection of $game failed"
+    success "Collection of $game finished"
+  done
 }
 
 # ---- local, deploy and import ----
@@ -500,7 +620,7 @@ require_production_env() {
 # Runs a command in a one-off container of the development image with the
 # variables of .env.production: the production database, SITE_URL...
 with_production_env() {
-  compose run --rm --no-deps node sh -c "set -a; . ./.env.production; set +a; $1"
+  compose run --rm --no-deps api-dota2 sh -c "set -a; . ./.env.production; set +a; $1"
 }
 
 # Applies the pending migrations on the production database
@@ -515,28 +635,32 @@ production_env() {
   grep -E "^$1=" .env.production | tail -n 1 | cut -d= -f2- | tr -d '"' || true
 }
 
+# Address of a Cloud Run service of the project
+run_url() {
+  echo "https://$1-56065436086.us-east1.run.app"
+}
+
 # The steps of docs/CLOUD-RUN.md: images in Cloud Build, migrations from here
-# (there are no Cloud Run jobs), then the API and the site
+# (there are no Cloud Run jobs), then the API and the site of each game
 deploy() {
   check_requirements
   require_production_env
   command -v gcloud >/dev/null 2>&1 || fail "gcloud is not installed: https://cloud.google.com/sdk/docs/install"
   gcloud auth print-access-token >/dev/null 2>&1 || fail "gcloud is not logged in. Run: gcloud auth login"
 
-  local tag images secrets env
+  local tag images secrets env game name api web game_secrets
   tag="$(git rev-parse --short HEAD)"
   images="us-east1-docker.pkg.dev/game-meta/dota-metrics"
-  secrets="DATABASE_URL=DATABASE_URL:latest,DIRECT_URL=DIRECT_URL:latest,JWT_PRIVATE_KEY=JWT_PRIVATE_KEY:latest,INGESTION_TOKEN=INGESTION_TOKEN:latest,STRATZ_API_TOKEN=STRATZ_API_TOKEN:latest"
+  secrets="DATABASE_URL=DATABASE_URL:latest,DIRECT_URL=DIRECT_URL:latest,JWT_PRIVATE_KEY=JWT_PRIVATE_KEY:latest,INGESTION_TOKEN=INGESTION_TOKEN:latest"
   env="APP_ENVIRONMENT=production,THROTTLE_LIMIT=1000"
   env="$env,JWT_PUBLIC_KEY=$(production_env JWT_PUBLIC_KEY)"
   env="$env,DATABASE_CA_CERT=$(production_env DATABASE_CA_CERT)"
-  env="$env,SITE_URL=https://dota-metrics-web-56065436086.us-east1.run.app"
 
   # Cloud Build gets the folder as it is, uncommitted changes included
   if [ -n "$(git status --porcelain)" ]; then
     warn "There are uncommitted changes: they go to production too, under the tag $tag of the last commit"
   fi
-  confirm "Publish $tag (API and site) in production?"
+  confirm "Publish $tag (the API and the site of each game) in production?"
 
   info "Building the images in Cloud Build (about 5 minutes)"
   gcloud builds submit --config docker/cloudbuild.yaml \
@@ -544,22 +668,37 @@ deploy() {
 
   production_migrations
 
-  info "Publishing the API"
-  # INGESTION_RUN_ENABLED=false: the collection routes start nothing there
-  gcloud run deploy dota-metrics-api --image "$images/api:$tag" \
-    --command node --args dist/main.js --allow-unauthenticated --max-instances 2 \
-    --set-env-vars "$env,INGESTION_RUN_ENABLED=false" --set-secrets "$secrets"
+  # the same images for every game, with the game in GAME
+  for game in $GAMES; do
+    name="$(game_name "$game")"
+    api="dota-metrics-api-$name"
+    web="dota-metrics-web-$name"
+    # the STRATZ token only where Dota 2 runs
+    game_secrets="$secrets"
+    [ "$game" = "dota2" ] && game_secrets="$game_secrets,STRATZ_API_TOKEN=STRATZ_API_TOKEN:latest"
 
-  info "Publishing the site"
-  gcloud run deploy dota-metrics-web --image "$images/web:$tag" \
-    --allow-unauthenticated --max-instances 1 \
-    --set-env-vars HOSTNAME=0.0.0.0,API_URL=https://dota-metrics-api-56065436086.us-east1.run.app \
-    --set-secrets INGESTION_TOKEN=INGESTION_TOKEN:latest
+    info "Publishing the API of $game"
+    # INGESTION_RUN_ENABLED=false: the collection routes start nothing there
+    gcloud run deploy "$api" --image "$images/api:$tag" \
+      --command node --args dist/main.js --allow-unauthenticated --max-instances 2 \
+      --set-env-vars "$env,GAME=$game,SITE_URL=$(run_url "$web"),INGESTION_RUN_ENABLED=false" \
+      --set-secrets "$game_secrets"
+
+    info "Publishing the site of $game"
+    gcloud run deploy "$web" --image "$images/web:$tag" \
+      --allow-unauthenticated --max-instances 1 \
+      --set-env-vars "HOSTNAME=0.0.0.0,GAME=$game,API_URL=$(run_url "$api")" \
+      --set-secrets INGESTION_TOKEN=INGESTION_TOKEN:latest
+  done
 
   success "Published $tag"
   echo
-  echo "  Site: https://dota-metrics-web-56065436086.us-east1.run.app"
-  echo "  API:  https://dota-metrics-api-56065436086.us-east1.run.app/health"
+  for game in $GAMES; do
+    name="$(game_name "$game")"
+    echo "  $game"
+    echo "    Site: $(run_url "dota-metrics-web-$name")"
+    echo "    API:  $(run_url "dota-metrics-api-$name")/health"
+  done
   echo
 }
 
@@ -577,22 +716,34 @@ import_data() {
     dota2 | battlefield-6) games="$IMPORT_GAME" ;;
     *) fail "Unknown game \"$IMPORT_GAME\" (use dota2, battlefield-6 or all)" ;;
   esac
+  check_run_vars
+
+  # the RUN_VARS of the shell, before the command: over the .env.production
+  local game assignment prefix=""
+  for assignment in $(run_vars); do
+    prefix="$prefix$assignment "
+    info "$assignment"
+  done
   confirm "Update the production data ($games) from this machine?"
 
   production_migrations
 
-  info "Building the collection program"
-  with_production_env 'npm run build >/dev/null'
+  # each one-off container has a dist of its own (a volume of the service), so
+  # every collection builds the program in its container first;
+  # nest-cli.dev.json keeps the folder, which as a volume cannot be removed
+  local build='npx prisma generate >/dev/null && npx nest build --config nest-cli.dev.json >/dev/null'
 
-  local game
   for game in $games; do
     if [ "$game" = "battlefield-6" ]; then
-      info "Collecting battlefield-6 (up to BF6_MAX_SECONDS, ${BF6_MAX_SECONDS:-3300} s)"
+      if [ -n "${BF6_MAX_SECONDS:-}" ]; then
+        info "Collecting battlefield-6 (up to $BF6_MAX_SECONDS s)"
+      else
+        info "Collecting battlefield-6 (up to BF6_MAX_SECONDS of the .env.production, 55 minutes by default)"
+      fi
     else
-      info "Collecting dota2 (1 to 4 minutes)"
+      info "Building the collection program and collecting dota2 (1 to 4 minutes)"
     fi
-    # BF6_MAX_SECONDS from the shell shortens the Battlefield 6 run
-    with_production_env "${BF6_MAX_SECONDS:+BF6_MAX_SECONDS=$BF6_MAX_SECONDS }INGESTION_GAME=$game node dist/ingest.js" ||
+    with_production_env "$build && ${prefix}INGESTION_GAME=$game node dist/ingest.js" ||
       fail "The collection of $game failed"
     success "Collection of $game finished"
   done
@@ -614,7 +765,9 @@ case "$COMMAND" in
   logs) compose logs -f ;;
   status)
     compose ps
-    docker exec "$CONTAINER" pm2 status 2>/dev/null || true
+    for game in $GAMES; do
+      docker exec "$(api_container "$game")" pm2 status 2>/dev/null || true
+    done
     ;;
   metabase) metabase ;;
   backfill) backfill ;;

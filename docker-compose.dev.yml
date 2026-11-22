@@ -1,39 +1,72 @@
+# A container of the API and one of the site per game, as in production: the
+# same image of each, with the game in GAME
+x-api: &api
+  image: dota-metrics-dev
+  restart: on-failure
+  command: npm run start:pm2-dev
+  build:
+    context: ./
+    dockerfile: ./docker/DockerfileDev
+  depends_on:
+    postgres:
+      condition: service_healthy
+  networks:
+    - nest_network
+
+x-web: &web
+  image: dota-metrics-web-dev
+  restart: on-failure
+  build:
+    context: ./web
+    dockerfile: ../docker/DockerfileWebDev
+  networks:
+    - nest_network
+
 services:
-  # application container
-  node:
-    container_name: dota-metrics
-    image: dota-metrics-dev
-    restart: on-failure
-    command: npm run start:pm2-dev
-    build:
-      context: ./
-      dockerfile: ./docker/DockerfileDev
+  # API of Dota 2 (/api/v1/dota2), with its worker
+  api-dota2:
+    <<: *api
+    container_name: dota-metrics-dota2
     environment:
+      GAME: dota2
       # "false" leaves the worker off (e.g. pointing at the production database)
       WORKER_ENABLED: ${WORKER_ENABLED:-true}
+      # the collection clears the cache of the site of the game
+      SITE_URL: http://web-dota2:3000
     volumes:
       - ./:/var/www/html/
       - /var/www/html/node_modules
+      # its own build: both APIs compile the same code (the build keeps the
+      # folder, nest-cli.dev.json: a volume cannot be removed)
+      - /var/www/html/dist
     ports:
       - ${PORT:-3000}:${PORT:-3000}
       - ${DEBUG_PORT:-9229}:9229
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - nest_network
 
-  # website (Next.js, web/): reloads on file changes
-  web:
-    container_name: dota-metrics-web
-    image: dota-metrics-web-dev
-    restart: on-failure
-    build:
-      context: ./web
-      dockerfile: ../docker/DockerfileWebDev
+  # API of Battlefield 6 (/api/v1/battlefield-6), with its worker
+  api-battlefield6:
+    <<: *api
+    container_name: dota-metrics-battlefield6
     environment:
-      # the API, through the compose network
-      API_URL: http://node:${PORT:-3000}
+      GAME: battlefield-6
+      WORKER_ENABLED: ${WORKER_ENABLED:-true}
+      SITE_URL: http://web-battlefield6:3000
+    volumes:
+      - ./:/var/www/html/
+      - /var/www/html/node_modules
+      - /var/www/html/dist
+    ports:
+      - ${BATTLEFIELD6_PORT:-3010}:${PORT:-3000}
+      - ${BATTLEFIELD6_DEBUG_PORT:-9230}:9229
+
+  # site of Dota 2 (Next.js, web/): reloads on file changes
+  web-dota2:
+    <<: *web
+    container_name: dota-metrics-web-dota2
+    environment:
+      GAME: dota2
+      # the API of the game, through the compose network
+      API_URL: http://api-dota2:${PORT:-3000}
       # the collection clears the cache of the site with it (api/revalidate)
       INGESTION_TOKEN: ${INGESTION_TOKEN:-}
     volumes:
@@ -43,9 +76,24 @@ services:
     ports:
       - ${WEB_PORT:-3002}:3000
     depends_on:
-      - node
-    networks:
-      - nest_network
+      - api-dota2
+
+  # site of Battlefield 6 (Next.js, web/): reloads on file changes
+  web-battlefield6:
+    <<: *web
+    container_name: dota-metrics-web-battlefield6
+    environment:
+      GAME: battlefield-6
+      API_URL: http://api-battlefield6:${PORT:-3000}
+      INGESTION_TOKEN: ${INGESTION_TOKEN:-}
+    volumes:
+      - ./web/:/app/
+      - /app/node_modules
+      - /app/.next
+    ports:
+      - ${BATTLEFIELD6_WEB_PORT:-3003}:3000
+    depends_on:
+      - api-battlefield6
 
   # database (PostgreSQL)
   postgres:
