@@ -50,7 +50,7 @@ export function stretchScores(raw: number[]): number[] {
 
 export type Tier = 'S' | 'A' | 'B' | 'C' | 'D';
 
-/** Tier of a score: the same scale of Dota 2 (docs/RANKING.md) */
+/** Tier of a score: the same scale of Dota 2 (docs/CALCULOS.md, "O tier") */
 export function tierOf(score: number): Tier {
   if (score >= 80) return 'S';
   if (score >= 61) return 'A';

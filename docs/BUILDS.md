@@ -1,23 +1,23 @@
 # Builds recomendadas (Pick 100)
 
-Como o site monta a melhor build de cada arma do Battlefield 6: de onde vêm os dados, como cada acessório é pontuado, como a combinação é escolhida e os limites do cálculo. Os outros números da arma (uso, nota, alcance, índices, TTK) estão em [Os cálculos](CALCULOS.md#battlefield-6).
+Como o site monta a melhor build de cada arma do Battlefield 6: dados, pontuação de cada acessório, escolha da combinação e limites. Os outros números da arma (uso, nota, alcance, índices, TTK) estão em [Os cálculos](CALCULOS.md#battlefield-6).
 
 ## Resumo
 
-No Pick 100, cada acessório custa pontos e a build pode somar no máximo **100**. Para cada arma, o cálculo:
+No Pick 100, cada acessório custa pontos, e a build soma no máximo **100**. Para cada arma, o cálculo:
 
-1. Define **o que importa** para a arma (recuo, mira, hipfire...), a partir de como ela é usada de verdade: alcance, kills sem mirar, controle e cadência.
-2. Converte o efeito de cada acessório em **níveis do jogo**, com positivo sempre melhor.
-3. Escolhe, entre todas as combinações que cabem em 100 pontos, a de **maior valor**: soma dos níveis × a importância de cada atributo. A busca é exata, não uma aproximação.
+1. Define **o que importa** (recuo, mira, hipfire...) pelo uso real da arma: alcance, kills sem mirar, controle e cadência.
+2. Converte o efeito de cada acessório em **níveis do jogo**, positivo sempre melhor.
+3. Escolhe, entre as combinações que cabem em 100 pontos, a de **maior valor** (níveis × importância de cada atributo). A busca é exata.
 
 Cada arma tem até 2 builds:
 
 | Build | Para quê |
 |---|---|
-| **Principal** | O jeito como a arma é mais usada: o alcance dela (curto, médio ou longo) |
-| **Alternativa** | Uma situação diferente: médio alcance para as armas de curto alcance, curto alcance para as outras. Nas escopetas, mais alcance |
+| **Principal** | O alcance em que a arma é mais usada (curto, médio ou longo) |
+| **Alternativa** | Médio alcance para as armas de curto; curto para as de médio e longo. Nas escopetas, mais alcance |
 
-Nenhum acessório da build muda o dano, então o TTK da arma é o mesmo com qualquer build.
+Nenhum acessório da build muda o dano: o TTK é o mesmo com qualquer build.
 
 ## Dados
 
@@ -28,22 +28,22 @@ Nenhum acessório da build muda o dano, então o TTK da arma é o mesmo com qual
 | Controle (recuo) | Índice de controle do site (Sym.gg) | Prioridades |
 | Cadência, pente e balas para abater (STK) | Sym.gg | Prioridades e pente mínimo |
 
-As armas da GameTools e do BF6-Weapon-Analyzer são casadas pelo nome sem espaços, pontos e hífens (por exemplo, `M2010 ESR` → `m2010esr`). Três nomes têm correspondência manual: `SOR-556 Mk2` → `sor556`, `KTS100 MK8` → `kts100` e `18.5KS-K` → `ks18k`.
+As armas da GameTools e do BF6-Weapon-Analyzer são casadas pelo nome sem espaços, pontos e hífens (`M2010 ESR` → `m2010esr`). Correspondência manual: `SOR-556 Mk2` → `sor556`, `KTS100 MK8` → `kts100` e `18.5KS-K` → `ks18k`.
 
 ## 1. O que importa para cada arma (pesos)
 
-Os seis atributos são pesados de 0 a 1, e os pesos somam 1. O ponto de partida é o alcance da build:
+Seis atributos, pesados de 0 a 1, somando 1. O ponto de partida é o alcance da build:
 
-| Atributo | Curto | Médio | Longo | Escopeta |
-|---|---|---|---|---|
-| Recuo (controle) | 0,15 | 0,30 | 0,25 | 0 |
-| Tempo de mira (ADS) | 0,25 | 0,20 | 0,25 | 0,20 |
-| Hipfire | 0,20 | 0,10 | 0,05 | 0,30 |
-| Velocidade da bala | 0,05 | 0,15 | 0,30 | 0,15 |
-| Pente e recarga | 0,15 | 0,15 | 0,10 | 0,15 |
-| Mobilidade | 0,20 | 0,10 | 0,05 | 0,20 |
+| Atributo | Curto | Médio | Longo | Escopeta | Escopeta (alternativa) |
+|---|---|---|---|---|---|
+| Recuo (controle) | 0,15 | 0,30 | 0,25 | 0 | 0,15 |
+| Tempo de mira (ADS) | 0,25 | 0,20 | 0,25 | 0,20 | 0,20 |
+| Hipfire | 0,20 | 0,10 | 0,05 | 0,30 | 0,05 |
+| Velocidade da bala | 0,05 | 0,15 | 0,30 | 0,15 | 0,35 |
+| Pente e recarga | 0,15 | 0,15 | 0,10 | 0,15 | 0,15 |
+| Mobilidade | 0,20 | 0,10 | 0,05 | 0,20 | 0,10 |
 
-Depois, ajustes pelos dados da arma (menos nas escopetas):
+Ajustes pelos dados da arma (menos nas escopetas):
 
 | Condição | Ajuste |
 |---|---|
@@ -54,27 +54,24 @@ Depois, ajustes pelos dados da arma (menos nas escopetas):
 | Controle acima de 75 (recuo já baixo) | Recuo −0,10 |
 | O pente acaba em menos de 2,5 s de rajada (pente ÷ cadência por segundo) | Pente e recarga +0,10 |
 
-No fim, os pesos são divididos pela soma, para voltar a somar 1.
+No fim, os pesos são divididos pela soma, para voltar a somar 1. A alternativa usa a mesma conta com o outro alcance.
 
-A **build alternativa** usa a mesma conta com o outro alcance: médio para as armas de curto alcance e curto para as de médio e longo. Nas escopetas, a alternativa prioriza o alcance: velocidade da bala 0,35, mira 0,20, recuo 0,15, pente 0,15, mobilidade 0,10 e hipfire 0,05.
-
-**Exemplo:** a M4A1 é de curto alcance, tem 23% dos kills sem mirar e o pente de 31 acaba em 2,1 s a 900 RPM. Os pesos da build principal ficam: hipfire 0,25, mira 0,21, pente 0,21, mobilidade 0,17, recuo 0,13 e velocidade da bala 0,04.
+**Exemplo:** a M4A1 é de curto alcance, tem 23% dos kills sem mirar e o pente de 31 acaba em 2,1 s a 900 RPM. Pesos da principal: hipfire 0,25, mira 0,21, pente 0,21, mobilidade 0,17, recuo 0,13 e velocidade da bala 0,04.
 
 ## 2. O efeito de cada acessório (níveis)
 
-O BF6-Weapon-Analyzer descreve cada acessório por modificadores de nível (*tier*). Antes de somar, o cálculo usa os valores próprios da arma, quando existem (`*ByWeapon`, `frostyModifiers` e `weaponOverrides`).
+O BF6-Weapon-Analyzer descreve cada acessório por modificadores de nível (*tier*). Quando existem, valem os valores próprios da arma (`*ByWeapon`, `frostyModifiers` e `weaponOverrides`).
 
-Os sinais dos modificadores não são iguais entre si. Eles foram conferidos com os textos do jogo (por exemplo, "reduz o recuo" precisa dar Controle positivo):
+Os sinais variam entre os campos. Foram conferidos com os textos do jogo ("reduz o recuo" precisa dar Controle positivo):
 
 | Campo | Melhor quando |
 |---|---|
 | `adsRecoilTierMod`, `hipRecoilTierMod`, `movingAdsSpreadTierMod`, `velTierMod`, `adsTimeTierMod` | Positivo |
-| `hipSpreadTierMod` | Negativo |
-| `adsTimeTierShift`, `adsMoveSpeedTierShift`, `sprintRecoveryTierShift`, `deployTimeTierShift` | Negativo |
+| `hipSpreadTierMod`, `adsTimeTierShift`, `adsMoveSpeedTierShift`, `sprintRecoveryTierShift`, `deployTimeTierShift` | Negativo |
 | `reloadSpeedTier`, `reloadSpeedMult` | Maior (recarga mais rápida) |
 | `hipSpreadIncMult`, `weaponSwayMult` | Menor que 1 |
 
-Com isso, cada acessório vira seis números, positivo sempre melhor:
+Cada acessório vira seis números, positivo sempre melhor:
 
 | Atributo | Conta |
 |---|---|
@@ -85,34 +82,32 @@ Com isso, cada acessório vira seis números, positivo sempre melhor:
 | Pente e recarga | `reloadSpeedTier` + 8 × (`reloadSpeedMult` − 1) + 6 × (balas − balas do pente padrão) ÷ balas do pente padrão |
 | Mobilidade | −(`adsMoveSpeedTierShift` + `sprintRecoveryTierShift` + `deployTimeTierShift`) ÷ 2 + 0,5 × `movingAdsSpreadTierMod` |
 
-O balanço da arma (`weaponSwayMult`) entra no recuo porque atrapalha a mira. É o caso do freio de boca de uma porta, que tira recuo mas aumenta o balanço em 1,5×.
+O balanço (`weaponSwayMult`) entra no recuo porque atrapalha a mira. Exemplo: o freio de boca de uma porta tira recuo, mas aumenta o balanço em 1,5×.
 
 ## 3. As opções de cada encaixe
 
 | Encaixe | Obrigatório? | Opções |
 |---|---|---|
-| Mira | Sim | A mira mais barata de cada faixa de ampliação, mais a mira de ferro, quando a arma tem |
-| Cano | Sim | Todos os canos da arma |
-| Pente | Sim | Os pentes que seguram um abate (abaixo) |
-| Munição | Sim | Todas as munições da arma, com o custo dela na arma |
+| Mira | Sim | A mais barata de cada faixa de ampliação, mais a mira de ferro, quando a arma tem |
+| Cano | Sim | Todos os da arma |
+| Pente | Sim | Os que seguram um abate (abaixo) |
+| Munição | Sim | Todas as da arma, com o custo dela na arma |
 | Boca, empunhadura, laser, lanterna, ergonomia | Não | Todos os da arma, ou nenhum |
 
-- **Encaixes compartilhados:** quando um trilho aceita mais de um tipo (laser ou lanterna, por exemplo), a build leva só um deles.
-- **Miras:** as faixas são curta (1× a 1,25×), média (1,5× a 2,5×) e longa (3× ou mais). Fica só a mais barata de cada faixa, porque as outras da mesma faixa têm os mesmos efeitos e custam mais. A mira da faixa do alcance da build ganha +1 de valor. A mira de ferro nunca conta como a mira de uma faixa.
-- **Pente mínimo:** um pente precisa ter balas para pelo menos um abate com a precisão real dos jogadores:
+- **Encaixes compartilhados:** quando um trilho aceita mais de um tipo (laser ou lanterna, por exemplo), a build leva só um.
+- **Miras:** faixas curta (1× a 1,25×), média (1,5× a 2,5×) e longa (3× ou mais). Fica só a mais barata de cada faixa: as outras têm os mesmos efeitos e custam mais. A mira da faixa do alcance da build ganha +1 de valor. A mira de ferro nunca conta como mira de uma faixa.
+- **Pente mínimo:** balas para pelo menos um abate com a precisão real dos jogadores:
 
 ```
 pente mínimo = arredondar para cima (balas para abater ÷ precisão real)
 ```
 
-Na M4A1: 4 balas para abater ÷ 18,2% de acerto = **22 balas**. Os pentes menores ficam de fora, a não ser que sejam maiores ou iguais ao pente padrão da arma. Nas escopetas, não há pente mínimo.
+Na M4A1: 4 ÷ 18,2% = **22 balas**. Pentes menores ficam de fora, salvo os maiores ou iguais ao pente padrão. Nas escopetas, não há pente mínimo.
 
 ## 4. A melhor combinação
 
-O valor de um acessório é a soma dos seus níveis, cada um vezes o peso do atributo:
-
 ```
-valor = Σ peso[atributo] × níveis[atributo]   (+1 para a mira da faixa da build)
+valor do acessório = Σ peso[atributo] × níveis[atributo]   (+1 para a mira da faixa da build)
 ```
 
 **Exemplo na M4A1**, build principal:
@@ -122,53 +117,52 @@ valor = Σ peso[atributo] × níveis[atributo]   (+1 para a mira da faixa da bui
 | Laser verde 50 mW | 20 | Hipfire +3 | 0,25 × 3 = **0,75** |
 | Empunhadura angular completa | 25 | Controle +2, Mira +1, Mobilidade +0,5 | 0,13 × 2 + 0,21 × 1 + 0,17 × 0,5 = **0,54** |
 
-A build é a escolha de **uma opção por encaixe** (ou nenhuma nos opcionais) com custo total até 100 e a maior soma de valores. É o problema da mochila com escolha múltipla, resolvido de forma **exata** por programação dinâmica nos pontos. Para cada total de pontos de 0 a 100, o cálculo guarda a melhor combinação dos encaixes já vistos e, a cada encaixe novo, testa todas as opções em cima dessas combinações. São no máximo 101 estados por encaixe, então a conta é instantânea e sempre encontra a melhor combinação possível dentro do modelo de valor.
+A build é **uma opção por encaixe** (ou nenhuma nos opcionais), com custo até 100 e a maior soma de valores. É a mochila com escolha múltipla, resolvida de forma **exata** por programação dinâmica nos pontos: para cada total de 0 a 100, guarda a melhor combinação dos encaixes já vistos e, a cada encaixe novo, testa todas as opções sobre elas. São no máximo 101 estados por encaixe: a conta é instantânea e sempre acha o ótimo dentro do modelo de valor.
 
 ## 5. Limpeza
 
 - Os níveis são arredondados para 0,5.
-- Um acessório opcional sem nenhum efeito (por exemplo, uma lanterna sem efeito nos atributos) sai da build, porque só gastaria pontos. Por isso algumas builds fecham com menos de 100 pontos.
-- Quando a alternativa só troca a mira em relação à principal, ela não acrescenta nada, e a arma fica só com a principal. Acontece hoje na GGH-22 e na M357 Trait.
+- Um opcional sem nenhum efeito (uma lanterna sem efeito nos atributos, por exemplo) sai, porque só gastaria pontos. Por isso algumas builds fecham com menos de 100.
+- Se a alternativa só troca a mira em relação à principal, ela sai, e a arma fica só com a principal. Hoje: GGH-22 e M357 Trait.
 
 ## 6. Os textos em português
 
-- **Nomes:** o BF6-Weapon-Analyzer não traz nomes em português. As traduções são nossas, e o nome do jogo (em inglês) aparece embaixo, para achar o acessório no menu. Pentes viram "Pente de 30 balas" (`30 Rnd`), com "com puxador" nos rápidos (`30 Fast`), e "5 cartuchos" nas escopetas.
-- **Justificativa:** uma frase por acessório, montada pelos efeitos dele:
+- **Nomes:** o BF6-Weapon-Analyzer não traz português. As traduções são nossas, com o nome do jogo (em inglês) embaixo, para achar o acessório no menu. Pentes: "Pente de 30 balas" (`30 Rnd`), "com puxador" nos rápidos (`30 Fast`) e "5 cartuchos" nas escopetas.
+- **Justificativa:** uma frase por acessório, montada pelos efeitos:
   - os dois maiores ganhos ("tira 2 níveis de recuo, mira 1 nível mais rápido");
-  - o contexto do encaixe: na mira, a faixa de ampliação; no pente, as balas por abate com a precisão real; no laser, a parcela de kills sem mirar; na munição sem ganho, "a mais barata";
+  - o contexto do encaixe: na mira, a faixa; no pente, as balas por abate com a precisão real; no laser, a parcela de kills sem mirar; na munição sem ganho, "a mais barata";
   - os custos ("ao custo de menos mobilidade");
-  - os avisos do texto do jogo: freios de boca revelam quem atira no minimapa, supressores e munição subsônica escondem (no todo ou em parte), a munição supersônica deixa mais visível, e lasers são ou não visíveis para o inimigo. A ordem da regra importa: "hides ... spotting" contém a palavra "spotted" e é o contrário de "will be spotted".
-- A M4A1, a primeira arma calculada, tem as justificativas escritas à mão. As builds são as mesmas do cálculo.
+  - os avisos do texto do jogo: freios de boca revelam quem atira no minimapa; supressores e munição subsônica escondem (no todo ou em parte); a supersônica deixa mais visível; lasers são ou não visíveis para o inimigo. A ordem da regra importa: "hides ... spotting" contém "spotted" e é o contrário de "will be spotted".
+- A M4A1, a primeira arma calculada, tem as justificativas escritas à mão. As builds são as do cálculo.
 
 ## 7. Onde ficam
 
 | Parte | Onde |
 |---|---|
-| Builds | Tabela `bf6_weapon_loadouts`: uma linha por arma e build, com os pesos já aplicados, os níveis (`impact`) e os acessórios em JSON (encaixe, nome, nome no jogo, custo, níveis, justificativa) |
-| Carga inicial | Migration `20261113000000_bf6_weapon_loadouts`, com as 132 builds das 67 armas |
-| API | Campo `loadouts` de `GET /api/v1/battlefield-6/weapons/:weaponId` (lista vazia quando a arma não tem build) |
+| Builds | Tabela `bf6_weapon_loadouts`: uma linha por arma e build, com os pesos aplicados, os níveis (`impact`) e os acessórios em JSON (encaixe, nome, nome no jogo, custo, níveis, justificativa) |
+| Carga inicial | Migration `20261113000000_bf6_weapon_loadouts`: 132 builds das 67 armas |
+| Catálogo de acessórios | Tabela `bf6_weapon_attachments`: uma linha por arma, encaixe e acessório, com nome, nome no jogo, custo, níveis, tamanho do pente, escolha padrão dos encaixes obrigatórios, suporte compartilhado (`mount`) e aviso de visibilidade. Carga na migration `20261113010000_bf6_weapon_attachments` (5.468 acessórios das 67 armas), que também corrige 4 textos de builds |
+| API | `GET /api/v1/battlefield-6/weapons/:weaponId`: campos `loadouts` (lista vazia quando a arma não tem build) e `attachments` (o catálogo) |
 | Site | Página da arma, em "Builds recomendadas": a arma no centro, os acessórios em volta, os efeitos ao lado e a justificativa do acessório escolhido |
-| Catálogo de acessórios | Tabela `bf6_weapon_attachments`: uma linha por arma, encaixe e acessório, com nome, nome no jogo, custo, níveis, tamanho do pente, a escolha padrão dos encaixes obrigatórios, o suporte compartilhado (`mount`) e o aviso de visibilidade. Carga na migration `20261113010000_bf6_weapon_attachments` (5.468 acessórios das 67 armas), que também corrige 4 textos de builds |
-| API do catálogo | Campo `attachments` de `GET /api/v1/battlefield-6/weapons/:weaponId` |
+
+As builds e o catálogo **não são recalculados pela coleta**. Mudam só quando o cálculo roda de novo e o resultado entra no banco: após uma atualização do jogo que mude custos ou efeitos, ou quando o meta da arma mudar muito (alcance, kills sem mirar).
 
 ## 8. Customizar
 
 A aba "Customizar", ao lado das builds, deixa o jogador montar a própria build com os mesmos dados:
 
-- **Começa pela build principal.** "Copiar build principal" e "Copiar build alternativa" trocam a base; "Limpar" volta à arma sem acessórios (só as escolhas padrão dos encaixes obrigatórios: mira de ferro, cano, pente e munição de fábrica).
-- **Cada encaixe abre as opções da arma:** todas as miras (não só a mais barata de cada faixa, como no cálculo), todos os pentes (também os abaixo do mínimo por abate) e os demais acessórios, com custo, níveis e aviso. Laser, lanterna, ergonomia, boca e empunhadura aceitam "Nenhum".
-- **Os pontos e as barras mudam na hora:** os níveis somados e arredondados a meio nível, como nas builds. Uma opção que passaria dos 100 pontos fica bloqueada, como no jogo.
-- **Suporte compartilhado:** em 10 armas, o laser e a lanterna (ou também a empunhadura) dividem o mesmo trilho. Escolher um tira o outro.
-- **Fora da conta:** o efeito de algumas munições no dano (como o dano na cabeça) e as dependências entre acessórios (a mira inclinada que exige certas miras) não entram.
+- **Base:** começa pela principal. "Copiar build principal" e "Copiar build alternativa" trocam a base; "Limpar" volta à arma sem acessórios (só as escolhas padrão dos obrigatórios: mira de ferro, cano, pente e munição de fábrica).
+- **Opções:** todas as da arma em cada encaixe, com custo, níveis e aviso. Inclui todas as miras (não só a mais barata de cada faixa) e todos os pentes (também os abaixo do mínimo por abate). Laser, lanterna, ergonomia, boca e empunhadura aceitam "Nenhum".
+- **Na hora:** pontos e barras mudam a cada escolha, com os níveis somados e arredondados a meio nível. Uma opção que passaria dos 100 pontos fica bloqueada, como no jogo.
+- **Suporte compartilhado:** em 10 armas, o laser e a lanterna (ou também a empunhadura) dividem o trilho. Escolher um tira o outro.
+- **Fora da conta:** o efeito de algumas munições no dano (como o dano na cabeça) e as dependências entre acessórios (a mira inclinada que exige certas miras).
 
-Para cada build, a aba reproduz exatamente os pontos e os níveis da build (conferido nas 132).
-
-As builds e o catálogo **não são recalculados pela coleta**. Elas mudam só quando o cálculo roda de novo e o resultado entra no banco: depois de uma atualização do jogo que mude custos ou efeitos de acessórios, ou quando o meta da arma mudar muito (alcance, kills sem mirar).
+Com cada build carregada, a aba reproduz exatamente os pontos e os níveis dela (conferido nas 132).
 
 ## Limites
 
-- **Modelo de valor:** a importância de cada atributo é uma escolha de análise, não um dado do jogo. Duas builds com valores próximos podem ser igualmente boas na prática.
-- **Níveis, não valores exatos:** o cálculo soma níveis de modificadores. Ele não simula o recuo nem a dispersão em graus com os acessórios.
-- **Kills sem mirar:** vêm da GameTools e, nos rifles de ferrolho, parecem incluir os tiros rápidos com a mira (quickscope). Por isso a L115, com 44% dos kills "sem mirar", leva laser na build principal.
-- **Sinais calibrados à mão:** as convenções de sinal foram conferidas com os textos do jogo. Um modificador novo, que o BF6-Weapon-Analyzer passe a usar, precisa ser conferido antes de entrar na conta.
-- **Mira:** o cálculo escolhe a faixa de ampliação, não a mira preferida de cada jogador. Dentro da faixa, qualquer mira com o mesmo custo serve.
+- **Modelo de valor:** a importância de cada atributo é uma escolha de análise, não um dado do jogo. Builds com valores próximos podem ser igualmente boas.
+- **Níveis, não valores exatos:** o cálculo soma níveis. Não simula recuo nem dispersão em graus.
+- **Kills sem mirar:** vêm da GameTools e, nos rifles de ferrolho, parecem incluir os quickscopes. Por isso a L115, com 44% dos kills "sem mirar", leva laser na principal.
+- **Sinais calibrados à mão:** um modificador novo do BF6-Weapon-Analyzer precisa ser conferido com os textos do jogo antes de entrar na conta.
+- **Mira:** o cálculo escolhe a faixa de ampliação, não a mira preferida de cada jogador. Na faixa, qualquer mira de mesmo custo serve.

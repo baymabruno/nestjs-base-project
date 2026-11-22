@@ -7,26 +7,27 @@ O meta do momento em dois jogos, cada um num módulo próprio, com o mesmo banco
 
 Guias:
 
-- [Comandos](docs/COMANDOS.md): subir local, publicar e atualizar os dados de produção (`local`, `deploy` e `import`)
-- [Desenvolvimento](docs/DESENVOLVIMENTO.md): rodar na sua máquina
-- [Produção](docs/CLOUD-RUN.md): publicar no Google Cloud
+- [Comandos](docs/COMANDOS.md): todos os comandos do `setup.sh` (`local`, `deploy`, `import`, `backfill`...)
+- [Desenvolvimento](docs/DESENVOLVIMENTO.md): rodar na sua máquina, endereços locais e testes
+- [Produção](docs/CLOUD-RUN.md): Google Cloud e coleta de produção
 - [Configuração](docs/CONFIGURACAO.md): as variáveis do `.env`
 - [Os cálculos](docs/CALCULOS.md): cada número dos dois jogos, com as fórmulas e exemplos
 - [Builds recomendadas](docs/BUILDS.md): como o site monta a melhor build (Pick 100) de cada arma do Battlefield 6
 - [Ranking do Dota 2](docs/RANKING.md): como a nota e a ordem dos heróis são calculadas
 - [Battlefield 6](docs/BATTLEFIELD-6.md): a arquitetura da coleta (descoberta, filas, controle de vazão) e o cálculo do meta
+- [Site](web/README.md): as páginas
 
 ## Comandos
 
-Na raiz do projeto, com o Docker ligado:
+Na raiz, com o Docker ligado:
 
 | Comando | O que faz |
 |---|---|
-| `./setup.sh local` | Sobe a aplicação na sua máquina: site em http://localhost:3002 e API em http://localhost:3000. Na primeira vez, instala (cria o `.env` e a imagem) |
-| `./setup.sh deploy` | Publica a API e o site no Cloud Run: as imagens no Cloud Build, as migrations daqui no banco de produção e os dois serviços. Precisa do `gcloud` logado e do `.env.production`. Pede confirmação |
-| `./setup.sh import [jogo]` | Atualiza os dados de produção daqui: as migrations e uma coleta de cada jogo (`dota2`, `battlefield-6` ou `all`, o padrão) no banco do `.env.production`, limpando o cache do site no fim. Pede confirmação |
+| `./setup.sh local` | Sobe tudo na sua máquina (na primeira vez, instala) |
+| `./setup.sh deploy` | Publica no Cloud Run |
+| `./setup.sh import [jogo]` | Atualiza os dados de produção daqui |
 
-A coleta do Battlefield 6 roda até 55 minutos. Para uma mais curta, passe o tempo em segundos: `BF6_MAX_SECONDS=600 ./setup.sh import battlefield-6`. O passo a passo de cada comando está em [Comandos](docs/COMANDOS.md).
+Detalhes e os outros comandos em [Comandos](docs/COMANDOS.md).
 
 ## Como funciona
 
@@ -40,16 +41,9 @@ Em desenvolvimento, a coleta roda sozinha num processo próprio (o worker). Em p
 
 ## Site
 
-- **`/`**: a escolha do jogo.
-- **`/dota2/meta`**: os heróis do momento, com busca pelo nome e abas por função (Carry, Mid, Offlane, Support e Hard Support).
-- **`/dota2/heroes/<nome>`** (por exemplo, `/dota2/heroes/pudge`): o herói em cada função, habilidades, talentos, itens e confrontos.
-- **`/battlefield-6`**: o meta das armas nas últimas 24 horas ou 7 dias, com abas por tipo, top armas, tabela ordenável e a busca de jogador.
-- **`/battlefield-6/weapons/<nome>`** (por exemplo, `/battlefield-6/weapons/m433`): a arma, com os atributos e o dano e o TTK por distância.
-- **`/battlefield-6/players/<id>`**: um jogador, com as armas dos últimos 7 dias e o total da conta.
+As páginas estão no [README do site](web/README.md).
 
-Os endereços antigos `/meta` e `/heroes/<nome>` redirecionam para os novos.
-
-A **nota** vai de 0 a 99 nos dois jogos, e o **tier** vem dela: S a partir de 80, A de 61, B de 50, C de 35 e D abaixo. No Dota 2 ela combina a win rate e a contestação ([Ranking](docs/RANKING.md)). No Battlefield 6, combina o uso e os kills por minuto da janela ([Battlefield 6](docs/BATTLEFIELD-6.md#7-o-cálculo-do-meta-a-agregação)).
+A **nota** vai de 0 a 99 nos dois jogos, e o **tier** vem dela: S a partir de 80, A de 61, B de 50, C de 35 e D abaixo. No Dota 2 ela combina a win rate e a contestação ([Ranking](docs/RANKING.md)). No Battlefield 6, o uso e os kills por minuto da janela ([Battlefield 6](docs/BATTLEFIELD-6.md#7-o-cálculo-do-meta-a-agregação)).
 
 ## API
 
@@ -70,7 +64,7 @@ As rotas ficam em `/api/v1`. As principais:
 | `GET /ingestion/clear-cache` | Limpa o cache do site (exige o token) |
 | `GET /health` | Se a API e o banco estão no ar (fora de `/api/v1`) |
 
-A lista completa fica no Swagger: http://localhost:3000/doc, em desenvolvimento.
+A lista completa fica no Swagger de cada API, em desenvolvimento ([Endereços](docs/DESENVOLVIMENTO.md#endereços)).
 
 ## Pastas
 
