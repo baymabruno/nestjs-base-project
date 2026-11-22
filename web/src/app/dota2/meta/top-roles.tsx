@@ -2,16 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { Trophy } from "lucide-react";
 import { LinkPending } from "@/components/link-pending";
-import { RoleIcon } from "@/components/role-icon";
-import type { Position, RoleHero, Roles } from "@/lib/api";
-import { filterHref, type Filters } from "@/lib/filters";
-import {
-  heroRender,
-  heroSlug,
-  integer,
-  percent,
-  scoreLabel,
-} from "@/lib/format";
+import { RoleIcon } from "@/games/dota2/components/role-icon";
+import type { Position, RoleHero, Roles } from "@/games/dota2/api";
+import { filterHref, type Filters } from "@/games/dota2/filters";
+import { heroRender, heroSlug, scoreLabel } from "@/games/dota2/format";
+import { integer, percent } from "@/lib/format";
 
 const ROLES: { value: Position; label: string }[] = [
   { value: 1, label: "Carry" },

@@ -10,7 +10,7 @@ import {
   type PlayerDetails,
   type PlayerWeapon,
   type PriorityTier,
-} from "@/lib/battlefield6";
+} from "@/games/battlefield6/api";
 import { dateTime, decimal, integer, percent } from "@/lib/format";
 import { PlayerSearch } from "../../player-search";
 

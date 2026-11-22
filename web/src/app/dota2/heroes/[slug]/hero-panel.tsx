@@ -1,4 +1,4 @@
-import { SourceTag, type Source } from "@/components/source-tag";
+import { SourceTag, type Source } from "@/games/dota2/components/source-tag";
 
 /**
  * A panel of the analysis strip of the head: a title in the style of the

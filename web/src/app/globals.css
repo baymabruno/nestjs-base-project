@@ -1065,7 +1065,7 @@ table.compact td {
   color: color-mix(in srgb, var(--text) 70%, transparent);
 }
 
-/* the icons of the roles (components/role-icon.tsx): solid, in the color of
+/* the icons of the roles (games/dota2/components/role-icon.tsx): solid, in the color of
    the role, with the details in a lighter tone of it */
 .role-icon {
   --role-light: color-mix(in srgb, var(--role) 45%, white);

@@ -15,8 +15,9 @@ import {
   WINDOWS,
   type Weapon,
   type WeaponDetails,
-} from "@/lib/battlefield6";
-import { decimal, integer, percent, ttkLabel } from "@/lib/format";
+} from "@/games/battlefield6/api";
+import { decimal, integer, percent } from "@/lib/format";
+import { ttkLabel } from "@/games/battlefield6/format";
 
 type Props = {
   params: Promise<{ slug: string }>;

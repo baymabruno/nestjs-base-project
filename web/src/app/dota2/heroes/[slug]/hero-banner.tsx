@@ -2,15 +2,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { Hourglass, Route } from "lucide-react";
 import { LinkPending } from "@/components/link-pending";
-import { RoleIcon } from "@/components/role-icon";
+import { RoleIcon } from "@/games/dota2/components/role-icon";
 import type {
   DurationStats,
   HeroLane,
   HeroRole,
   MetaHero,
   Position,
-} from "@/lib/api";
-import { heroRender, integer, percent, scoreLabel } from "@/lib/format";
+} from "@/games/dota2/api";
+import { heroRender, scoreLabel } from "@/games/dota2/format";
+import { integer, percent } from "@/lib/format";
 import { HeroPanel } from "./hero-panel";
 import { LANE_RESULTS, LaneHeroes, ROLE_NAMES } from "./roles";
 

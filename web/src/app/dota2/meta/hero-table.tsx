@@ -4,14 +4,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { LinkPending } from "@/components/link-pending";
 import { useMemo, useState } from "react";
-import type { DurationStats, Tier } from "@/lib/api";
-import {
-  heroImage,
-  heroSlug,
-  integer,
-  percent,
-  scoreLabel,
-} from "@/lib/format";
+import type { DurationStats } from "@/games/dota2/api";
+import type { Tier } from "@/lib/api";
+import { heroImage, heroSlug, scoreLabel } from "@/games/dota2/format";
+import { integer, percent } from "@/lib/format";
 import { sortRows, toggleSort, type SortRule } from "@/lib/sorting";
 import { matchesName, pageButtons } from "@/lib/table-view";
 

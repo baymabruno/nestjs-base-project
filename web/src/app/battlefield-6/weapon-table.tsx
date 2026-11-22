@@ -12,8 +12,9 @@ import {
   type MetaWindow,
   type Range,
   type Weapon,
-} from "@/lib/battlefield6";
-import { decimal, integer, percent, ttkLabel } from "@/lib/format";
+} from "@/games/battlefield6/api";
+import { decimal, integer, percent } from "@/lib/format";
+import { ttkLabel } from "@/games/battlefield6/format";
 import { sortRows, toggleSort, type SortRule } from "@/lib/sorting";
 import { matchesName, pageButtons } from "@/lib/table-view";
 

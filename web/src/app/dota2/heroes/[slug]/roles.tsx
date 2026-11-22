@@ -1,6 +1,6 @@
 import Image from "next/image";
-import type { HeroLane, HeroRoles, Position } from "@/lib/api";
-import { heroIcon } from "@/lib/format";
+import type { HeroLane, HeroRoles, Position } from "@/games/dota2/api";
+import { heroIcon } from "@/games/dota2/format";
 
 export const ROLE_NAMES = [
   "Carry",

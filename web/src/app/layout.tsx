@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { Chakra_Petch, JetBrains_Mono, Russo_One } from "next/font/google";
 import Link from "next/link";
+import { connection } from "next/server";
+import { Fragment } from "react";
 import { Hexagon } from "lucide-react";
 import { LinkPending } from "@/components/link-pending";
+import { siteGames } from "@/games";
 import "./globals.css";
 
 // titles: wide and geometric, in the style of esports
@@ -31,9 +34,12 @@ export const metadata: Metadata = {
     "Meta de Dota 2 e Battlefield 6: os heróis e as armas mais fortes do momento, com nota e tier",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // GAME is read at runtime: the same image serves a site of either game
+  await connection();
+  const games = siteGames();
   return (
     <html
       lang="pt-BR"
@@ -47,35 +53,22 @@ export default function RootLayout({
             <LinkPending />
           </Link>
           <nav>
-            <Link href="/dota2/meta">
-              Dota 2
-              <LinkPending />
-            </Link>
-            <Link href="/battlefield-6">
-              Battlefield 6
-              <LinkPending />
-            </Link>
+            {games.map(({ href, name }) => (
+              <Link key={href} href={href}>
+                {name}
+                <LinkPending />
+              </Link>
+            ))}
           </nav>
         </header>
         <main>{children}</main>
         <footer className="site-footer">
-          Dota 2: partidas da{" "}
-          <a href="https://www.opendota.com" target="_blank" rel="noreferrer">
-            OpenDota
-          </a>{" "}
-          e do{" "}
-          <a href="https://stratz.com" target="_blank" rel="noreferrer">
-            STRATZ
-          </a>
-          . Battlefield 6: perfis da{" "}
-          <a href="https://gametools.network" target="_blank" rel="noreferrer">
-            GameTools Network
-          </a>{" "}
-          e atributos do{" "}
-          <a href="https://sym.gg" target="_blank" rel="noreferrer">
-            Sym.gg
-          </a>
-          .
+          {games.map(({ name, credits }, index) => (
+            <Fragment key={name}>
+              {index > 0 && " "}
+              {name}: {credits}.
+            </Fragment>
+          ))}
         </footer>
       </body>
     </html>

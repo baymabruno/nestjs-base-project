@@ -8,17 +8,17 @@ import { BuildItems } from "./build-items";
 import { Combats } from "./combats";
 import { HeroBanner } from "./hero-banner";
 import { ROLE_NAMES, visibleRoles } from "./roles";
+import { ApiError } from "@/lib/api";
 import {
-  ApiError,
   getHeroAbilities,
   getHeroList,
   getHeroMatchups,
   getHeroRoleItems,
   getHeroRoles,
   getMetaHeroes,
-} from "@/lib/api";
-import { filterHref, parseFilters } from "@/lib/filters";
-import { bracketLabel, heroImage, heroSlug } from "@/lib/format";
+} from "@/games/dota2/api";
+import { filterHref, parseFilters } from "@/games/dota2/filters";
+import { bracketLabel, heroImage, heroSlug } from "@/games/dota2/format";
 
 const ATTRIBUTES: Record<string, string> = {
   str: "Força",

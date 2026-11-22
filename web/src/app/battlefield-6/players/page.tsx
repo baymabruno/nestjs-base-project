@@ -3,7 +3,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { LinkPending } from "@/components/link-pending";
 import { ApiError } from "@/lib/api";
-import { PLATFORMS, searchPlayer, type Platform } from "@/lib/battlefield6";
+import {
+  PLATFORMS,
+  searchPlayer,
+  type Platform,
+} from "@/games/battlefield6/api";
 import { PlayerSearch } from "../player-search";
 
 export const metadata: Metadata = { title: "Buscar jogador" };

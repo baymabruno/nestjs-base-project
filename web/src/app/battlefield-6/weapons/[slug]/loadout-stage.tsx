@@ -7,7 +7,7 @@ import type {
   Loadout,
   LoadoutAttribute,
   LoadoutImpact,
-} from "@/lib/battlefield6";
+} from "@/games/battlefield6/api";
 
 // The loadout as on the customization screen of the game: the weapon in the
 // middle, each slot in a box around it, tied by a line to its place on the

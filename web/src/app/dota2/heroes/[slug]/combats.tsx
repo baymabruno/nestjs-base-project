@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { Swords } from "lucide-react";
 import { LinkPending } from "@/components/link-pending";
-import type { Matchup } from "@/lib/api";
-import { heroIcon, heroSlug, integer, percent } from "@/lib/format";
+import type { Matchup } from "@/games/dota2/api";
+import { heroIcon, heroSlug } from "@/games/dota2/format";
+import { integer, percent } from "@/lib/format";
 import { HeroPanel } from "./hero-panel";
 
 // heroes on each side

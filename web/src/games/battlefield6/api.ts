@@ -1,7 +1,7 @@
 // Client of the Battlefield 6 routes of the API (/api/v1/battlefield-6), used
 // on the server (Server Components)
 
-import { API_URL, ApiError, get, query, required, type Tier } from "./api";
+import { API_URL, ApiError, get, query, required, type Tier } from "@/lib/api";
 
 const BASE = "/battlefield-6";
 

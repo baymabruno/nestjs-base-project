@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { ListOrdered } from "lucide-react";
+import { ApiError } from "@/lib/api";
 import {
-  ApiError,
   getMetaHeroes,
   getRoles,
   type MetaHeroes,
   type Roles,
-} from "@/lib/api";
-import { parseFilters, type Filters } from "@/lib/filters";
-import { bracketLabel, integer } from "@/lib/format";
+} from "@/games/dota2/api";
+import { parseFilters, type Filters } from "@/games/dota2/filters";
+import { bracketLabel } from "@/games/dota2/format";
+import { integer } from "@/lib/format";
 import { HeroTable } from "./hero-table";
 import { TopRoles } from "./top-roles";
 

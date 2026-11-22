@@ -1,8 +1,9 @@
 import Image from "next/image";
-import { SourceTag } from "@/components/source-tag";
+import { SourceTag } from "@/games/dota2/components/source-tag";
 import { Network, Sparkles } from "lucide-react";
-import type { Ability, HeroAbilities, TalentOption } from "@/lib/api";
-import { abilityImage, integer, percent, talentTreeIcon } from "@/lib/format";
+import type { Ability, HeroAbilities, TalentOption } from "@/games/dota2/api";
+import { abilityImage, talentTreeIcon } from "@/games/dota2/format";
+import { integer, percent } from "@/lib/format";
 
 const LEVELS = 10;
 

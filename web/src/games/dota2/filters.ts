@@ -1,4 +1,4 @@
-import type { Bracket, Position, Source } from "@/lib/api";
+import type { Bracket, Position, Source } from "@/games/dota2/api";
 
 // Filters of the meta and hero pages, kept in the URL
 

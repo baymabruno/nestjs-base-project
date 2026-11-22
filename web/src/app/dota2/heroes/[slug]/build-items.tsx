@@ -3,9 +3,10 @@
 import Image from "next/image";
 import { useState } from "react";
 import { Backpack } from "lucide-react";
-import { SourceTag } from "@/components/source-tag";
-import type { RoleItem, RoleTimedItem } from "@/lib/api";
-import { integer, isUpgradedBoots, itemImage, percent } from "@/lib/format";
+import { SourceTag } from "@/games/dota2/components/source-tag";
+import type { RoleItem, RoleTimedItem } from "@/games/dota2/api";
+import { integer, percent } from "@/lib/format";
+import { isUpgradedBoots, itemImage } from "@/games/dota2/format";
 
 // items in each group of the strip: 2 rows of 6
 const PER_GROUP = 12;

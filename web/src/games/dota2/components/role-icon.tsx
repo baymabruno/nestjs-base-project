@@ -1,4 +1,4 @@
-import type { Position } from "@/lib/api";
+import type { Position } from "@/games/dota2/api";
 
 /** A star of four points, for the sparkles of the hard support */
 function star(cx: number, cy: number, r: number) {

@@ -1,5 +1,5 @@
 import { Crosshair } from "lucide-react";
-import type { Attachment, Loadout } from "@/lib/battlefield6";
+import type { Attachment, Loadout } from "@/games/battlefield6/api";
 import { LoadoutStage, type StageWeapon } from "./loadout-stage";
 
 // Recommended loadouts of a weapon (Pick 100), served by the API

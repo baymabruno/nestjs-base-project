@@ -1,4 +1,4 @@
-import { PLATFORMS } from "@/lib/battlefield6";
+import { PLATFORMS } from "@/games/battlefield6/api";
 
 /**
  * Search of a player by the exact name: a plain form (GET
