@@ -11,12 +11,18 @@
 #                               Cloud Run, with
 #                               the migrations run from here on the production
 #                               database (.env.production)
-#   ./setup.sh import [game]    update the production data from here: the
+#   ./setup.sh import [game] [period]
+#                               update the production data from here: the
 #                               migrations, then one collection of each game
 #                               (dota2, battlefield-6 or all, the default), in
 #                               the database of .env.production; the site cache
-#                               is cleared at the end. Takes the same variables
+#                               is cleared at the end. The period (Dota 2
+#                               only): the days of the STRATZ data by role
+#                               fetched again, in hours or days (e.g. 36h, 3d;
+#                               at most 14d; default 14d); the days older than
+#                               14 are always deleted. Takes the same variables
 #                               as backfill (below), e.g.
+#                               ./setup.sh import dota2 3d
 #                               BF6_MAX_SECONDS=600 ./setup.sh import battlefield-6
 #
 # Usage: ./setup.sh <command> [dev|prod]
@@ -145,8 +151,15 @@ fi
 # development image; the second argument of import is the game
 case "$COMMAND" in
   local | deploy) ENVIRONMENT="dev" ;;
+  # the game, then the period (Dota 2 only); a period alone is of all games
   import)
-    IMPORT_GAME="${2:-all}"
+    if [[ "${2:-}" =~ ^[0-9]+[hd]$ ]]; then
+      IMPORT_GAME="all"
+      IMPORT_PERIOD="$2"
+    else
+      IMPORT_GAME="${2:-all}"
+      IMPORT_PERIOD="${3:-}"
+    fi
     ENVIRONMENT="dev"
     ;;
   # the game first, then the environment; "./setup.sh backfill prod" (no
@@ -706,6 +719,18 @@ deploy() {
 # data, such as the Battlefield 6 builds), then one collection of each game,
 # the same program as the collection server (src/ingest.ts). Each collection
 # clears the production site cache at the end (SITE_URL).
+# The days of a period of the import: "36h" -> 2 (hours rounded up to days),
+# "3d" -> 3; from 1 to 14 days
+period_days() {
+  local value="${1%[hd]}" unit="${1: -1}" days
+  [[ "$1" =~ ^[0-9]+[hd]$ ]] ||
+    fail "Invalid period \"$1\": use hours or days, e.g. 36h or 3d"
+  if [ "$unit" = "h" ]; then days=$(((10#$value + 23) / 24)); else days=$((10#$value)); fi
+  [ "$days" -ge 1 ] && [ "$days" -le 14 ] ||
+    fail "Invalid period \"$1\": from 1h to 14d (336h)"
+  echo "$days"
+}
+
 import_data() {
   check_requirements
   require_production_env
@@ -717,6 +742,15 @@ import_data() {
     *) fail "Unknown game \"$IMPORT_GAME\" (use dota2, battlefield-6 or all)" ;;
   esac
   check_run_vars
+
+  # the period: days of the STRATZ data of Dota 2 fetched again (STRATZ_DAYS)
+  local stratz_days=""
+  if [ -n "$IMPORT_PERIOD" ]; then
+    stratz_days="$(period_days "$IMPORT_PERIOD")" || exit 1
+    [ "$IMPORT_GAME" != "battlefield-6" ] ||
+      fail "The period is of Dota 2 only: run ./setup.sh import battlefield-6 without it"
+    info "Dota 2: the last $stratz_days complete days of STRATZ (period $IMPORT_PERIOD); days older than 14 are deleted"
+  fi
 
   # the RUN_VARS of the shell, before the command: over the .env.production
   local game assignment prefix=""
@@ -743,7 +777,9 @@ import_data() {
     else
       info "Building the collection program and collecting dota2 (1 to 4 minutes)"
     fi
-    with_production_env "$build && ${prefix}INGESTION_GAME=$game node dist/ingest.js" ||
+    local days_var=""
+    [ "$game" = "dota2" ] && [ -n "$stratz_days" ] && days_var="STRATZ_DAYS=$stratz_days "
+    with_production_env "$build && ${prefix}${days_var}INGESTION_GAME=$game node dist/ingest.js" ||
       fail "The collection of $game failed"
     success "Collection of $game finished"
   done

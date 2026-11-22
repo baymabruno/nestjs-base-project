@@ -119,6 +119,36 @@ describe('IngestionTriggerService', () => {
     });
   });
 
+  it('passes the other parameters of the game to the job', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ access_token: 'cloud-token' }))
+      .mockResolvedValueOnce(Response.json({ name: 'operation' }));
+    vi.stubGlobal('fetch', fetch);
+    const withPeriod: IngestionRunner<{ minutes: number; period?: string }> = {
+      ...runner,
+      jobEnv: ({ period }): Record<string, string> =>
+        period ? { STRATZ_DAYS: '3' } : {},
+    };
+
+    await createTrigger(JOB).start(withPeriod, { minutes: 15, period: '3d' });
+
+    expect(
+      JSON.parse(fetch.mock.calls[1][1].body).overrides.containerOverrides[0]
+        .env,
+    ).toEqual([
+      { name: 'INGESTION_GAME', value: 'dota2' },
+      { name: 'INGESTION_MINUTES', value: '15' },
+      { name: 'STRATZ_DAYS', value: '3' },
+    ]);
+  });
+
+  it('passes the whole query to a run in the background', async () => {
+    await createTrigger().start(runner, { minutes: 15, period: '3d' } as never);
+
+    expect(run).toHaveBeenCalledWith({ minutes: 15, period: '3d' });
+  });
+
   it('keeps the lock of each game apart', async () => {
     await jobs.tryLock('ingestion', 60_000);
     const other: IngestionRunner = {

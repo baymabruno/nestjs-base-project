@@ -19,18 +19,25 @@ export class PositionStatsService {
   }
 
   /**
-   * Stores the complete days of STRATZ (the daily totals; today, still
-   * filling up, is left out): each day it sends replaces the stored one, the
-   * other days are kept (a run with fewer days loses nothing), and the days
-   * older than POSITION_DAYS before the latest one are deleted. Returns how
-   * many rows were stored; without days, keeps everything.
+   * Stores the latest `days` complete days of STRATZ (the daily totals;
+   * today, still filling up, is left out): each day it sends replaces the
+   * stored one, the other days are kept (a run with fewer days loses
+   * nothing), and the days older than POSITION_DAYS before the latest one are
+   * always deleted. Returns how many rows were stored; without days, keeps
+   * everything.
    */
-  async sync(now = new Date()): Promise<number> {
-    // one day more than kept: the latest may be today
-    const rows = (
-      await this.stratz.getHeroPositionDays(POSITION_DAYS + 1)
-    ).filter((row) => row.day.getTime() + DAY_MS <= now.getTime());
-    if (rows.length === 0) return 0;
+  async sync(now = new Date(), days = POSITION_DAYS): Promise<number> {
+    const wanted = Math.min(Math.max(days, 1), POSITION_DAYS);
+    // one day more than wanted: the latest may be today
+    const rows = (await this.stratz.getHeroPositionDays(wanted + 1))
+      .filter((row) => row.day.getTime() + DAY_MS <= now.getTime())
+      // a day STRATZ gives beyond the wanted ones (it may skip today)
+      .sort((a, b) => b.day.getTime() - a.day.getTime());
+    const latestSent = rows[0]?.day.getTime();
+    const sent = rows.filter(
+      (row) => row.day.getTime() > latestSent - wanted * DAY_MS,
+    );
+    if (sent.length === 0) return 0;
 
     // a stored day not complete yet (e.g. the 24 hours the older sync stored
     // under the day they ended) never counts and is deleted below
@@ -40,13 +47,10 @@ export class PositionStatsService {
       orderBy: { day: 'desc' },
       select: { day: true },
     });
-    const latest = Math.max(
-      ...rows.map((row) => row.day.getTime()),
-      stored?.day.getTime() ?? 0,
-    );
+    const latest = Math.max(latestSent, stored?.day.getTime() ?? 0);
     const oldest = new Date(latest - (POSITION_DAYS - 1) * DAY_MS);
-    const kept = rows.filter((row) => row.day >= oldest);
-    const days = [...new Set(kept.map((row) => row.day.getTime()))].map(
+    const kept = sent.filter((row) => row.day >= oldest);
+    const sentDays = [...new Set(kept.map((row) => row.day.getTime()))].map(
       (time) => new Date(time),
     );
 
@@ -57,7 +61,7 @@ export class PositionStatsService {
         where: { OR: [{ day: { lt: oldest } }, { day: { gt: today } }] },
       }),
       this.prisma.heroPositionDailyStat.deleteMany({
-        where: { day: { in: days } },
+        where: { day: { in: sentDays } },
       }),
       this.prisma.heroPositionDailyStat.createMany({
         data: kept.map(

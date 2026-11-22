@@ -9,14 +9,14 @@ import type { Response } from 'express';
 import { IngestionAuth } from '../../ingestion/ingestion-auth.decorator.js';
 import { IngestionTriggerService } from '../../ingestion/ingestion-trigger.service.js';
 import {
-  ingestionRunQuerySchema,
   ingestionStartSchema,
-  type IngestionRunQuery,
   type IngestionStart,
 } from '../../ingestion/ingestion.schemas.js';
 import { JobStateService } from '../../ingestion/job-state.service.js';
 import {
+  dota2RunQuerySchema,
   ingestionStatusSchema,
+  type Dota2RunQuery,
   type IngestionStatus,
 } from './ingestion-run.schemas.js';
 import { Dota2RunService, LOCK } from './ingestion-run.service.js';
@@ -46,7 +46,7 @@ export class Dota2IngestionController {
     description: 'The Cloud Run job (INGESTION_JOB) did not start',
   })
   async run(
-    @Query({ schema: ingestionRunQuerySchema }) query: IngestionRunQuery,
+    @Query({ schema: dota2RunQuerySchema }) query: Dota2RunQuery,
     @Res({ passthrough: true }) response: Response,
   ): Promise<IngestionStart> {
     // Express answers HEAD with this route too (without the body): some

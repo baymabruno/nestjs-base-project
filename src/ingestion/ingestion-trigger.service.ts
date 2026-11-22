@@ -42,9 +42,9 @@ export class IngestionTriggerService {
       config.get('INGESTION_RUN_ENABLED', { infer: true }) !== false;
   }
 
-  async start(
-    runner: IngestionRunner,
-    { minutes }: IngestionRunQuery,
+  async start<Query extends IngestionRunQuery>(
+    runner: IngestionRunner<Query>,
+    query: Query,
     now = new Date(),
   ): Promise<IngestionStart> {
     // the collection runs elsewhere: a call here by mistake starts nothing
@@ -61,11 +61,11 @@ export class IngestionTriggerService {
     if (running) return { status: 'running' };
 
     if (this.job) {
-      await this.startJob(this.job, runner, minutes);
+      await this.startJob(this.job, runner, query);
       return { status: 'started', mode: 'job', startedAt: now.toISOString() };
     }
 
-    void runner.run({ minutes }).catch((error: Error) => {
+    void runner.run(query).catch((error: Error) => {
       // another run took the lock in the meantime, or the run failed
       this.logger.warn(
         `Background collection run (${runner.game}): ${error.message}`,
@@ -79,14 +79,17 @@ export class IngestionTriggerService {
   }
 
   /**
-   * Executes the Cloud Run job, with the game as INGESTION_GAME and the
-   * minutes as INGESTION_MINUTES
+   * Executes the Cloud Run job, with the game as INGESTION_GAME, the minutes
+   * as INGESTION_MINUTES and the other parameters of the game (jobEnv)
    */
-  private async startJob(
+  private async startJob<Query extends IngestionRunQuery>(
     job: string,
-    runner: IngestionRunner,
-    minutes: number,
+    runner: IngestionRunner<Query>,
+    query: Query,
   ): Promise<void> {
+    const extra = Object.entries(runner.jobEnv?.(query) ?? {}).map(
+      ([name, value]) => ({ name, value }),
+    );
     try {
       const credentials = await fetch(METADATA_TOKEN_URL, {
         headers: { 'Metadata-Flavor': 'Google' },
@@ -110,7 +113,8 @@ export class IngestionTriggerService {
               {
                 env: [
                   { name: 'INGESTION_GAME', value: runner.game },
-                  { name: 'INGESTION_MINUTES', value: String(minutes) },
+                  { name: 'INGESTION_MINUTES', value: String(query.minutes) },
+                  ...extra,
                 ],
               },
             ],

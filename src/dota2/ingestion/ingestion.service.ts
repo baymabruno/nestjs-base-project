@@ -51,6 +51,8 @@ export class Dota2IngestionService {
   private readonly detailsPerMinute: number;
   private readonly dailyReserve: number;
   private readonly publicWindowHours: number;
+  /** days of STRATZ fetched again by default (STRATZ_DAYS) */
+  readonly stratzDays: number;
 
   constructor(
     private readonly openDota: OpenDotaClient,
@@ -70,6 +72,7 @@ export class Dota2IngestionService {
     this.publicWindowHours = config.get('PUBLIC_WINDOW_HOURS', {
       infer: true,
     });
+    this.stratzDays = config.get('STRATZ_DAYS', { infer: true });
   }
 
   /** Updates the heroes, items and patches */
@@ -249,13 +252,13 @@ export class Dota2IngestionService {
    * whole days only), and the talents and items by role of the latest week.
    * Returns how many rows were stored.
    */
-  async syncStratzStats(): Promise<{
+  async syncStratzStats(days = this.stratzDays): Promise<{
     positions: number;
     talents: number;
     items: number;
     lanes: number;
   }> {
-    const positions = await this.positionStats.sync();
+    const positions = await this.positionStats.sync(new Date(), days);
     const talents = await this.talentStats.sync();
     const items = await this.roleItems.sync();
     const lanes = await this.lanes.sync();

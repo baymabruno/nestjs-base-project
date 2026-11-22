@@ -2,9 +2,12 @@ import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Env } from '../../config/env.validation.js';
 import { IngestionRunner } from '../../ingestion/ingestion-runner.js';
-import { IngestionRunQuery } from '../../ingestion/ingestion.schemas.js';
 import { JobStateService } from '../../ingestion/job-state.service.js';
-import { IngestionRun } from './ingestion-run.schemas.js';
+import {
+  Dota2RunQuery,
+  IngestionRun,
+  periodDays,
+} from './ingestion-run.schemas.js';
 import { Dota2IngestionService } from './ingestion.service.js';
 
 export const LOCK = 'ingestion';
@@ -21,7 +24,7 @@ const LOCK_MARGIN_MS = 2 * 60 * 1000;
  * every run. A failed step is reported and the run goes on.
  */
 @Injectable()
-export class Dota2RunService implements IngestionRunner {
+export class Dota2RunService implements IngestionRunner<Dota2RunQuery> {
   readonly game = 'dota2';
   readonly lock = LOCK;
   private readonly logger = new Logger(Dota2RunService.name);
@@ -35,10 +38,18 @@ export class Dota2RunService implements IngestionRunner {
     this.maxMs = config.get('INGESTION_MAX_SECONDS', { infer: true }) * 1000;
   }
 
+  /** The period of the route, to the Cloud Run job, as STRATZ_DAYS */
+  jobEnv({ period }: Dota2RunQuery): Record<string, string> {
+    const days = period ? periodDays(period) : null;
+    return days ? { STRATZ_DAYS: String(days) } : {};
+  }
+
   async run(
-    { minutes }: IngestionRunQuery,
+    { minutes, period }: Dota2RunQuery,
     now = new Date(),
   ): Promise<IngestionRun> {
+    // the period of the route; without it, STRATZ_DAYS (14 by default)
+    const stratzDays = period ? periodDays(period) : null;
     const started = Date.now();
     const locked = await this.jobs.tryLock(
       LOCK,
@@ -79,7 +90,9 @@ export class Dota2RunService implements IngestionRunner {
         this.ingestion.collectPublicMatchesSinceLast(now),
       );
       const stratz = this.ingestion.collectsPositionStats
-        ? await step(STRATZ, () => this.ingestion.syncStratzStats())
+        ? await step(STRATZ, () =>
+            this.ingestion.syncStratzStats(stratzDays ?? undefined),
+          )
         : null;
       const details = await step('details', () =>
         this.ingestion.fetchDetails(now, {
@@ -100,6 +113,7 @@ export class Dota2RunService implements IngestionRunner {
         deleted,
         proMatches,
         publicMatches,
+        stratzDays: stratzDays ?? this.ingestion.stratzDays,
         stratz,
         details,
         stats: stats ?? false,

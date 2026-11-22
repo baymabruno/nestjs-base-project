@@ -94,6 +94,41 @@ describe('PositionStatsService', () => {
     ]);
   });
 
+  it('fetches only the days asked, keeping the others', async () => {
+    const stratz = fakeStratz([row(3, 1, 30), row(2, 1, 20), row(1, 1, 10)]);
+    const asked: number[] = [];
+    const counting = {
+      ...stratz,
+      getHeroPositionDays: async (days: number) => {
+        asked.push(days);
+        return stratz.getHeroPositionDays(days);
+      },
+    } as typeof stratz;
+    await new PositionStatsService(prisma, stratz).sync(now);
+
+    // a later run of the last 2 days: yesterday and the day before
+    await new PositionStatsService(prisma, {
+      ...counting,
+      getHeroPositionDays: async (days: number) => {
+        asked.push(days);
+        return [row(3, 2, 999), row(2, 2, 22), row(1, 2, 11)];
+      },
+    } as typeof stratz).sync(now, 2);
+
+    expect(asked).toEqual([3]);
+    const rows = await prisma.heroPositionDailyStat.findMany({
+      orderBy: { day: 'asc' },
+    });
+    // the 3rd day before today is kept as it was
+    expect(
+      rows.map((r) => [r.day.toISOString().slice(0, 10), r.heroId, r.matches]),
+    ).toEqual([
+      ['2026-10-07', 1, 30],
+      ['2026-10-08', 2, 22],
+      ['2026-10-09', 2, 11],
+    ]);
+  });
+
   it('deletes the days older than 14 days before the latest', async () => {
     await new PositionStatsService(prisma, fakeStratz([row(14, 1)])).sync(now);
 

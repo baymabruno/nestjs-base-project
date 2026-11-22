@@ -79,6 +79,23 @@ describe('Ingestion (e2e)', () => {
         .expect(400);
     });
 
+    it.each(['15d', '337h', '0d', '3x'])(
+      'rejects the period %s (1h to 14d)',
+      async (period) => {
+        await request(app.getHttpServer())
+          .get(`${RUN}?period=${period}`)
+          .set('Authorization', `Bearer ${TOKEN}`)
+          .expect(400);
+      },
+    );
+
+    it('has no period in the route of Battlefield 6', () => {
+      return request(app.getHttpServer())
+        .get('/api/v1/battlefield-6/ingestion/run?period=3d')
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .expect(400);
+    });
+
     it('rejects a cache clearing without the token', () => {
       return request(app.getHttpServer()).get(CLEAR_CACHE).expect(401);
     });
@@ -168,6 +185,20 @@ describe('Ingestion (e2e)', () => {
       expect(start).toHaveBeenCalledWith(
         expect.objectContaining({ game: 'dota2' }),
         { minutes: 15 },
+      );
+    });
+
+    it('passes the period of STRATZ to the run', async () => {
+      start.mockClear();
+
+      await request(app.getHttpServer())
+        .get(`${RUN}?period=36h`)
+        .set('Authorization', `Bearer ${TOKEN}`)
+        .expect(200);
+
+      expect(start).toHaveBeenCalledWith(
+        expect.objectContaining({ game: 'dota2' }),
+        { minutes: 15, period: '36h' },
       );
     });
 

@@ -27,6 +27,10 @@ export const dota2Env = {
     .transform((value) => value || undefined),
   // hours between the requests for the statistics by role
   STRATZ_INTERVAL_HOURS: z.coerce.number().int().positive().default(6),
+  // complete days of the statistics by role fetched again by each collection
+  // (./setup.sh import dota2 <period>); the days older than 14 are always
+  // deleted
+  STRATZ_DAYS: z.coerce.number().int().min(1).max(14).default(14),
   // window of the public matches: those of the last hours count, and the
   // older ones are deleted every hour (pro matches: the whole current patch)
   PUBLIC_WINDOW_HOURS: z.coerce.number().int().min(1).max(168).default(24),
