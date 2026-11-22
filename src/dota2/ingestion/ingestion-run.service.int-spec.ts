@@ -22,8 +22,8 @@ import { PositionStatsService } from '../stratz/position-stats.service.js';
 import { LaneStatsService } from '../stratz/lane-stats.service.js';
 import { RoleItemsService } from '../stratz/role-items.service.js';
 import { TalentStatsService } from '../stratz/talent-stats.service.js';
-import { IngestionRunService } from './ingestion-run.service.js';
-import { IngestionService } from './ingestion.service.js';
+import { Dota2RunService } from './ingestion-run.service.js';
+import { Dota2IngestionService } from './ingestion.service.js';
 import { SiteCacheService } from '../../ingestion/site-cache.service.js';
 import { JobStateService } from '../../ingestion/job-state.service.js';
 
@@ -38,7 +38,7 @@ const config = new ConfigService({
   STRATZ_INTERVAL_HOURS: 6,
 }) as ConfigService<Env, true>;
 
-describe('IngestionRunService', () => {
+describe('Dota2RunService', () => {
   let prisma: PrismaService;
   let jobs: JobStateService;
 
@@ -64,7 +64,7 @@ describe('IngestionRunService', () => {
       ...openDota,
     } as Partial<OpenDotaClient>);
     const gameData = new GameDataService(prisma, client);
-    const ingestion = new IngestionService(
+    const ingestion = new Dota2IngestionService(
       client,
       gameData,
       new MatchesService(prisma, gameData),
@@ -79,7 +79,7 @@ describe('IngestionRunService', () => {
     const syncStratz = vi.spyOn(ingestion, 'syncStratzStats');
     const syncGameData = vi.spyOn(ingestion, 'syncGameData');
     return {
-      runs: new IngestionRunService(ingestion, jobs, config),
+      runs: new Dota2RunService(ingestion, jobs, config),
       syncStratz,
       syncGameData,
     };

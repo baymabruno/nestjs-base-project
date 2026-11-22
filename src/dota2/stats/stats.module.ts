@@ -4,11 +4,11 @@ import { HeroService } from './hero.service.js';
 import { MetaService } from './meta.service.js';
 import { RoleItemsQueryService } from './role-items.service.js';
 import { RolesService } from './roles.service.js';
-import { StatsController } from './stats.controller.js';
+import { Dota2StatsController } from './stats.controller.js';
 import { StatsService } from './stats.service.js';
 
 @Module({
-  controllers: [StatsController],
+  controllers: [Dota2StatsController],
   providers: [
     StatsService,
     MetaService,
@@ -19,4 +19,4 @@ import { StatsService } from './stats.service.js';
   ],
   exports: [StatsService],
 })
-export class StatsModule {}
+export class Dota2StatsModule {}

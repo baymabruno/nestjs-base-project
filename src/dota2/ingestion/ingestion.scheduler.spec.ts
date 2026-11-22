@@ -2,14 +2,14 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Env } from '../../config/env.validation.js';
-import { IngestionScheduler } from './ingestion.scheduler.js';
-import { IngestionService } from './ingestion.service.js';
+import { Dota2Scheduler } from './ingestion.scheduler.js';
+import { Dota2IngestionService } from './ingestion.service.js';
 
-describe('IngestionScheduler', () => {
+describe('Dota2Scheduler', () => {
   let registry: SchedulerRegistry;
   // jobs (mocks) and collectsPositionStats
   let ingestion: Record<string, any>;
-  let scheduler: IngestionScheduler;
+  let scheduler: Dota2Scheduler;
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -32,8 +32,8 @@ describe('IngestionScheduler', () => {
       STATS_INTERVAL_MINUTES: 15,
       STRATZ_INTERVAL_HOURS: 6,
     }) as ConfigService<Env, true>;
-    scheduler = new IngestionScheduler(
-      ingestion as unknown as IngestionService,
+    scheduler = new Dota2Scheduler(
+      ingestion as unknown as Dota2IngestionService,
       registry,
       config,
     );

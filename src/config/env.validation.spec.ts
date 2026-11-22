@@ -43,6 +43,26 @@ describe('envSchema', () => {
     expect(env.CORS_ORIGINS).toEqual(['https://a.com', 'https://b.com']);
   });
 
+  it('parses the list of websites whose cache the collection clears', () => {
+    expect(envSchema.parse(base).SITE_URL).toEqual([]);
+    expect(
+      envSchema.parse({
+        ...base,
+        SITE_URL: 'https://dota.example.com, https://bf.example.com',
+      }).SITE_URL,
+    ).toEqual(['https://dota.example.com', 'https://bf.example.com']);
+    expect(() => envSchema.parse({ ...base, SITE_URL: 'not a url' })).toThrow();
+  });
+
+  it('accepts the game of the container, or none for every game', () => {
+    expect(envSchema.parse(base).GAME).toBeUndefined();
+    expect(envSchema.parse({ ...base, GAME: '' }).GAME).toBeUndefined();
+    expect(envSchema.parse({ ...base, GAME: 'battlefield-6' }).GAME).toBe(
+      'battlefield-6',
+    );
+    expect(() => envSchema.parse({ ...base, GAME: 'quake' })).toThrow();
+  });
+
   it.each([
     ['true', true],
     ['false', false],

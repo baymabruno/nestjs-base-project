@@ -57,7 +57,7 @@ import { StatsService } from './stats.service.js';
 // public routes: statistics of the current patch
 @ApiTags('Dota 2')
 @Controller()
-export class StatsController {
+export class Dota2StatsController {
   constructor(
     private readonly stats: StatsService,
     private readonly meta: MetaService,

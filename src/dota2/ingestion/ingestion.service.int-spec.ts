@@ -25,7 +25,7 @@ import { PositionStatsService } from '../stratz/position-stats.service.js';
 import { LaneStatsService } from '../stratz/lane-stats.service.js';
 import { RoleItemsService } from '../stratz/role-items.service.js';
 import { TalentStatsService } from '../stratz/talent-stats.service.js';
-import { IngestionService } from './ingestion.service.js';
+import { Dota2IngestionService } from './ingestion.service.js';
 import { SiteCacheService } from '../../ingestion/site-cache.service.js';
 
 const now = new Date(NOW * 1000);
@@ -37,7 +37,7 @@ const settings = {
   PUBLIC_WINDOW_HOURS: 24,
 };
 
-describe('IngestionService', () => {
+describe('Dota2IngestionService', () => {
   let prisma: PrismaService;
 
   beforeAll(() => {
@@ -58,7 +58,7 @@ describe('IngestionService', () => {
       ...openDota,
     } as Partial<OpenDotaClient>);
     const gameData = new GameDataService(prisma, client);
-    const service = new IngestionService(
+    const service = new Dota2IngestionService(
       client,
       gameData,
       new MatchesService(prisma, gameData),

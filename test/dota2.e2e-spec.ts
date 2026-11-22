@@ -5,8 +5,8 @@ import { createTestApp } from './support/app.js';
 import { resetDatabase } from './support/database.js';
 import { seedStats } from './support/seed.js';
 
-// statistics routes, read from a database with known matches
-describe('Stats (e2e)', () => {
+// Dota 2 statistics routes, read from a database with known matches
+describe('Dota 2 (e2e)', () => {
   let app: NestExpressApplication;
 
   beforeAll(async () => {

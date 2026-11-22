@@ -21,7 +21,7 @@ describe('SiteCacheService', () => {
 
   it('asks the website to clear its cache, with the token', async () => {
     const result = await createService({
-      SITE_URL: 'https://site.example.com',
+      SITE_URL: ['https://site.example.com'],
       INGESTION_TOKEN: TOKEN,
     }).clear();
 
@@ -45,7 +45,7 @@ describe('SiteCacheService', () => {
 
   it('does nothing without the token', async () => {
     expect(
-      await createService({ SITE_URL: 'https://site.example.com' }).clear(),
+      await createService({ SITE_URL: ['https://site.example.com'] }).clear(),
     ).toBe('disabled');
 
     expect(fetchMock).not.toHaveBeenCalled();
@@ -53,7 +53,7 @@ describe('SiteCacheService', () => {
 
   it('does not fail when the website refuses or is down', async () => {
     const service = createService({
-      SITE_URL: 'https://site.example.com',
+      SITE_URL: ['https://site.example.com'],
       INGESTION_TOKEN: TOKEN,
     });
 
@@ -62,5 +62,27 @@ describe('SiteCacheService', () => {
 
     fetchMock.mockRejectedValueOnce(new Error('connect ECONNREFUSED'));
     await expect(service.clear()).resolves.toBe('failed');
+  });
+
+  it('clears every website of the list: a site per game', async () => {
+    const service = createService({
+      SITE_URL: ['https://dota.example.com', 'https://bf.example.com'],
+      INGESTION_TOKEN: TOKEN,
+    });
+
+    await expect(service.clear()).resolves.toBe('cleared');
+    expect(fetchMock).toHaveBeenCalledWith(
+      new URL('https://dota.example.com/api/revalidate'),
+      expect.anything(),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      new URL('https://bf.example.com/api/revalidate'),
+      expect.anything(),
+    );
+
+    // one website down: failed, the other one still cleared
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    await expect(service.clear()).resolves.toBe('failed');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 });

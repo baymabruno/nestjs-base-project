@@ -19,7 +19,7 @@ import {
   ingestionStatusSchema,
   type IngestionStatus,
 } from './ingestion-run.schemas.js';
-import { IngestionRunService, LOCK } from './ingestion-run.service.js';
+import { Dota2RunService, LOCK } from './ingestion-run.service.js';
 
 // the collection of Dota 2 started by a scheduler, instead of the worker
 @ApiTags('Dota 2 ingestion')
@@ -28,7 +28,7 @@ import { IngestionRunService, LOCK } from './ingestion-run.service.js';
 export class Dota2IngestionController {
   constructor(
     private readonly trigger: IngestionTriggerService,
-    private readonly runs: IngestionRunService,
+    private readonly runs: Dota2RunService,
     private readonly jobs: JobStateService,
   ) {}
 

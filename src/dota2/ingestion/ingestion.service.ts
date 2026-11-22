@@ -45,8 +45,8 @@ const alternate = <T>(first: T[], second: T[]): T[] =>
   ).flat();
 
 @Injectable()
-export class IngestionService {
-  private readonly logger = new Logger(IngestionService.name);
+export class Dota2IngestionService {
+  private readonly logger = new Logger(Dota2IngestionService.name);
   private readonly minRankTier: number;
   private readonly detailsPerMinute: number;
   private readonly dailyReserve: number;

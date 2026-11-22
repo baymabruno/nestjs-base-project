@@ -2,7 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression, SchedulerRegistry } from '@nestjs/schedule';
 import { Env } from '../../config/env.validation.js';
-import { IngestionService } from './ingestion.service.js';
+import { Dota2IngestionService } from './ingestion.service.js';
 
 const MINUTE_MS = 60 * 1000;
 
@@ -11,12 +11,12 @@ const MINUTE_MS = 60 * 1000;
  * finished, and a failure is logged without stopping the schedule.
  */
 @Injectable()
-export class IngestionScheduler implements OnApplicationBootstrap {
-  private readonly logger = new Logger(IngestionScheduler.name);
+export class Dota2Scheduler implements OnApplicationBootstrap {
+  private readonly logger = new Logger(Dota2Scheduler.name);
   private readonly running = new Set<string>();
 
   constructor(
-    private readonly ingestion: IngestionService,
+    private readonly ingestion: Dota2IngestionService,
     private readonly registry: SchedulerRegistry,
     private readonly config: ConfigService<Env, true>,
   ) {}

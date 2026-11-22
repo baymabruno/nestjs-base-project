@@ -3,11 +3,11 @@ import { IngestionModule } from '../../ingestion/ingestion.module.js';
 import { GameDataModule } from '../game-data/game-data.module.js';
 import { MatchesModule } from '../matches/matches.module.js';
 import { OpenDotaModule } from '../opendota/opendota.module.js';
-import { StatsModule } from '../stats/stats.module.js';
+import { Dota2StatsModule } from '../stats/stats.module.js';
 import { StratzModule } from '../stratz/stratz.module.js';
-import { IngestionRunService } from './ingestion-run.service.js';
+import { Dota2RunService } from './ingestion-run.service.js';
 import { Dota2IngestionController } from './ingestion.controller.js';
-import { IngestionService } from './ingestion.service.js';
+import { Dota2IngestionService } from './ingestion.service.js';
 
 /**
  * The collection of Dota 2 started by a scheduler (GET
@@ -21,11 +21,11 @@ import { IngestionService } from './ingestion.service.js';
     OpenDotaModule,
     GameDataModule,
     MatchesModule,
-    StatsModule,
+    Dota2StatsModule,
     StratzModule,
   ],
   controllers: [Dota2IngestionController],
-  providers: [IngestionService, IngestionRunService],
-  exports: [IngestionRunService],
+  providers: [Dota2IngestionService, Dota2RunService],
+  exports: [Dota2RunService],
 })
 export class Dota2IngestionRunModule {}

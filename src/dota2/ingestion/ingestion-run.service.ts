@@ -5,7 +5,7 @@ import { IngestionRunner } from '../../ingestion/ingestion-runner.js';
 import { IngestionRunQuery } from '../../ingestion/ingestion.schemas.js';
 import { JobStateService } from '../../ingestion/job-state.service.js';
 import { IngestionRun } from './ingestion-run.schemas.js';
-import { IngestionService } from './ingestion.service.js';
+import { Dota2IngestionService } from './ingestion.service.js';
 
 export const LOCK = 'ingestion';
 const GAME_DATA = 'game-data';
@@ -21,14 +21,14 @@ const LOCK_MARGIN_MS = 2 * 60 * 1000;
  * every run. A failed step is reported and the run goes on.
  */
 @Injectable()
-export class IngestionRunService implements IngestionRunner {
+export class Dota2RunService implements IngestionRunner {
   readonly game = 'dota2';
   readonly lock = LOCK;
-  private readonly logger = new Logger(IngestionRunService.name);
+  private readonly logger = new Logger(Dota2RunService.name);
   private readonly maxMs: number;
 
   constructor(
-    private readonly ingestion: IngestionService,
+    private readonly ingestion: Dota2IngestionService,
     private readonly jobs: JobStateService,
     config: ConfigService<Env, true>,
   ) {
