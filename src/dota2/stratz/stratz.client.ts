@@ -96,9 +96,28 @@ const ITEM_MATCH_LIMIT = 0;
 const ITEM_BUCKET_MINUTES = 5;
 // items bought in fewer matches of a hero in a position are left out
 const MIN_ITEM_MATCHES = 10;
-const comboArgs = ({ heroId, position }: Combo) =>
+const comboArgs = ({ heroId, position }: Combo, week?: number) =>
   `heroId: ${heroId}, bracketBasicIds: [DIVINE_IMMORTAL]` +
-  (position ? `, positionIds: [POSITION_${position}]` : '');
+  (position ? `, positionIds: [POSITION_${position}]` : '') +
+  (week ? `, week: ${week}` : '');
+
+const DAY_SECONDS = 24 * 60 * 60;
+// the weekly data of STRATZ (items, lanes) starts on Thursdays, 00:00 UTC
+const THURSDAY = 4;
+// weeks tried back from the current one, and heroes in the sample of each
+const WEEKS_TRIED = 4;
+const WEEK_SAMPLE = 10;
+
+/** Start of the STRATZ week of the time (unix seconds): the Thursday before */
+export const stratzWeek = (now: Date) => {
+  const day = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate(),
+  );
+  const back = (now.getUTCDay() - THURSDAY + 7) % 7;
+  return day / 1000 - back * DAY_SECONDS;
+};
 const combos = (heroIds: number[], positions: readonly number[]) =>
   heroIds.flatMap((heroId) =>
     positions.map((position) => ({ heroId, position })),
@@ -284,11 +303,12 @@ export class StratzClient {
   async getLaneOutcomes(
     heroIds: number[],
     isWith: boolean,
+    week?: number,
   ): Promise<HeroLaneCount[]> {
     return this.perCombo(
       combos(heroIds, POSITIONS),
       (combo) =>
-        `laneOutcome(${comboArgs(combo)}, isWith: ${isWith}) ` +
+        `laneOutcome(${comboArgs(combo, week)}, isWith: ${isWith}) ` +
         `{ heroId2 matchCount stompWinCount winCount drawCount lossCount stompLossCount matchWinCount }`,
       laneRowSchema,
       (combo, rows) =>
@@ -315,11 +335,12 @@ export class StratzClient {
    */
   async getRoleItemTimings(
     heroIds: number[],
+    week?: number,
   ): Promise<HeroRoleItemTimingCount[]> {
     return this.perCombo(
       combos(heroIds, POSITIONS),
       (combo) =>
-        `itemFullPurchase(${comboArgs(combo)}, matchLimit: ${ITEM_MATCH_LIMIT}) ` +
+        `itemFullPurchase(${comboArgs(combo, week)}, matchLimit: ${ITEM_MATCH_LIMIT}) ` +
         `{ itemId time matchCount winCount }`,
       itemTimingRowSchema,
       (combo, rows) => bucketTimings(combo, rows),
@@ -333,11 +354,12 @@ export class StratzClient {
    */
   async getRoleBootTimings(
     heroIds: number[],
+    week?: number,
   ): Promise<HeroRoleItemTimingCount[]> {
     return this.perCombo(
       combos(heroIds, POSITIONS),
       (combo) =>
-        `itemBootPurchase(${comboArgs(combo)}) ` +
+        `itemBootPurchase(${comboArgs(combo, week)}) ` +
         `{ itemId time matchCount winCount }`,
       itemTimingRowSchema,
       (combo, rows) =>
@@ -357,11 +379,14 @@ export class StratzClient {
    * Starting items bought (not given by an ally) by every hero in each
    * position (latest STRATZ week)
    */
-  async getRoleStartingItems(heroIds: number[]): Promise<HeroRoleItemCount[]> {
+  async getRoleStartingItems(
+    heroIds: number[],
+    week?: number,
+  ): Promise<HeroRoleItemCount[]> {
     return this.perCombo(
       combos(heroIds, POSITIONS),
       (combo) =>
-        `itemStartingPurchase(${comboArgs(combo)}) ` +
+        `itemStartingPurchase(${comboArgs(combo, week)}) ` +
         `{ itemId instance wasGiven matchCount winCount }`,
       startingItemRowSchema,
       (combo, rows) =>
@@ -394,6 +419,46 @@ export class StratzClient {
           : [],
       ),
     );
+  }
+
+  /**
+   * The latest STRATZ week with the items (starting items) or the lanes
+   * computed: STRATZ fills a week days after it ends, and until then answers
+   * nothing or a few rows for it. Tries the current week and the 3 before, in
+   * a single request with a sample of the heroes, and picks the latest one
+   * with at least half of the rows of the fullest of them (a week still
+   * filling up has far fewer). Undefined: none (STRATZ default, the current
+   * week).
+   */
+  async latestWeek(
+    heroIds: number[],
+    kind: 'items' | 'lanes',
+    now = new Date(),
+  ): Promise<number | undefined> {
+    const sample = heroIds.slice(0, WEEK_SAMPLE);
+    if (sample.length === 0) return undefined;
+    const current = stratzWeek(now);
+    const weeks = Array.from(
+      { length: WEEKS_TRIED },
+      (_, index) => current - index * 7 * DAY_SECONDS,
+    );
+    const field = (heroId: number, week: number) =>
+      kind === 'items'
+        ? `w${week}h${heroId}: itemStartingPurchase(${comboArgs({ heroId, position: 0 }, week)}) { itemId }`
+        : `w${week}h${heroId}: laneOutcome(${comboArgs({ heroId, position: 0 }, week)}, isWith: false) { heroId2 }`;
+    const heroStats = await this.query(
+      weeks.flatMap((week) => sample.map((heroId) => field(heroId, week))),
+      z.object({}).loose(),
+    );
+    const rows = weeks.map((week) =>
+      sample.reduce(
+        (sum, heroId) => sum + (heroStats[`w${week}h${heroId}`]?.length ?? 0),
+        0,
+      ),
+    );
+    const fullest = Math.max(...rows);
+    if (fullest === 0) return undefined;
+    return weeks.find((_, index) => rows[index] * 2 >= fullest);
   }
 
   /**

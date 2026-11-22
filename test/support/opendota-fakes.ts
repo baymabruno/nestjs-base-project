@@ -155,6 +155,8 @@ export const fakeStratz = (
   ({
     isConfigured: configured,
     getHeroPositionDays: async () => rows,
+    // the current week of STRATZ (no week argument)
+    latestWeek: async () => undefined,
     getLaneOutcomes: async () => [],
     getHeroTalents: async () => talents,
     getRoleItemTimings: async () => [

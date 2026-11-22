@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { coversEnough, heroCount } from './coverage.js';
+import { coversEnough, heroCount, weekLabel } from './coverage.js';
 import { StratzClient } from './stratz.client.js';
 
 /**
@@ -26,11 +26,14 @@ export class RoleItemsService {
     if (heroes.length === 0) return 0;
     const heroIds = heroes.map((hero) => hero.id);
     // the boots come in a query of their own
+    // the latest week STRATZ already computed (it lags days behind)
+    const week = await this.stratz.latestWeek(heroIds, 'items');
+    this.logger.log(`STRATZ items of the week ${weekLabel(week)}`);
     const timings = [
-      ...(await this.stratz.getRoleItemTimings(heroIds)),
-      ...(await this.stratz.getRoleBootTimings(heroIds)),
+      ...(await this.stratz.getRoleItemTimings(heroIds, week)),
+      ...(await this.stratz.getRoleBootTimings(heroIds, week)),
     ];
-    const starting = await this.stratz.getRoleStartingItems(heroIds);
+    const starting = await this.stratz.getRoleStartingItems(heroIds, week);
 
     const [storedTimings, storedStarting] = await Promise.all([
       this.prisma.heroRoleItemTiming.findMany({

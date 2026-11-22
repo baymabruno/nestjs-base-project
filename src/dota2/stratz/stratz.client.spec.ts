@@ -2,7 +2,7 @@ import { HttpService } from '@nestjs/axios';
 import { ConfigService } from '@nestjs/config';
 import axios, { InternalAxiosRequestConfig } from 'axios';
 import { Env } from '../../config/env.validation.js';
-import { StratzClient, StratzError } from './stratz.client.js';
+import { StratzClient, StratzError, stratzWeek } from './stratz.client.js';
 
 // 2026-10-10, as STRATZ gives the days (unix seconds)
 const DAY = Date.UTC(2026, 9, 10) / 1000;
@@ -185,6 +185,79 @@ describe('StratzClient', () => {
       await expect(createClient('token').getAbilityNames()).rejects.toThrow(
         'No access',
       );
+    });
+  });
+
+  describe('latestWeek', () => {
+    // Sunday 22/11/2026: the current week started on Thursday 19/11
+    const now = new Date('2026-11-22T15:00:00Z');
+    const week = (iso: string) => Date.parse(iso) / 1000;
+
+    it('starts the weeks on Thursday, 00:00 UTC', () => {
+      expect(stratzWeek(now)).toBe(week('2026-11-19T00:00:00Z'));
+      expect(stratzWeek(new Date('2026-11-19T00:00:00Z'))).toBe(
+        week('2026-11-19T00:00:00Z'),
+      );
+      expect(stratzWeek(new Date('2026-11-18T23:59:00Z'))).toBe(
+        week('2026-11-12T00:00:00Z'),
+      );
+    });
+
+    it('picks the latest week with half of the rows of the fullest', async () => {
+      const w19 = week('2026-11-19T00:00:00Z');
+      const w12 = week('2026-11-12T00:00:00Z');
+      const w05 = week('2026-11-05T00:00:00Z');
+      const items = (count: number) =>
+        Array.from({ length: count }, (_, itemId) => ({ itemId }));
+      answer = {
+        data: {
+          heroStats: {
+            // 19/11, still filling up: 1 row; 12/11: 5 of 8; 05/11: 8
+            [`w${w19}h1`]: items(1),
+            [`w${w12}h1`]: items(3),
+            [`w${w12}h2`]: items(2),
+            [`w${w05}h1`]: items(4),
+            [`w${w05}h2`]: items(4),
+          },
+        },
+      };
+
+      expect(await createClient('token').latestWeek([1, 2], 'items', now)).toBe(
+        w12,
+      );
+      // the 4 weeks in one request, with the week in each field
+      const { query } = JSON.parse(request?.data as string);
+      expect(query.match(/itemStartingPurchase\(/g)).toHaveLength(8);
+      expect(query).toContain(`week: ${w05}`);
+    });
+
+    it('skips a week with far fewer rows than the fullest', async () => {
+      const w19 = week('2026-11-19T00:00:00Z');
+      const w05 = week('2026-11-05T00:00:00Z');
+      answer = {
+        data: {
+          heroStats: {
+            [`w${w19}h1`]: [{ heroId2: 2 }],
+            [`w${w05}h1`]: Array.from({ length: 10 }, (_, i) => ({
+              heroId2: i + 2,
+            })),
+          },
+        },
+      };
+
+      expect(await createClient('token').latestWeek([1], 'lanes', now)).toBe(
+        w05,
+      );
+    });
+
+    it('is undefined when no week has data', async () => {
+      answer = { data: { heroStats: {} } };
+
+      expect(
+        await createClient('token').latestWeek([1], 'lanes', now),
+      ).toBeUndefined();
+      const { query } = JSON.parse(request?.data as string);
+      expect(query).toContain('laneOutcome(');
     });
   });
 

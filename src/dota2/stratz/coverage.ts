@@ -14,3 +14,7 @@ export const heroCount = (rows: { heroId: number }[]) =>
  */
 export const coversEnough = (heroes: number, storedHeroes: number) =>
   heroes > 0 && heroes >= storedHeroes * MIN_HERO_COVERAGE;
+
+/** A STRATZ week (unix seconds) in the logs: "2026-11-05", or "current" */
+export const weekLabel = (week: number | undefined) =>
+  week ? new Date(week * 1000).toISOString().slice(0, 10) : 'current';

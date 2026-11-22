@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { wilsonLowerBound } from '../stats/confidence.js';
-import { coversEnough, heroCount } from './coverage.js';
+import { coversEnough, heroCount, weekLabel } from './coverage.js';
 import { HeroLaneCount, StratzClient } from './stratz.client.js';
 
 // heroes listed as partners and as opponents of each hero in each position
@@ -31,8 +31,13 @@ export class LaneStatsService {
     const heroes = await this.prisma.hero.findMany({ select: { id: true } });
     if (heroes.length === 0) return 0;
     const ids = heroes.map((hero) => hero.id);
-    const opponents = group(await this.stratz.getLaneOutcomes(ids, false));
-    const partners = group(await this.stratz.getLaneOutcomes(ids, true));
+    // the latest week STRATZ already computed (it lags days behind)
+    const week = await this.stratz.latestWeek(ids, 'lanes');
+    this.logger.log(`STRATZ lanes of the week ${weekLabel(week)}`);
+    const opponents = group(
+      await this.stratz.getLaneOutcomes(ids, false, week),
+    );
+    const partners = group(await this.stratz.getLaneOutcomes(ids, true, week));
 
     const data = [...opponents].map(([key, rows]) => {
       const [heroId, position] = key.split(':').map(Number);
