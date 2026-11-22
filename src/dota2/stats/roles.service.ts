@@ -13,6 +13,9 @@ import {
 } from './schemas/stats.schemas.js';
 
 const RANK_BRACKETS = { divine: 7, immortal: 8 } as const;
+// days of each period of the data by role (the sync keeps 14)
+const PERIOD_DAYS = { '1d': 1, '7d': 7, '14d': 14 } as const;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 const round = (value: number) => Math.round(value * 10000) / 10000;
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
@@ -24,16 +27,22 @@ const totals = (matches: number, wins: number) => ({
 });
 
 /**
- * Heroes by role (position 1 to 5) from the STRATZ data of the latest day
- * (STRATZ has whole days only), with a score and a tier (see score.ts). A
- * day before the current patch is not used, so two patches are never mixed.
+ * Heroes by role (position 1 to 5) from the STRATZ data of a period: the
+ * latest complete day, or the sum of the latest 7 or 14 days (STRATZ has
+ * whole days only), with a score and a tier (see score.ts). The periods may
+ * hold days of the previous patch (includesPreviousPatch); a latest day
+ * before the current patch means stale data, and nothing is shown.
  */
 @Injectable()
 export class RolesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Latest day with data, or null when there is none of the current patch */
-  private async latestDay(now: Date): Promise<Date | null> {
+  /**
+   * The days of the period: from the latest day with data back to the first
+   * one stored in the period; null when the latest day is before the
+   * current patch (stale data)
+   */
+  private async periodDays(period: keyof typeof PERIOD_DAYS, now: Date) {
     const [latest, patch] = await Promise.all([
       this.prisma.heroPositionDailyStat.findFirst({
         orderBy: { day: 'desc' },
@@ -45,19 +54,44 @@ export class RolesService {
       }),
     ]);
     if (!latest) return null;
-    if (patch && isoDay(latest.day) < isoDay(patch.releasedAt)) return null;
-    return latest.day;
+    const patchStart = patch ? isoDay(patch.releasedAt) : null;
+    if (patchStart && isoDay(latest.day) < patchStart) return null;
+
+    const start = new Date(
+      latest.day.getTime() - (PERIOD_DAYS[period] - 1) * DAY_MS,
+    );
+    const first = await this.prisma.heroPositionDailyStat.findFirst({
+      where: { day: { gte: start } },
+      orderBy: { day: 'asc' },
+      select: { day: true },
+    });
+    const from = first?.day ?? latest.day;
+    return {
+      from,
+      to: latest.day,
+      includesPreviousPatch: !!patchStart && isoDay(from) < patchStart,
+    };
   }
 
   async getHeroes(
-    { position, bracket, minMatches }: RolesQuery,
+    { position, bracket, minMatches, period }: RolesQuery,
     now = new Date(),
   ): Promise<Roles> {
-    const day = await this.latestDay(now);
-    if (!day) return { available: false, day: null, matches: 0, heroes: [] };
+    const days = await this.periodDays(period, now);
+    if (!days) {
+      return {
+        available: false,
+        period,
+        day: null,
+        from: null,
+        includesPreviousPatch: false,
+        matches: 0,
+        heroes: [],
+      };
+    }
 
     const where: Prisma.HeroPositionDailyStatWhereInput = {
-      day,
+      day: { gte: days.from, lte: days.to },
       ...(position && { position }),
       ...(bracket && { rankBracket: RANK_BRACKETS[bracket] }),
     };
@@ -117,12 +151,22 @@ export class RolesService {
       ];
     });
 
+    // the score is stretched among the heroes of the role with more than 100
+    // matches, as Dota2ProTracker does; a lower minMatches lists the others
+    // too, after them, without a score (too few matches to rank)
+    const ranked = stats.filter((hero) => hero.matches >= MIN_ROLE_MATCHES);
+    const unranked = stats
+      .filter((hero) => hero.matches < MIN_ROLE_MATCHES)
+      .sort((a, b) => b.matches - a.matches)
+      .map((hero) => ({ ...hero, score: null, tier: null }));
     return {
       available: true,
-      day: isoDay(day),
+      period,
+      day: isoDay(days.to),
+      from: isoDay(days.from),
+      includesPreviousPatch: days.includesPreviousPatch,
       matches: Math.round(matches),
-      // stretched among the heroes of the role, as Dota2ProTracker does
-      heroes: scoreHeroes(stats, { relative: true }),
+      heroes: [...scoreHeroes(ranked, { relative: true }), ...unranked],
     };
   }
 
@@ -133,7 +177,7 @@ export class RolesService {
    */
   async getHeroRoles(
     heroId: number,
-    { bracket }: HeroRolesQuery,
+    { bracket, period }: HeroRolesQuery,
     now = new Date(),
   ): Promise<HeroRoles> {
     const hero = await this.prisma.hero.findUnique({ where: { id: heroId } });
@@ -142,16 +186,19 @@ export class RolesService {
     const rankings = await Promise.all(
       POSITIONS.map((position) =>
         this.getHeroes(
-          { position, bracket, minMatches: MIN_ROLE_MATCHES },
+          { position, bracket, period, minMatches: MIN_ROLE_MATCHES },
           now,
         ),
       ),
     );
-    const [{ available, day }] = rankings;
-    if (!available || !day) {
+    const [{ available, day, from, includesPreviousPatch }] = rankings;
+    if (!available || !day || !from) {
       return {
         available: false,
+        period,
         day: null,
+        from: null,
+        includesPreviousPatch: false,
         all: totals(0, 0),
         positions: [],
         mostPlayed: null,
@@ -162,7 +209,7 @@ export class RolesService {
       by: ['position'],
       where: {
         heroId,
-        day: new Date(day),
+        day: { gte: new Date(from), lte: new Date(day) },
         ...(bracket && { rankBracket: RANK_BRACKETS[bracket] }),
       },
       _sum: { matches: true, wins: true },
@@ -201,7 +248,10 @@ export class RolesService {
 
     return {
       available: true,
+      period,
       day,
+      from,
+      includesPreviousPatch,
       all: totals(all.matches, all.wins),
       positions,
       mostPlayed: mostPlayed.matches > 0 ? mostPlayed.position : null,

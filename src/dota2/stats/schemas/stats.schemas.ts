@@ -291,6 +291,26 @@ export type HeroItemTimings = z.infer<typeof heroItemTimingsSchema>;
 
 // ---- statistics by role (STRATZ) ----
 
+// the periods of the data by role (STRATZ, whole UTC days)
+const periodSchema = z
+  .enum(['1d', '7d', '14d'])
+  .default('1d')
+  .describe(
+    'Latest complete day (1d), or the sum of the latest 7 or 14 days (default: 1d)',
+  );
+
+// the period answered, with its first and last day
+const periodFields = {
+  period: z.enum(['1d', '7d', '14d']),
+  from: z.iso
+    .date()
+    .nullable()
+    .describe('First day of the period (UTC); may be later with fewer days'),
+  includesPreviousPatch: z
+    .boolean()
+    .describe('Whether the period holds days before the current patch'),
+};
+
 export const rolesQuerySchema = z
   .strictObject({
     position: z.coerce
@@ -306,6 +326,7 @@ export const rolesQuerySchema = z
       .enum(['divine', 'immortal'])
       .optional()
       .describe('Average rank of the matches (default: both)'),
+    period: periodSchema,
     minMatches: z.coerce
       .number()
       .int()
@@ -313,7 +334,7 @@ export const rolesQuerySchema = z
       .max(1000000)
       .default(MIN_ROLE_MATCHES)
       .describe(
-        `Leaves out heroes with fewer matches in the role (default: ${MIN_ROLE_MATCHES}, more than 100)`,
+        `Leaves out heroes with fewer matches in the role (default: ${MIN_ROLE_MATCHES}, more than 100). Below ${MIN_ROLE_MATCHES}, the heroes come without a score, after the ranked ones`,
       ),
   })
   .meta({ id: 'RolesQuery' });
@@ -327,8 +348,9 @@ export const rolesSchema = z
       .date()
       .nullable()
       .describe(
-        'Day of the data: the latest one of STRATZ, which has whole days only (UTC)',
+        'Last day of the period: the latest complete one of STRATZ, which has whole days only (UTC)',
       ),
+    ...periodFields,
     matches: z.number().describe('Matches in the filters'),
     heroes: z
       .array(
@@ -348,13 +370,16 @@ export const rolesSchema = z
           ),
           score: z
             .number()
+            .nullable()
             .describe(
-              '0 to 99: 70% the percentile of the adjusted win rate and 30% the percentile of contestRate, among the heroes of the role',
+              `0 to 99: 70% the percentile of the adjusted win rate and 30% the percentile of contestRate, among the heroes of the role with ${MIN_ROLE_MATCHES} matches or more; null below it (outside the ranking)`,
             ),
-          tier: z.enum(['S', 'A', 'B', 'C', 'D']),
+          tier: z.enum(['S', 'A', 'B', 'C', 'D']).nullable(),
         }),
       )
-      .describe('Highest score first'),
+      .describe(
+        'Highest score first, then the heroes without a score (most matches first)',
+      ),
   })
   .meta({ id: 'Roles' });
 
@@ -443,7 +468,10 @@ export type HeroAbilities = z.infer<typeof heroAbilitiesSchema>;
 // ---- roles of a hero ----
 
 export const heroRolesQuerySchema = z
-  .strictObject({ bracket: rolesQuerySchema.shape.bracket })
+  .strictObject({
+    bracket: rolesQuerySchema.shape.bracket,
+    period: periodSchema,
+  })
   .meta({ id: 'HeroRolesQuery' });
 
 const laneHeroSchema = z.object({
@@ -483,7 +511,8 @@ export const heroRolesSchema = z
     available: z
       .boolean()
       .describe('False while there is no data (STRATZ_API_TOKEN not set)'),
-    day: z.iso.date().nullable().describe('Day of the data (UTC)'),
+    day: z.iso.date().nullable().describe('Last day of the period (UTC)'),
+    ...periodFields,
     all: roleTotalsSchema.describe('Every position'),
     positions: z
       .array(

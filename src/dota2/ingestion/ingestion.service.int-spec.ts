@@ -67,7 +67,7 @@ describe('Dota2IngestionService', () => {
         prisma,
         fakeStratz([
           {
-            hour: new Date('2026-10-10T13:00:00Z'),
+            day: new Date('2026-10-10T00:00:00Z'),
             position: 1,
             rankBracket: 7,
             heroId: 1,

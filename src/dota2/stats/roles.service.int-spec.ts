@@ -9,7 +9,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { RolesService } from './roles.service.js';
 
 const now = new Date('2026-10-12T12:00:00Z');
-const query = { minMatches: 1 };
+const query = { minMatches: 1, period: '1d' as const };
 
 describe('RolesService', () => {
   let prisma: PrismaService;
@@ -53,7 +53,10 @@ describe('RolesService', () => {
     it('is unavailable without data', async () => {
       expect(await service.getHeroes(query, now)).toEqual({
         available: false,
+        period: '1d',
         day: null,
+        from: null,
+        includesPreviousPatch: false,
         matches: 0,
         heroes: [],
       });
@@ -192,17 +195,84 @@ describe('RolesService', () => {
     });
 
     it('gives the top score to a single hero, the best of its role', async () => {
-      await store([{ heroId: 1, matches: 10, wins: 5 }]);
+      await store([{ heroId: 1, matches: 200, wins: 100 }]);
 
       const [hero] = (await service.getHeroes(query, now)).heroes;
 
       expect(hero).toMatchObject({ score: 99, tier: 'S' });
     });
+
+    it('sums the days of each period: the latest day, 7 or 14 days', async () => {
+      await store([
+        // the latest day, 6 days before it (in 7d) and 13 before (in 14d)
+        { day: '2026-10-10', heroId: 1, matches: 200, wins: 100 },
+        { day: '2026-10-04', heroId: 1, matches: 100, wins: 80 },
+        { day: '2026-09-27', heroId: 1, matches: 50, wins: 10 },
+        // 14 days before the latest: out of every period
+        { day: '2026-09-26', heroId: 1, matches: 1000, wins: 0 },
+      ]);
+      const of = async (period: '1d' | '7d' | '14d') => {
+        const result = await service.getHeroes({ ...query, period }, now);
+        return [result.from, result.day, result.heroes[0].matches];
+      };
+
+      expect(await of('1d')).toEqual(['2026-10-10', '2026-10-10', 200]);
+      expect(await of('7d')).toEqual(['2026-10-04', '2026-10-10', 300]);
+      expect(await of('14d')).toEqual(['2026-09-27', '2026-10-10', 350]);
+    });
+
+    it('tells when the period holds days of the previous patch', async () => {
+      await prisma.patch.create({
+        data: {
+          id: 99,
+          name: '7.42',
+          releasedAt: new Date('2026-10-08T00:00:00Z'),
+        },
+      });
+      await store([
+        { day: '2026-10-10', heroId: 1, matches: 200, wins: 100 },
+        { day: '2026-10-05', heroId: 1, matches: 100, wins: 50 },
+      ]);
+
+      const day = await service.getHeroes(query, now);
+      const week = await service.getHeroes({ ...query, period: '7d' }, now);
+
+      expect(day.includesPreviousPatch).toBe(false);
+      expect(week).toMatchObject({
+        includesPreviousPatch: true,
+        from: '2026-10-05',
+      });
+    });
+
+    it('lists the heroes with 100 matches or fewer after the ranked ones, without a score', async () => {
+      await store([
+        { heroId: 1, matches: 200, wins: 100 },
+        { heroId: 2, matches: 100, wins: 70 },
+      ]);
+
+      const { heroes } = await service.getHeroes(query, now);
+
+      // the ranking (and its stretch) has only the hero with more than 100
+      expect(
+        heroes.map(({ id, score, tier }) => ({ id, score, tier })),
+      ).toEqual([
+        { id: 1, score: 99, tier: 'S' },
+        { id: 2, score: null, tier: null },
+      ]);
+      // the default minimum leaves them out, as before
+      expect(
+        (
+          await service.getHeroes({ ...query, minMatches: 101 }, now)
+        ).heroes.map((hero) => hero.id),
+      ).toEqual([1]);
+    });
   });
 
   describe('getHeroRoles', () => {
     it('is unavailable without data', async () => {
-      expect(await service.getHeroRoles(1, {}, now)).toMatchObject({
+      expect(
+        await service.getHeroRoles(1, { period: '1d' }, now),
+      ).toMatchObject({
         available: false,
         positions: [],
         mostPlayed: null,
@@ -218,7 +288,7 @@ describe('RolesService', () => {
         { heroId: 2, position: 2, matches: 300, wins: 160 },
       ]);
 
-      const result = await service.getHeroRoles(1, {}, now);
+      const result = await service.getHeroRoles(1, { period: '1d' }, now);
 
       expect(result).toMatchObject({
         available: true,
@@ -281,7 +351,11 @@ describe('RolesService', () => {
         },
       });
 
-      const { positions } = await service.getHeroRoles(1, {}, now);
+      const { positions } = await service.getHeroRoles(
+        1,
+        { period: '1d' },
+        now,
+      );
 
       expect(positions[0].lane).toEqual({
         matches: 200,
@@ -315,8 +389,9 @@ describe('RolesService', () => {
         { heroId: 1, position: 2, matches: 101, wins: 50 },
       ]);
 
-      const [carry, mid, offlane] = (await service.getHeroRoles(1, {}, now))
-        .positions;
+      const [carry, mid, offlane] = (
+        await service.getHeroRoles(1, { period: '1d' }, now)
+      ).positions;
 
       // 100 matches: shown, but not ranked nor scored
       expect(carry).toMatchObject({
@@ -339,7 +414,7 @@ describe('RolesService', () => {
 
       const result = await service.getHeroRoles(
         1,
-        { bracket: 'immortal' },
+        { bracket: 'immortal', period: '1d' },
         now,
       );
 
@@ -347,9 +422,9 @@ describe('RolesService', () => {
     });
 
     it('rejects an unknown hero', async () => {
-      await expect(service.getHeroRoles(999, {}, now)).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
+      await expect(
+        service.getHeroRoles(999, { period: '1d' }, now),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

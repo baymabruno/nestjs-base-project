@@ -10,9 +10,9 @@ import { Env } from '../../config/env.validation.js';
 export const POSITIONS = [1, 2, 3, 4, 5] as const;
 export const RANK_BRACKETS = { IMMORTAL: 8 } as const;
 
-const hourRowSchema = z.object({
-  // unix time (seconds) of the UTC hour
-  hour: z.number().int(),
+const dayRowSchema = z.object({
+  // unix time (seconds) of the UTC day
+  day: z.number().int(),
   heroId: z.number().int(),
   winCount: z.number().int(),
   matchCount: z.number().int(),
@@ -186,8 +186,9 @@ export interface HeroLaneCount {
   matchWins: number;
 }
 
-export interface HeroPositionHour {
-  hour: Date;
+export interface HeroPositionDay {
+  /** the UTC day */
+  day: Date;
   position: number;
   rankBracket: number;
   heroId: number;
@@ -223,26 +224,25 @@ export class StratzClient {
   }
 
   /**
-   * Matches and wins of each hero by hour, position and rank (Immortal,
-   * ranked All Pick) of the last hours, in a single request. The
-   * daily and weekly totals of STRATZ stopped being updated (the latest day
-   * is 28/10/2026); the hourly ones are current, for about the last 30 hours.
+   * Matches and wins of each hero by day, position and rank (Immortal,
+   * ranked All Pick) of the last days, in a single request. STRATZ keeps
+   * about 15 days of daily totals (the hourly ones, only about 30 hours).
    */
-  async getHeroPositionHours(hours: number): Promise<HeroPositionHour[]> {
+  async getHeroPositionDays(days: number): Promise<HeroPositionDay[]> {
     const fields = POSITIONS.flatMap((position) =>
       Object.keys(RANK_BRACKETS).map(
         (bracket) =>
-          `${alias(position, bracket)}: winHour(take: ${hours}, positionIds: [POSITION_${position}], ` +
+          `${alias(position, bracket)}: winDay(take: ${days}, positionIds: [POSITION_${position}], ` +
           `bracketIds: [${bracket}], gameModeIds: [ALL_PICK_RANKED], groupBy: HERO_ID) ` +
-          `{ hour heroId winCount matchCount }`,
+          `{ day heroId winCount matchCount }`,
       ),
     );
-    const heroStats = await this.query(fields, hourRowSchema);
+    const heroStats = await this.query(fields, dayRowSchema);
 
     return POSITIONS.flatMap((position) =>
       Object.entries(RANK_BRACKETS).flatMap(([bracket, rankBracket]) =>
         (heroStats[alias(position, bracket)] ?? []).map((row) => ({
-          hour: new Date(row.hour * 1000),
+          day: new Date(row.day * 1000),
           position,
           rankBracket,
           heroId: row.heroId,
