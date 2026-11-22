@@ -36,6 +36,7 @@ const config = new ConfigService({
   PUBLIC_WINDOW_HOURS: 24,
   INGESTION_MAX_SECONDS: 240,
   STRATZ_INTERVAL_HOURS: 6,
+  STRATZ_DAYS: 14,
 }) as ConfigService<Env, true>;
 
 describe('Dota2RunService', () => {
@@ -122,6 +123,20 @@ describe('Dota2RunService', () => {
     expect(next).toMatchObject({ gameData: true, stratz: expect.any(Object) });
     expect(syncGameData).toHaveBeenCalledTimes(2);
     expect(syncStratz).toHaveBeenCalledTimes(2);
+  });
+
+  it('fetches the days of STRATZ of the period, STRATZ_DAYS without one', async () => {
+    const { runs, syncStratz } = createService();
+
+    const withPeriod = await runs.run({ minutes: 15, period: 3 }, now);
+    const withoutPeriod = await runs.run(
+      { minutes: 15 },
+      new Date(now.getTime() + 60 * 1000),
+    );
+
+    expect(syncStratz.mock.calls.map(([days]) => days)).toEqual([3, 14]);
+    expect(withPeriod.stratzDays).toBe(3);
+    expect(withoutPeriod.stratzDays).toBe(14);
   });
 
   it('refuses a run while another one holds the lock', async () => {

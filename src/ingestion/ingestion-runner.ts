@@ -1,3 +1,4 @@
+import type { Game } from '../config/games.js';
 import { IngestionRunQuery } from './ingestion.schemas.js';
 
 /** What every collection run reports, besides its own counts */
@@ -16,7 +17,7 @@ export interface IngestionRunner<
   Query extends IngestionRunQuery = IngestionRunQuery,
 > {
   /** prefix of the routes of the game: dota2, battlefield-6 */
-  readonly game: string;
+  readonly game: Game;
   /** name of the lock in job_states: one run of the game at a time */
   readonly lock: string;
   /** Rejects with a ConflictException when another run holds the lock */

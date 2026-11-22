@@ -292,8 +292,12 @@ export type HeroItemTimings = z.infer<typeof heroItemTimingsSchema>;
 // ---- statistics by role (STRATZ) ----
 
 // the periods of the data by role (STRATZ, whole UTC days)
-const periodSchema = z
-  .enum(['1d', '7d', '14d'])
+/** Days of each period of the data by role (the sync keeps 14) */
+export const ROLE_PERIOD_DAYS = { '1d': 1, '7d': 7, '14d': 14 } as const;
+const rolePeriod = z.enum(['1d', '7d', '14d']);
+export type RolePeriod = z.infer<typeof rolePeriod>;
+
+const periodSchema = rolePeriod
   .default('1d')
   .describe(
     'Latest complete day (1d), or the sum of the latest 7 or 14 days (default: 1d)',
@@ -301,7 +305,7 @@ const periodSchema = z
 
 // the period answered, with its first and last day
 const periodFields = {
-  period: z.enum(['1d', '7d', '14d']),
+  period: rolePeriod,
   from: z.iso
     .date()
     .nullable()

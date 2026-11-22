@@ -3,11 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Env } from '../../config/env.validation.js';
 import { IngestionRunner } from '../../ingestion/ingestion-runner.js';
 import { JobStateService } from '../../ingestion/job-state.service.js';
-import {
-  Dota2RunQuery,
-  IngestionRun,
-  periodDays,
-} from './ingestion-run.schemas.js';
+import { Dota2RunQuery, IngestionRun } from './ingestion-run.schemas.js';
 import { Dota2IngestionService } from './ingestion.service.js';
 
 export const LOCK = 'ingestion';
@@ -38,18 +34,17 @@ export class Dota2RunService implements IngestionRunner<Dota2RunQuery> {
     this.maxMs = config.get('INGESTION_MAX_SECONDS', { infer: true }) * 1000;
   }
 
-  /** The period of the route, to the Cloud Run job, as STRATZ_DAYS */
+  /** The period of the route (days), to a job of INGESTION_JOB */
   jobEnv({ period }: Dota2RunQuery): Record<string, string> {
-    const days = period ? periodDays(period) : null;
-    return days ? { STRATZ_DAYS: String(days) } : {};
+    return period ? { STRATZ_DAYS: String(period) } : {};
   }
 
   async run(
     { minutes, period }: Dota2RunQuery,
     now = new Date(),
   ): Promise<IngestionRun> {
-    // the period of the route; without it, STRATZ_DAYS (14 by default)
-    const stratzDays = period ? periodDays(period) : null;
+    // the days of the route (period); without it, STRATZ_DAYS (14 by default)
+    const stratzDays = period ?? this.ingestion.stratzDays;
     const started = Date.now();
     const locked = await this.jobs.tryLock(
       LOCK,
@@ -91,7 +86,7 @@ export class Dota2RunService implements IngestionRunner<Dota2RunQuery> {
       );
       const stratz = this.ingestion.collectsPositionStats
         ? await step(STRATZ, () =>
-            this.ingestion.syncStratzStats(stratzDays ?? undefined),
+            this.ingestion.syncStratzStats(stratzDays, now),
           )
         : null;
       const details = await step('details', () =>
@@ -113,7 +108,7 @@ export class Dota2RunService implements IngestionRunner<Dota2RunQuery> {
         deleted,
         proMatches,
         publicMatches,
-        stratzDays: stratzDays ?? this.ingestion.stratzDays,
+        stratzDays: stratz ? stratzDays : null,
         stratz,
         details,
         stats: stats ?? false,

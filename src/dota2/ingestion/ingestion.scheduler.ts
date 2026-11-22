@@ -115,10 +115,10 @@ export class Dota2Scheduler implements OnApplicationBootstrap {
   }
 
   private async syncStratzStats() {
-    const { positions, talents, items } =
+    const { positions, talents, items, lanes } =
       await this.ingestion.syncStratzStats();
     this.logger.log(
-      `STRATZ statistics: ${positions} rows by role, ${talents} talents, ${items} items`,
+      `STRATZ statistics: ${positions} rows by role, ${talents} talents, ${items} items, ${lanes} lanes`,
     );
   }
 

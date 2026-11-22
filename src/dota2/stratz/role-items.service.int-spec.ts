@@ -90,4 +90,33 @@ describe('RoleItemsService', () => {
     expect(await prisma.heroRoleItemTiming.count()).toBe(1);
     expect(await prisma.heroRoleStartingItem.count()).toBe(1);
   });
+
+  it('replaces each table on its own, and never the purchases with boots alone', async () => {
+    await new GameDataService(prisma, fakeOpenDota()).sync();
+    await prisma.heroRoleItemTiming.create({
+      data: {
+        heroId: 2,
+        position: 3,
+        itemId: 1,
+        minute: 10,
+        matches: 50,
+        wins: 25,
+      },
+    });
+    // no purchases, but boots and starting items
+    const stratz = {
+      ...fakeStratz(),
+      getRoleItemTimings: async () => [],
+    } as unknown as ReturnType<typeof fakeStratz>;
+
+    expect(await new RoleItemsService(prisma, stratz).sync()).toBe(1);
+
+    // the purchases kept as they were; the starting items replaced
+    expect(await prisma.heroRoleItemTiming.findMany()).toMatchObject([
+      { heroId: 2, itemId: 1 },
+    ]);
+    expect(await prisma.heroRoleStartingItem.findMany()).toMatchObject([
+      { heroId: 1, itemId: 44 },
+    ]);
+  });
 });

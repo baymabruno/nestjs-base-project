@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** Days kept of the STRATZ data by role: the longest period of the site */
+export const POSITION_DAYS = 14;
+
 /**
  * Settings of Dota 2 (OpenDota, STRATZ and the collection of the matches),
  * part of the settings of every process (config/env.validation.ts)
@@ -30,7 +33,12 @@ export const dota2Env = {
   // complete days of the statistics by role fetched again by each collection
   // (./setup.sh import dota2 <period>); the days older than 14 are always
   // deleted
-  STRATZ_DAYS: z.coerce.number().int().min(1).max(14).default(14),
+  STRATZ_DAYS: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(POSITION_DAYS)
+    .default(POSITION_DAYS),
   // window of the public matches: those of the last hours count, and the
   // older ones are deleted every hour (pro matches: the whole current patch)
   PUBLIC_WINDOW_HOURS: z.coerce.number().int().min(1).max(168).default(24),

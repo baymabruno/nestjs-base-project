@@ -221,6 +221,25 @@ describe('RolesService', () => {
       expect(await of('14d')).toEqual(['2026-09-27', '2026-10-10', 350]);
     });
 
+    it('counts the day the patch came out as a day of the previous patch', async () => {
+      // released at 21:00 of 10/10: most of that day is of the patch before
+      await prisma.patch.create({
+        data: {
+          id: 99,
+          name: '7.42',
+          releasedAt: new Date('2026-10-10T21:00:00Z'),
+        },
+      });
+      await store([{ day: '2026-10-10', heroId: 1, matches: 200, wins: 100 }]);
+
+      const result = await service.getHeroes(query, now);
+
+      expect(result).toMatchObject({
+        available: true,
+        includesPreviousPatch: true,
+      });
+    });
+
     it('tells when the period holds days of the previous patch', async () => {
       await prisma.patch.create({
         data: {
@@ -419,6 +438,24 @@ describe('RolesService', () => {
       );
 
       expect(result.all.matches).toBe(300);
+    });
+
+    it('sums the days of the period for the hero and its roles', async () => {
+      await store([
+        { day: '2026-10-10', heroId: 1, position: 1, matches: 200, wins: 100 },
+        { day: '2026-10-05', heroId: 1, position: 1, matches: 100, wins: 80 },
+      ]);
+
+      const day = await service.getHeroRoles(1, { period: '1d' }, now);
+      const week = await service.getHeroRoles(1, { period: '7d' }, now);
+
+      expect(day).toMatchObject({ from: '2026-10-10', all: { matches: 200 } });
+      expect(week).toMatchObject({
+        period: '7d',
+        from: '2026-10-05',
+        day: '2026-10-10',
+        all: { matches: 300, wins: 180 },
+      });
     });
 
     it('rejects an unknown hero', async () => {

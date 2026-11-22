@@ -280,11 +280,12 @@ export class StratzClient {
   async getHeroTalents(
     heroIds: number[],
     positions: readonly number[] = [0],
+    week?: number,
   ): Promise<HeroTalentCount[]> {
     return this.perCombo(
       combos(heroIds, positions),
       (combo) =>
-        `talent(${comboArgs(combo)}) { abilityId matchCount winCount }`,
+        `talent(${comboArgs(combo, week)}) { abilityId matchCount winCount }`,
       talentRowSchema,
       (combo, rows) =>
         rows.map((row) => ({
@@ -422,8 +423,8 @@ export class StratzClient {
   }
 
   /**
-   * The latest STRATZ week with the items (starting items) or the lanes
-   * computed: STRATZ fills a week days after it ends, and until then answers
+   * The latest STRATZ week with the items (starting items), the lanes or the
+   * talents computed: STRATZ fills a week days after it ends, and until then answers
    * nothing or a few rows for it. Tries the current week and the 3 before, in
    * a single request with a sample of the heroes, and picks the latest one
    * with at least half of the rows of the fullest of them (a week still
@@ -432,7 +433,7 @@ export class StratzClient {
    */
   async latestWeek(
     heroIds: number[],
-    kind: 'items' | 'lanes',
+    kind: 'items' | 'lanes' | 'talents',
     now = new Date(),
   ): Promise<number | undefined> {
     const sample = heroIds.slice(0, WEEK_SAMPLE);
@@ -442,10 +443,15 @@ export class StratzClient {
       { length: WEEKS_TRIED },
       (_, index) => current - index * 7 * DAY_SECONDS,
     );
+    // the field of each kind, with the week and every position
+    const probes = {
+      items: (args: string) => `itemStartingPurchase(${args}) { itemId }`,
+      lanes: (args: string) =>
+        `laneOutcome(${args}, isWith: false) { heroId2 }`,
+      talents: (args: string) => `talent(${args}) { abilityId }`,
+    };
     const field = (heroId: number, week: number) =>
-      kind === 'items'
-        ? `w${week}h${heroId}: itemStartingPurchase(${comboArgs({ heroId, position: 0 }, week)}) { itemId }`
-        : `w${week}h${heroId}: laneOutcome(${comboArgs({ heroId, position: 0 }, week)}, isWith: false) { heroId2 }`;
+      `w${week}h${heroId}: ${probes[kind](comboArgs({ heroId, position: 0 }, week))}`;
     const heroStats = await this.query(
       weeks.flatMap((week) => sample.map((heroId) => field(heroId, week))),
       z.object({}).loose(),

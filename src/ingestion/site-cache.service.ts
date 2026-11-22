@@ -24,6 +24,7 @@ export class SiteCacheService {
   private readonly token?: string;
 
   constructor(config: ConfigService<Env, true>) {
+    // empty without the setting (the schema defaults it to [])
     this.siteUrls = config.get('SITE_URL', { infer: true }) ?? [];
     this.token = config.get('INGESTION_TOKEN', { infer: true });
   }

@@ -248,17 +248,20 @@ export class Dota2IngestionService {
   }
 
   /**
-   * Stores the STRATZ statistics: by role, of the latest day (STRATZ has
-   * whole days only), and the talents and items by role of the latest week.
-   * Returns how many rows were stored.
+   * Stores the STRATZ statistics: by role, the latest `days` complete days
+   * (14 kept), and the talents, items and lanes of the latest week STRATZ
+   * computed. Returns how many rows were stored.
    */
-  async syncStratzStats(days = this.stratzDays): Promise<{
+  async syncStratzStats(
+    days = this.stratzDays,
+    now = new Date(),
+  ): Promise<{
     positions: number;
     talents: number;
     items: number;
     lanes: number;
   }> {
-    const positions = await this.positionStats.sync(new Date(), days);
+    const positions = await this.positionStats.sync(now, days);
     const talents = await this.talentStats.sync();
     const items = await this.roleItems.sync();
     const lanes = await this.lanes.sync();

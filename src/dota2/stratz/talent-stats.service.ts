@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { coversEnough, heroCount } from './coverage.js';
+import { coversEnough, heroCount, weekLabel } from './coverage.js';
 import { POSITIONS, StratzClient } from './stratz.client.js';
 
 /**
@@ -17,7 +17,7 @@ export class TalentStatsService {
   ) {}
 
   /**
-   * Replaces the talent statistics with the latest STRATZ week, for the
+   * Replaces the talent statistics with the latest week STRATZ computed, for the
    * heroes in the database in every position and in each one, and the
    * ability names, when the answer covers enough heroes (coverage.ts).
    * Returns how many talent rows were stored.
@@ -25,11 +25,12 @@ export class TalentStatsService {
   async sync(now = new Date()): Promise<number> {
     const heroes = await this.prisma.hero.findMany({ select: { id: true } });
     if (heroes.length === 0) return 0;
+    const ids = heroes.map((hero) => hero.id);
+    // the latest week STRATZ already computed (it lags days behind)
+    const week = await this.stratz.latestWeek(ids, 'talents');
+    this.logger.log(`STRATZ talents of the week ${weekLabel(week)}`);
     // every position (0) and each one
-    const rows = await this.stratz.getHeroTalents(
-      heroes.map((hero) => hero.id),
-      [0, ...POSITIONS],
-    );
+    const rows = await this.stratz.getHeroTalents(ids, [0, ...POSITIONS], week);
     const stored = await this.prisma.heroTalentStat.findMany({
       distinct: ['heroId'],
       select: { heroId: true },

@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { POSITION_DAYS } from '../dota2.env.js';
 import { StratzClient } from './stratz.client.js';
 
-// days kept: the longest period of the meta page (1, 7 or 14 days)
-export const POSITION_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Hero statistics by position (STRATZ), stored in hero_position_daily_stats */
@@ -28,22 +27,22 @@ export class PositionStatsService {
    */
   async sync(now = new Date(), days = POSITION_DAYS): Promise<number> {
     const wanted = Math.min(Math.max(days, 1), POSITION_DAYS);
+    // a day is complete when it started 24 hours ago or more: a later one
+    // (today) is still filling up, never kept, and deleted when stored
+    const lastComplete = new Date(now.getTime() - DAY_MS);
     // one day more than wanted: the latest may be today
-    const rows = (await this.stratz.getHeroPositionDays(wanted + 1))
-      .filter((row) => row.day.getTime() + DAY_MS <= now.getTime())
-      // a day STRATZ gives beyond the wanted ones (it may skip today)
-      .sort((a, b) => b.day.getTime() - a.day.getTime());
-    const latestSent = rows[0]?.day.getTime();
+    const rows = (await this.stratz.getHeroPositionDays(wanted + 1)).filter(
+      (row) => row.day <= lastComplete,
+    );
+    if (rows.length === 0) return 0;
+    // the wanted days up to the latest complete one STRATZ sent
+    const latestSent = Math.max(...rows.map((row) => row.day.getTime()));
     const sent = rows.filter(
       (row) => row.day.getTime() > latestSent - wanted * DAY_MS,
     );
-    if (sent.length === 0) return 0;
 
-    // a stored day not complete yet (e.g. the 24 hours the older sync stored
-    // under the day they ended) never counts and is deleted below
-    const today = new Date(now.getTime() - DAY_MS);
     const stored = await this.prisma.heroPositionDailyStat.findFirst({
-      where: { day: { lte: today } },
+      where: { day: { lte: lastComplete } },
       orderBy: { day: 'desc' },
       select: { day: true },
     });
@@ -58,7 +57,7 @@ export class PositionStatsService {
       // the days out of the period or not complete, and the days STRATZ
       // sent again
       this.prisma.heroPositionDailyStat.deleteMany({
-        where: { OR: [{ day: { lt: oldest } }, { day: { gt: today } }] },
+        where: { OR: [{ day: { lt: oldest } }, { day: { gt: lastComplete } }] },
       }),
       this.prisma.heroPositionDailyStat.deleteMany({
         where: { day: { in: sentDays } },

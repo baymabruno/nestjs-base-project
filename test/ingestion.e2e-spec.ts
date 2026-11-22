@@ -198,7 +198,8 @@ describe('Ingestion (e2e)', () => {
 
       expect(start).toHaveBeenCalledWith(
         expect.objectContaining({ game: 'dota2' }),
-        { minutes: 15, period: '36h' },
+        // the period in days: 36h rounded up
+        { minutes: 15, period: 2 },
       );
     });
 

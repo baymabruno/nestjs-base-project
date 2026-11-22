@@ -25,14 +25,12 @@ export class RoleItemsService {
     const heroes = await this.prisma.hero.findMany({ select: { id: true } });
     if (heroes.length === 0) return 0;
     const heroIds = heroes.map((hero) => hero.id);
-    // the boots come in a query of their own
     // the latest week STRATZ already computed (it lags days behind)
     const week = await this.stratz.latestWeek(heroIds, 'items');
     this.logger.log(`STRATZ items of the week ${weekLabel(week)}`);
-    const timings = [
-      ...(await this.stratz.getRoleItemTimings(heroIds, week)),
-      ...(await this.stratz.getRoleBootTimings(heroIds, week)),
-    ];
+    const purchases = await this.stratz.getRoleItemTimings(heroIds, week);
+    // the boots come in a query of their own
+    const boots = await this.stratz.getRoleBootTimings(heroIds, week);
     const starting = await this.stratz.getRoleStartingItems(heroIds, week);
 
     const [storedTimings, storedStarting] = await Promise.all([
@@ -45,41 +43,30 @@ export class RoleItemsService {
         select: { heroId: true },
       }),
     ]);
-    const replaceTimings = this.covers(
-      'item timings',
-      timings,
-      storedTimings.length,
-    );
-    const replaceStarting = this.covers(
-      'starting items',
-      starting,
-      storedStarting.length,
-    );
 
-    const results = await this.prisma.$transaction([
-      ...(replaceTimings
-        ? [
-            this.prisma.heroRoleItemTiming.deleteMany(),
-            this.prisma.heroRoleItemTiming.createMany({
-              data: timings,
-              skipDuplicates: true,
-            }),
-          ]
-        : []),
-      ...(replaceStarting
-        ? [
-            this.prisma.heroRoleStartingItem.deleteMany(),
-            this.prisma.heroRoleStartingItem.createMany({
-              data: starting,
-              skipDuplicates: true,
-            }),
-          ]
-        : []),
-    ]);
-    // the counts of the createMany (every second result)
-    return results
-      .filter((_, index) => index % 2 === 1)
-      .reduce((total, { count }) => total + count, 0);
+    let stored = 0;
+    // the coverage of the purchases only: the boots alone never replace them
+    if (this.covers('item timings', purchases, storedTimings.length)) {
+      const [, { count }] = await this.prisma.$transaction([
+        this.prisma.heroRoleItemTiming.deleteMany(),
+        this.prisma.heroRoleItemTiming.createMany({
+          data: [...purchases, ...boots],
+          skipDuplicates: true,
+        }),
+      ]);
+      stored += count;
+    }
+    if (this.covers('starting items', starting, storedStarting.length)) {
+      const [, { count }] = await this.prisma.$transaction([
+        this.prisma.heroRoleStartingItem.deleteMany(),
+        this.prisma.heroRoleStartingItem.createMany({
+          data: starting,
+          skipDuplicates: true,
+        }),
+      ]);
+      stored += count;
+    }
+    return stored;
   }
 
   /** Whether the rows replace the table; logs when they do not */

@@ -8,13 +8,13 @@ import {
   HeroRoles,
   HeroRolesQuery,
   MIN_ROLE_MATCHES,
+  ROLE_PERIOD_DAYS,
+  type RolePeriod,
   Roles,
   RolesQuery,
 } from './schemas/stats.schemas.js';
 
 const RANK_BRACKETS = { divine: 7, immortal: 8 } as const;
-// days of each period of the data by role (the sync keeps 14)
-const PERIOD_DAYS = { '1d': 1, '7d': 7, '14d': 14 } as const;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const round = (value: number) => Math.round(value * 10000) / 10000;
@@ -39,10 +39,11 @@ export class RolesService {
 
   /**
    * The days of the period: from the latest day with data back to the first
-   * one stored in the period; null when the latest day is before the
-   * current patch (stale data)
+   * one stored in the period; null when the latest day ended before the
+   * current patch (stale data). The day the patch came out holds hours of
+   * the previous one, so it counts as a day of the previous patch too.
    */
-  private async periodDays(period: keyof typeof PERIOD_DAYS, now: Date) {
+  private async periodRange(period: RolePeriod, now: Date) {
     const [latest, patch] = await Promise.all([
       this.prisma.heroPositionDailyStat.findFirst({
         orderBy: { day: 'desc' },
@@ -54,11 +55,11 @@ export class RolesService {
       }),
     ]);
     if (!latest) return null;
-    const patchStart = patch ? isoDay(patch.releasedAt) : null;
-    if (patchStart && isoDay(latest.day) < patchStart) return null;
+    const release = patch?.releasedAt.getTime();
+    if (release && latest.day.getTime() + DAY_MS <= release) return null;
 
     const start = new Date(
-      latest.day.getTime() - (PERIOD_DAYS[period] - 1) * DAY_MS,
+      latest.day.getTime() - (ROLE_PERIOD_DAYS[period] - 1) * DAY_MS,
     );
     const first = await this.prisma.heroPositionDailyStat.findFirst({
       where: { day: { gte: start } },
@@ -69,15 +70,18 @@ export class RolesService {
     return {
       from,
       to: latest.day,
-      includesPreviousPatch: !!patchStart && isoDay(from) < patchStart,
+      includesPreviousPatch: !!release && from.getTime() < release,
     };
   }
 
   async getHeroes(
     { position, bracket, minMatches, period }: RolesQuery,
     now = new Date(),
+    // the range of the period, when the caller already has it
+    range?: Awaited<ReturnType<RolesService['periodRange']>>,
   ): Promise<Roles> {
-    const days = await this.periodDays(period, now);
+    const days =
+      range === undefined ? await this.periodRange(period, now) : range;
     if (!days) {
       return {
         available: false,
@@ -183,16 +187,18 @@ export class RolesService {
     const hero = await this.prisma.hero.findUnique({ where: { id: heroId } });
     if (!hero) throw new NotFoundException(`Hero ${heroId} not found`);
 
+    // one range for the 5 rankings and the totals of the hero
+    const range = await this.periodRange(period, now);
     const rankings = await Promise.all(
       POSITIONS.map((position) =>
         this.getHeroes(
           { position, bracket, period, minMatches: MIN_ROLE_MATCHES },
           now,
+          range,
         ),
       ),
     );
-    const [{ available, day, from, includesPreviousPatch }] = rankings;
-    if (!available || !day || !from) {
+    if (!range) {
       return {
         available: false,
         period,
@@ -209,7 +215,7 @@ export class RolesService {
       by: ['position'],
       where: {
         heroId,
-        day: { gte: new Date(from), lte: new Date(day) },
+        day: { gte: range.from, lte: range.to },
         ...(bracket && { rankBracket: RANK_BRACKETS[bracket] }),
       },
       _sum: { matches: true, wins: true },
@@ -249,9 +255,9 @@ export class RolesService {
     return {
       available: true,
       period,
-      day,
-      from,
-      includesPreviousPatch,
+      day: isoDay(range.to),
+      from: isoDay(range.from),
+      includesPreviousPatch: range.includesPreviousPatch,
       all: totals(all.matches, all.wins),
       positions,
       mostPlayed: mostPlayed.matches > 0 ? mostPlayed.position : null,
