@@ -9,7 +9,7 @@ A lógica da nota é a mesma nos dois jogos, como no [Dota2ProTracker](https://d
 | Rende bem | Win rate | Kills por minuto (KPM) |
 | É escolhido | Contestação (escolhido ou banido) | Uso (parcela do tempo equipado), também por alcance |
 | Amostra pequena | Win rate puxada para 50% (+1.000 partidas) | KPM puxado para a média (+5 horas) |
-| Período | Últimas 24 horas | Base atual (os totais da amostra) ou as últimas 24 horas ou 7 dias |
+| Período | Por função: último dia, 7 ou 14 dias (STRATZ); durações e combates: últimas 24 horas (OpenDota) | Base atual (os totais da amostra) ou as últimas 24 horas ou 7 dias |
 | Nota | 0 a 99, calibrada no Dota2ProTracker; esticada nas abas de função | 0 a 99, esticada entre as armas da janela |
 | Tier | S ≥ 80, A ≥ 61, B ≥ 50, C ≥ 35, D abaixo | O mesmo |
 
@@ -23,7 +23,7 @@ A lógica da nota é a mesma nos dois jogos, como no [Dota2ProTracker](https://d
 |---|---|---|
 | Partidas, vitórias e escolhas | Partidas públicas Immortal do [OpenDota](https://www.opendota.com) (ranqueadas All Pick, 5 heróis por time) | Últimas 24 horas |
 | Banimentos | O draft das mesmas partidas, só das que já tiveram os detalhes buscados | Últimas 24 horas |
-| Por função (Carry, Mid, Offlane, Support, Hard Support) | [STRATZ](https://stratz.com), ranqueadas Immortal | Soma das últimas 24 horas completas |
+| Por função (Carry, Mid, Offlane, Support, Hard Support) | [STRATZ](https://stratz.com), ranqueadas Immortal | Dias completos (UTC), escolhidos nas abas de período: o último dia, ou a soma dos últimos 7 ou 14 dias. Os períodos longos podem ter dias do patch anterior, e a tela avisa |
 
 "Immortal" é rank médio 75 ou mais. O OpenDota não informa médias acima de 75, então entram Divine 5 e Immortal: o mais perto dos 7000+ MMR do Dota2ProTracker.
 
@@ -82,7 +82,7 @@ No Dota2ProTracker, o mesmo herói tinha 86.
 
 ### As abas de função
 
-Os números vêm do STRATZ e são só da função escolhida. Só entram heróis com **mais de 100 partidas** na função; os outros não aparecem nas tabelas nem nos top heróis, e na página do herói a função fica sem nota.
+Os números vêm do STRATZ e são só da função escolhida. A nota, o tier e a posição valem só para os heróis com **mais de 100 partidas** na função, e a nota é esticada só entre eles. A tabela da tela inicial lista também os outros (todo herói com ao menos 1 partida na função), depois dos que têm nota, sem nota nem tier ("–"). Eles não entram nos top heróis, e na página do herói a função fica sem nota.
 
 | Número | Conta |
 |---|---|
@@ -107,7 +107,7 @@ Nada roda sozinho em produção. A coleta só acontece quando a sua cron chama a
 1. atualiza heróis, itens e patches;
 2. apaga as partidas com mais de 24 horas;
 3. busca as partidas novas e os detalhes (com o draft);
-4. atualiza os dados por função e da fase de rotas do STRATZ;
+4. atualiza os dados por função e da fase de rotas do STRATZ: regrava os dias completos que o STRATZ envia (ele guarda cerca de 15), mantém os outros e apaga os com mais de 14 dias antes do último. Com uma coleta por dia, os 14 dias ficam sempre completos;
 5. recalcula as notas;
 6. limpa o cache do site, que passa a mostrar os números novos.
 
