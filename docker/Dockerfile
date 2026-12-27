@@ -2,7 +2,7 @@
 # them up to date.
 
 # ---- build ----
-FROM node:26.11.1-slim@sha256:193fe51b64e77981119c98c2002c9e32a70e2f006fb4d25068ce0558998917f0 AS build
+FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS build
 
 WORKDIR /var/www/html/
 COPY package*.json ./
@@ -12,7 +12,7 @@ COPY . .
 RUN npm run build && npm prune --omit=dev --ignore-scripts
 
 # ---- runtime ----
-FROM node:26.11.1-slim@sha256:193fe51b64e77981119c98c2002c9e32a70e2f006fb4d25068ce0558998917f0
+FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 
 LABEL maintainer="Vertex Digital"
 
